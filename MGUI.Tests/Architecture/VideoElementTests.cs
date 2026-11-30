@@ -375,6 +375,43 @@ public class VideoElementTests
     }
 
     [Fact]
+    public void Video_IsThePlayerTheProviderCreated_ThenNullAfterASourceChangeOrDisposal()
+    {
+        var (_, provider, video, first) = CreatePlayingVideo();
+
+        Assert.Same(first, video.Video);
+
+        video.SourceName = null;
+        Assert.Null(video.Video);
+
+        video.SourceName = "clip";
+        FakeVideo second = provider.Created[1];
+        Assert.Same(second, video.Video);
+        Assert.NotSame(first, video.Video);
+
+        video.SourceName = "unknown";
+        Assert.Null(video.Video);
+
+        video.SourceName = "clip";
+        FakeVideo third = provider.Created[2];
+        Assert.Same(third, video.Video);
+
+        video.Dispose();
+        Assert.Null(video.Video);
+    }
+
+    [Fact]
+    public void Video_IsNull_WhenTheHostCreatesNothing()
+    {
+        Harness harness = Harness.Create(new VideolessProvider());
+        MGVideo video = new(harness.Window, "clip");
+        harness.Panel.TryAddChild(video);
+        harness.Desktop.Update();
+
+        Assert.Null(video.Video);
+    }
+
+    [Fact]
     public void SettingSource_HasNoEffect_AndDoesNotReplaceOrRestartTheVideo()
     {
         var (harness, provider, video, fake) = CreatePlayingVideo();

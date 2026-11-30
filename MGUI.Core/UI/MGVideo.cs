@@ -77,6 +77,11 @@ public class MGVideo : MGImage, IDisposable
     /// <summary>Invoked once, when <see cref="Skip"/> ends the video.</summary>
     public event EventHandler<EventArgs> Skipped;
 
+    /// <summary>The video this element plays, as the host created it for <see cref="MGImage.SourceName"/>, or null when none is resolved (no source, a name the host does not know,
+    /// a source that changed to nothing, or after <see cref="Dispose"/>). A host that owns more than the image, such as its sound, reaches it through this member (ADR-0040).
+    /// The element still owns the video: it advances it and disposes it, and a source change replaces it.</summary>
+    public IUIVideo Video => _Video;
+
     /// <summary>True when a video is playing: a source is resolved, and it has neither ended nor been skipped.</summary>
     public bool IsPlaying => _Video != null && !_HasEnded && !_HasBeenSkipped;
 
