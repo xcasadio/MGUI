@@ -96,6 +96,9 @@ public sealed class MGMessageBox
         _content.TryAddChild(buttonRow);
 
         Overlay = desktop.OverlayHost.AddOverlay(_content, ShowCloseButton: false);
+
+        //  An overlay has no background of its own, so without one the desktop shows through the box: fill it like a window.
+        Overlay.SetBackground(Overlay.GetTheme().GetBackgroundBrush(MGElementType.Window), UIValueResolutionSource.Default(UIInvalidationKind.Draw));
     }
 
     /// <summary>Shows a message box over the whole <paramref name="desktop"/> and returns it.</summary>

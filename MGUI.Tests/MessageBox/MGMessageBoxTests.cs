@@ -1,6 +1,7 @@
 namespace MGUI.Tests.MessageBox;
 
 using MGUI.Core.UI;
+using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Shared.Input;
 using MGUI.Shared.Input.Mouse;
 using MGUI.Shared.Input.Semantic;
@@ -100,6 +101,28 @@ public class MGMessageBoxTests
         Assert.Empty(harness.Desktop.OverlayHost.OpenOverlays);
         Assert.Null(harness.Desktop.OverlayHost.ActiveOverlay);
         Assert.False(harness.Desktop.ShouldCaptureGameplayInput());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheBox_IsFilledWithTheThemeWindowBackground_SoTheDesktopDoesNotShowThrough(bool useDarkTheme)
+    {
+        Harness harness = new();
+        if (useDarkTheme)
+        {
+            harness.Desktop.Resources.DefaultTheme = new MGTheme(MGTheme.BuiltInTheme.Dark, harness.Desktop.DefaultFontFamily);
+        }
+
+        MGMessageBox box = MGMessageBox.Show(harness.Desktop, "Quit", "Save changes?", ThreeLabels, 0, 2, _ => { });
+        harness.Settle();
+
+        IFillBrush expected = harness.Desktop.Resources.DefaultTheme.GetBackgroundBrush(MGElementType.Window).NormalValue;
+        MGSolidFillBrush expectedSolid = Assert.IsType<MGSolidFillBrush>(expected);
+        Assert.Equal(byte.MaxValue, expectedSolid.Color.A);
+
+        MGSolidFillBrush actual = Assert.IsType<MGSolidFillBrush>(box.Overlay.BackgroundBrush.NormalValue);
+        Assert.Equal(expectedSolid.Color, actual.Color);
     }
 
     [Fact]
