@@ -236,4 +236,44 @@ public class InspectorModelTests
         Assert.Equal(1, value);
         Assert.False(property.CanResetToDefault);
     }
+
+    [Fact]
+    public void Editor_Key_Resolver_Sets_The_Editor_Key_Of_Reflected_Properties()
+    {
+        InspectorReflectionOptions options = new()
+        {
+            EditorKeyResolver = property => property.Name == nameof(Model.Scale) ? "slider" : null,
+        };
+
+        InspectorBuilder builder = new();
+        InspectorReflection.AddProperties(builder, new Model(), options);
+        InspectorTree tree = builder.Build();
+
+        Assert.True(tree.TryFind("Misc/Scale", out var scale));
+        Assert.Equal("slider", scale.Property.EditorKey);
+        Assert.True(tree.TryFind("Misc/Visible", out var visible));
+        Assert.Null(visible.Property.EditorKey);
+    }
+
+    [Fact]
+    public void Adding_Properties_Under_A_Node_Puts_The_Default_Category_Directly_And_The_Others_In_Groups()
+    {
+        InspectorBuilder builder = new();
+        var component = builder.Category("Light");
+        InspectorReflection.AddProperties(component, new Model(), new InspectorReflectionOptions());
+        InspectorTree tree = builder.Build();
+
+        Assert.Single(tree.Roots);
+        Assert.True(tree.TryFind("Light/Visible", out var visible));
+        Assert.Equal(InspectorNodeKind.Property, visible.Kind);
+        Assert.True(tree.TryFind("Light/Transform/PositionX", out _));
+        Assert.True(tree.TryFind("Light/Transform/BaseValue", out _));
+        Assert.True(tree.TryFind("Light/Transform/Pivot/PivotIndex", out _));
+        Assert.True(tree.TryFind("Light/Transform", out var transform));
+        Assert.Equal(InspectorNodeKind.Group, transform.Kind);
+    }
+
+    [Fact]
+    public void Adding_Properties_Under_A_Detached_Node_Builder_Throws()
+        => Assert.Throws<ArgumentException>(() => InspectorReflection.AddProperties(default(InspectorNodeBuilder), new Model()));
 }

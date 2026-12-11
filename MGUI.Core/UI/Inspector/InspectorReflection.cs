@@ -36,6 +36,10 @@ public sealed class InspectorReflectionOptions
     /// <summary>Optional: display hints of a property (range, step...).</summary>
     public Func<PropertyInfo, InspectorPropertyMetadata> MetadataResolver { get; init; }
 
+    /// <summary>Optional: the <see cref="IInspectorProperty.EditorKey"/> of a property (an asset picker for an id, a color for a vector...), or null
+    /// for the editor registered for its value type.</summary>
+    public Func<PropertyInfo, string> EditorKeyResolver { get; init; }
+
     /// <summary>Optional: writes the values. Default: the property setter is called directly.</summary>
     public IInspectorValueWriter Writer { get; init; }
 
@@ -77,19 +81,51 @@ public static class InspectorReflection
         {
             var member = members[index];
             // A node name cannot contain '/', the separator of node ids: the name escapes it, the display name keeps it.
-            InspectorNodeBuilder parent = builder.Category(ToNodeName(member.Category), member.Category);
-            if (member.Group != null)
-            {
-                parent = parent.Group(ToNodeName(member.Group), member.Group);
-            }
-
-            if (member.IsAdvanced)
-            {
-                parent = parent.Group(options.AdvancedGroupName, isExpandedByDefault: false);
-            }
-
-            parent.Property(member.Name, member.Factory(target, options.Writer), member.DisplayName, member.ToolTip);
+            AddMember(builder.Category(ToNodeName(member.Category), member.Category), member, target, options);
         }
+    }
+
+    /// <summary>Adds the properties of <paramref name="target"/> under <paramref name="parent"/> (a category or a group of the host, such as one
+    /// group per component): the properties of <see cref="InspectorReflectionOptions.DefaultCategory"/> directly, the others in one group per
+    /// category.</summary>
+    public static void AddProperties(InspectorNodeBuilder parent, object target, InspectorReflectionOptions options = null)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (parent.Node == null)
+        {
+            throw new ArgumentException("The inspector node builder is not attached to a builder.", nameof(parent));
+        }
+
+        if (target.GetType().IsValueType)
+        {
+            throw new ArgumentException("The inspector edits objects, not boxed values.", nameof(target));
+        }
+
+        options ??= InspectorReflectionOptions.Default;
+        var members = options.GetMembers(target.GetType());
+        for (var index = 0; index < members.Length; index++)
+        {
+            var member = members[index];
+            var categoryParent = string.Equals(member.Category, options.DefaultCategory, StringComparison.Ordinal)
+                ? parent
+                : parent.Group(ToNodeName(member.Category), member.Category);
+            AddMember(categoryParent, member, target, options);
+        }
+    }
+
+    private static void AddMember(InspectorNodeBuilder parent, ReflectedMember member, object target, InspectorReflectionOptions options)
+    {
+        if (member.Group != null)
+        {
+            parent = parent.Group(ToNodeName(member.Group), member.Group);
+        }
+
+        if (member.IsAdvanced)
+        {
+            parent = parent.Group(options.AdvancedGroupName, isExpandedByDefault: false);
+        }
+
+        parent.Property(member.Name, member.Factory(target, options.Writer), member.DisplayName, member.ToolTip);
     }
 
     // U+2215 DIVISION SLASH: looks like '/' and keeps 'A/B' apart from 'A_B'.
@@ -166,10 +202,11 @@ public static class InspectorReflection
                              || property.GetCustomAttribute<ReadOnlyAttribute>()?.IsReadOnly == true;
             var defaultAttribute = property.GetCustomAttribute<DefaultValueAttribute>();
             var metadata = options.MetadataResolver?.Invoke(property)?.Validate() ?? InspectorPropertyMetadata.None;
+            var editorKey = options.EditorKeyResolver?.Invoke(property);
 
             var factory = (Func<object, IInspectorValueWriter, IInspectorProperty>)CreateFactoryMethod
                 .MakeGenericMethod(type, property.PropertyType)
-                .Invoke(null, new object[] { property, isReadOnly, defaultAttribute != null, defaultAttribute?.Value, metadata });
+                .Invoke(null, new object[] { property, isReadOnly, defaultAttribute != null, defaultAttribute?.Value, metadata, editorKey });
 
             var displayName = property.GetCustomAttribute<DisplayNameAttribute>()?.DisplayName;
             members.Add(new ReflectedMember
@@ -194,7 +231,7 @@ public static class InspectorReflection
     }
 
     private static Func<object, IInspectorValueWriter, IInspectorProperty> CreateFactory<TTarget, T>(
-        PropertyInfo property, bool isReadOnly, bool hasDefault, object defaultValue, InspectorPropertyMetadata metadata)
+        PropertyInfo property, bool isReadOnly, bool hasDefault, object defaultValue, InspectorPropertyMetadata metadata, string editorKey)
         where TTarget : class
     {
         var getter = (Func<TTarget, T>)Delegate.CreateDelegate(typeof(Func<TTarget, T>), property.GetMethod);
@@ -202,7 +239,7 @@ public static class InspectorReflection
         var hasTypedDefault = TryConvertDefault(defaultValue, out T typedDefault) && hasDefault;
         var name = property.Name;
         return (target, writer) => new ReflectedInspectorProperty<TTarget, T>(
-            (TTarget)target, name, getter, setter, hasTypedDefault, typedDefault, metadata, writer);
+            (TTarget)target, name, getter, setter, hasTypedDefault, typedDefault, metadata, writer, editorKey);
     }
 
     private static bool TryConvertDefault<T>(object value, out T result)
@@ -258,8 +295,9 @@ internal sealed class ReflectedInspectorProperty<TTarget, T> : IInspectorPropert
     private readonly IInspectorValueWriter _Writer;
 
     public ReflectedInspectorProperty(TTarget target, string name, Func<TTarget, T> getter, Action<TTarget, T> setter,
-        bool hasDefault, T defaultValue, InspectorPropertyMetadata metadata, IInspectorValueWriter writer)
+        bool hasDefault, T defaultValue, InspectorPropertyMetadata metadata, IInspectorValueWriter writer, string editorKey)
     {
+        EditorKey = editorKey;
         _Target = target;
         _Name = name;
         _Getter = getter;
@@ -275,7 +313,7 @@ internal sealed class ReflectedInspectorProperty<TTarget, T> : IInspectorPropert
     }
 
     public Type ValueType => typeof(T);
-    public string EditorKey => null;
+    public string EditorKey { get; }
     public bool IsReadOnly => _Setter == null;
     public bool IsEnabled => true;
     public bool HasMixedValues => false;
