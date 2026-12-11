@@ -2,7 +2,7 @@
 
 ## Objectif et portee
 
-Ce document decrit l'etat ACTUEL des controles composites majeurs de MGUI.Core : `MGPropertyGrid`, le systeme de graphe a noeuds (`MGGraphView`), le ColorPicker avance, le systeme de docking, et les contrats notables de `MGNumericUpDown`, `MGWrapPanel` et `MGCanvas`.
+Ce document decrit l'etat ACTUEL des controles composites majeurs de MGUI.Core : `MGPropertyGrid`, l'Inspector (`MGInspector`), le systeme de graphe a noeuds (`MGGraphView`), le ColorPicker avance, le systeme de docking, et les contrats notables de `MGNumericUpDown`, `MGWrapPanel` et `MGCanvas`.
 
 Guides d'utilisation associes :
 - graphe : `Docs/graph-view-v1-guide.md`
@@ -40,6 +40,34 @@ Controle : `MGUI.Core/UI/MGPropertyGrid.cs` (`MGPropertyGrid`, `MGSingleContentH
 - Template `MGControlTemplateCatalog.PropertyGridTemplateName` (`"PropertyGrid.Default"`), parts `PART_OuterBorder` / `PART_ScrollViewer` / `PART_CategoriesPanel`.
 - Chrome dans `MGThemePropertyGridSettings` (`MGTheme`), contrepartie declarative dans `MGUI.Core/UI/XAML/Themes.cs`, valeurs dans `BuiltInThemes.xaml`.
 - `LabelColumnWidth` ajuste la colonne des libelles sur toutes les lignes existantes.
+
+## Inspector
+
+Controle : `MGUI.Core/UI/Inspector/MGInspector.cs` (`MGInspector`, `MGSingleContentHost`, ADR-0042). Panneau de details a la maniere du Details d'Unreal et de l'Inspector d'Unity : categories et groupes repliables, proprietes indentees, une colonne de libelles commune a toutes les lignes avec un separateur deplacable, un editeur de valeur par propriete et une colonne de reinitialisation. Sample : page `Inspector` de `MGUI.Samples` (`MGUI.Samples/Controls/Inspector.xaml.cs`).
+
+### Modele
+
+- `InspectorBuilder` construit un `InspectorTree` immuable de `InspectorNode` : `Category`, `Group`, `Property`, `CustomRow` (element fourni par l'hote, sur toute la ligne ou dans la colonne valeur), `Decorator` (`Header`). L'identifiant d'un noeud est son chemin (`Transform/Position`) ; un nom en double ou contenant `/` leve `ArgumentException`.
+- `IInspectorProperty<T>` : valeur typee, lecture seule, grise (`IsEnabled`), valeur mixte, valeur par defaut (`CanResetToDefault`, `ResetToDefault`), cle d'editeur, metadonnees (`InspectorPropertyMetadata` : min, max, pas, multiligne). `InspectorProperty<T>` en est l'implementation par delegues ; `InspectorReflection.AddProperties` en construit par reflexion (`Category` dont `A|B` donne le groupe `B`, `DisplayName`, `Description` en infobulle, `Browsable(false)`, `ReadOnly`, `DefaultValue`), avec un cache par type et des accesseurs types.
+- L'annulation appartient a l'hote : `IInspectorValueWriter` (options de reflexion) ou le setter des proprietes a delegues enregistre l'entree d'historique autour de l'ecriture.
+- `IInspectorExpansionStore` garde l'etat replie par identifiant de noeud, d'un arbre a l'autre ; `InMemoryInspectorExpansionStore` par defaut, l'hote fournit le sien pour le persister.
+
+### Vue et cycle de vie
+
+- `Tree` : l'hote construit un nouvel arbre a chaque selection. `InspectorTree.CollectVisible` aplatit les noeuds visibles selon l'etat replie, sans allocation ; une ligne (`InspectorRow`) est creee a sa premiere apparition et gardee jusqu'au prochain arbre. Pas de virtualisation a hauteur variable : les lignes hors du viewport ne sont ni rafraichies, ni dessinees, ni testees au pointeur.
+- `RefreshValues()` : appele par l'hote (typiquement une fois par image) ; met a jour l'etat grise, la fleche de reinitialisation et l'editeur des seules lignes visibles, sans allocation quand rien n'a change. Un editeur en cours d'edition n'est pas ecrase.
+- Colonne de libelles : `LabelColumnWidth` en pixels (evenement `LabelColumnWidthChanged` pour la persister), bornee a [`MinimumLabelColumnFraction`, `MaximumLabelColumnFraction`] de la largeur ; le separateur se deplace a la souris (`IActiveMouseDragCapture`). Le retrait (`IndentWidth`) est pris dans la colonne de libelles, si bien que toutes les valeurs restent alignees quelle que soit la profondeur.
+- Recherche : `SearchText` (ou le champ optionnel `SearchBox`, `IsSearchBoxVisible`) garde les noeuds dont le nom affiche contient le texte, leurs ancetres et tout le contenu d'une categorie ou d'un groupe correspondant ; l'etat replie est ignore pendant la recherche et retrouve ensuite.
+
+### Editeurs de valeur
+
+- Contrat public `IInspectorValueEditor` (`Bind`, `Unbind`, `Refresh(force)`, `IsEditing`) ; base typee `InspectorValueEditor<T>` qui compare la valeur typee avant d'afficher (pas de boxing), affiche `—` pour une valeur mixte et relit la propriete apres chaque ecriture.
+- `InspectorEditorRegistry` par controle (`EditorRegistry`) : fabrique par (cle d'editeur, type), puis par type, puis liste deroulante pour une enumeration, sinon texte en lecture seule (`InspectorReadOnlyTextEditor<T>`). Par defaut : `bool`, entiers et flottants (bornes par les metadonnees, culture invariante), `string` (multiligne selon les metadonnees), enumerations, `Color` XNA, vecteurs XNA et System.Numerics a axes colores (X rouge, Y vert, Z bleu, W gris ; un axe modifie ecrit tout le vecteur), et les `Vector3`/`Vector4` en couleur avec la cle `color`. L'hote enregistre ses propres editeurs (selecteur d'asset...).
+- Les editeurs sont reutilises d'un arbre a l'autre, par fabrique : changer de selection vers un objet du meme type ne cree aucun editeur.
+
+### Theme
+
+Pas de template ni de section de theme propre en V1 : les lignes lisent `MGThemePropertyGridSettings` (fond et hauteur des en-tetes de categorie, separateur de lignes). Une section `MGThemeInspectorSettings` est un point ouvert.
 
 ## Systeme de graphe a noeuds
 
