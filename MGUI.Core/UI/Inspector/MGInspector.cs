@@ -3,6 +3,7 @@ using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Styling;
 using MGUI.Shared.Helpers;
+using MonoGame.Extended;
 
 namespace MGUI.Core.UI.Inspector;
 
@@ -24,6 +25,7 @@ public class MGInspector : MGSingleContentHost
     private readonly Dictionary<IInspectorValueEditor, InspectorValueEditorFactory> _EditorFactories = new();
 
     private InspectorTree _Tree = InspectorTree.Empty;
+    private string _SearchText = string.Empty;
     private InspectorEditorRegistry _EditorRegistry = InspectorEditorRegistry.CreateDefault();
     private IInspectorExpansionStore _ExpansionStore = new InMemoryInspectorExpansionStore();
     private int _LabelColumnWidth = DefaultLabelColumnWidth;
@@ -33,6 +35,9 @@ public class MGInspector : MGSingleContentHost
     private int _IndentWidth = 12;
 
     public MGScrollViewer ScrollViewer { get; }
+
+    /// <summary>The search field above the rows, hidden unless <see cref="IsSearchBoxVisible"/>.</summary>
+    public MGTextBox SearchBox { get; }
 
     public MGInspector(MGWindow window)
         : base(window, MGElementType.Custom)
@@ -57,9 +62,33 @@ public class MGInspector : MGSingleContentHost
                 ScrollViewer.SetContent(_RowsPanel);
             }
 
+            SearchBox = new MGTextBox(window, 256)
+            {
+                AcceptsReturn = false,
+                AcceptsTab = false,
+                MinLines = 1,
+                MaxLines = 1,
+                WrapText = false,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Top,
+                PlaceholderText = "Search",
+                Visibility = Visibility.Collapsed,
+            };
+            SearchBox.SetMargin(new Thickness(0, 0, 0, 4), UIValueResolutionSource.LocalValue(UIInvalidationKind.Measure | UIInvalidationKind.Arrange));
+            SearchBox.TextChanged += (_, e) => SearchText = e.NewValue;
+
+            var layout = new MGDockPanel(window)
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+            };
+            layout.TryAddChild(SearchBox, Dock.Top);
+            layout.TryAddChild(ScrollViewer, Dock.Top);
+            layout.CanChangeContent = false;
+
             using (AllowChangingContentTemporarily())
             {
-                SetContent(ScrollViewer);
+                SetContent(layout);
             }
 
             CanChangeContent = false;
@@ -87,6 +116,35 @@ public class MGInspector : MGSingleContentHost
             RebuildVisibleRows();
         }
     }
+
+    /// <summary>Shows the search field above the rows. Hidden by default.</summary>
+    public bool IsSearchBoxVisible
+    {
+        get => SearchBox.Visibility == Visibility.Visible;
+        set => SearchBox.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Filters the rows: the nodes whose display name contains this text (case ignored), with their ancestors and, for a
+    /// category or group, its content. The expansion state is ignored while the text is not empty and kept for when it is cleared.
+    /// Typing in <see cref="SearchBox"/> sets it; setting it does not change the search field.</summary>
+    public string SearchText
+    {
+        get => _SearchText;
+        set
+        {
+            value ??= string.Empty;
+            if (string.Equals(_SearchText, value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _SearchText = value;
+            RebuildVisibleRows();
+        }
+    }
+
+    /// <summary>True while <see cref="SearchText"/> filters the rows.</summary>
+    public bool IsFiltering => _SearchText.Length > 0;
 
     /// <summary>The nodes shown. Setting a new tree drops the rows of the previous one; the expansion store is kept.</summary>
     public InspectorTree Tree
@@ -278,13 +336,31 @@ public class MGInspector : MGSingleContentHost
         }
     }
 
-    internal void ToggleExpanded(InspectorNode node) => SetExpanded(node, !IsExpanded(node));
+    /// <summary>Whether the arrow of <paramref name="node"/> shows it expanded: always while filtering.</summary>
+    internal bool IsShownExpanded(InspectorNode node) => IsFiltering || IsExpanded(node);
+
+    internal void ToggleExpanded(InspectorNode node)
+    {
+        // While filtering every match is shown: a click would change the stored state without visible effect.
+        if (!IsFiltering)
+        {
+            SetExpanded(node, !IsExpanded(node));
+        }
+    }
 
     internal void DragLabelColumnTo(int width) => LabelColumnWidth = width;
 
     private void RebuildVisibleRows()
     {
-        _Tree.CollectVisible(_VisibleNodes, _ExpansionStore);
+        if (IsFiltering)
+        {
+            _Tree.CollectMatching(_VisibleNodes, _SearchText);
+        }
+        else
+        {
+            _Tree.CollectVisible(_VisibleNodes, _ExpansionStore);
+        }
+
         _VisibleRows.Clear();
 
         using (_RowsPanel.AllowChangingContentTemporarily())

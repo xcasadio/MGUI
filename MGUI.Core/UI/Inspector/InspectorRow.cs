@@ -205,6 +205,8 @@ internal sealed class InspectorRow
     public InspectorSplitterHandle Splitter { get; }
     public IInspectorValueEditor Editor { get; private set; }
     public bool IsResetVisible => _CanReset;
+
+    internal MGButton ResetButton => _ResetButton;
     public bool IsRowEnabled => _IsEnabled;
     public MGElement LabelArea => _LabelArea;
 
@@ -212,7 +214,7 @@ internal sealed class InspectorRow
     {
         if (Node.IsExpandable)
         {
-            _Arrow.Direction = _Owner.IsExpanded(Node) ? UITriangleArrowDirection.Down : UITriangleArrowDirection.Right;
+            _Arrow.Direction = _Owner.IsShownExpanded(Node) ? UITriangleArrowDirection.Down : UITriangleArrowDirection.Right;
         }
     }
 
