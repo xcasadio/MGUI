@@ -25,6 +25,7 @@ public class MGInspector : MGSingleContentHost
     private readonly Dictionary<IInspectorValueEditor, InspectorValueEditorFactory> _EditorFactories = new();
 
     private InspectorTree _Tree = InspectorTree.Empty;
+    private bool _IsReplacingRows;
     private string _SearchText = string.Empty;
     private InspectorEditorRegistry _EditorRegistry = InspectorEditorRegistry.CreateDefault();
     private IInspectorExpansionStore _ExpansionStore = new InMemoryInspectorExpansionStore();
@@ -109,11 +110,17 @@ public class MGInspector : MGSingleContentHost
                 return;
             }
 
-            ReleaseRows();
-            _EditorPool.Clear();
-            _EditorFactories.Clear();
-            _EditorRegistry = value;
-            RebuildVisibleRows();
+            if (_IsReplacingRows)
+            {
+                throw new InvalidOperationException($"{nameof(EditorRegistry)} cannot change while the inspector replaces its rows.");
+            }
+
+            ReplaceRows(() =>
+            {
+                _EditorPool.Clear();
+                _EditorFactories.Clear();
+                _EditorRegistry = value;
+            });
         }
     }
 
@@ -158,9 +165,13 @@ public class MGInspector : MGSingleContentHost
                 return;
             }
 
-            ReleaseRows();
-            _Tree = value;
-            RebuildVisibleRows();
+            if (_IsReplacingRows)
+            {
+                // Set by the host while the pending edits of the previous tree are committed: the tree being set supersedes it.
+                return;
+            }
+
+            ReplaceRows(() => _Tree = value);
             NotifyPropertyChanged(nameof(Tree));
         }
     }
@@ -382,6 +393,28 @@ public class MGInspector : MGSingleContentHost
                 _VisibleRows.Add(row);
                 _RowsPanel.TryAddChild(row.Root);
             }
+        }
+    }
+
+    /// <summary>Commits what the user is typing (it may call the host), then drops the rows, applies <paramref name="change"/> and builds the
+    /// new rows. A tree set by the host meanwhile is ignored; nothing else calls the host while the rows are released.</summary>
+    private void ReplaceRows(Action change)
+    {
+        _IsReplacingRows = true;
+        try
+        {
+            for (var index = 0; index < _VisibleRows.Count; index++)
+            {
+                _VisibleRows[index].Editor?.CommitPendingEdit();
+            }
+
+            ReleaseRows();
+            change();
+            RebuildVisibleRows();
+        }
+        finally
+        {
+            _IsReplacingRows = false;
         }
     }
 

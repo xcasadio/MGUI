@@ -92,7 +92,8 @@ public static class InspectorReflection
         }
     }
 
-    private static string ToNodeName(string text) => text.Replace('/', '_');
+    // U+2215 DIVISION SLASH: looks like '/' and keeps 'A/B' apart from 'A_B'.
+    private static string ToNodeName(string text) => text.Replace('/', '\u2215');
 
     internal sealed class ReflectedMember
     {

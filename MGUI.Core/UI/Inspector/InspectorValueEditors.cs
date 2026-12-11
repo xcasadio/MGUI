@@ -62,8 +62,6 @@ public abstract class InspectorValueEditor<T> : IInspectorValueEditor
             return;
         }
 
-        // Text typed but not yet committed (the tree changes while the field keeps the focus) is written to the object it was typed for.
-        CommitPendingEdit();
         OnUnbinding();
         TypedProperty = null;
         _HasShownValue = false;
@@ -119,8 +117,8 @@ public abstract class InspectorValueEditor<T> : IInspectorValueEditor
     protected virtual void OnBound(IInspectorProperty<T> property) { }
     protected virtual void OnUnbinding() { }
 
-    /// <summary>Commits what the user is typing, if anything; called before the editor is unbound.</summary>
-    protected virtual void CommitPendingEdit() { }
+    /// <summary>Commits what the user is typing, if anything (see <see cref="IInspectorValueEditor.CommitPendingEdit"/>).</summary>
+    public virtual void CommitPendingEdit() { }
     protected abstract void Show(T value);
     protected abstract void ShowMixed();
     public abstract void SetReadOnly(bool isReadOnly);
@@ -135,6 +133,7 @@ internal sealed class InspectorTextField
     private readonly EventHandler<EventArgs<MGElement>> _FocusChanged;
     private MGDesktop _SubscribedDesktop;
     private string _ShownText = string.Empty;
+    private bool _IsCommitting;
 
     public InspectorTextField(MGWindow window, int characterLimit, bool isMultiline, Func<string, bool> tryCommit)
     {
@@ -233,15 +232,29 @@ internal sealed class InspectorTextField
     /// <summary>Commits the typed text now, as Enter would. For tests and hosts.</summary>
     public void CommitText()
     {
+        // The commit calls the host, which may change the inspector (a new tree) and so ask this field to commit again.
+        if (_IsCommitting)
+        {
+            return;
+        }
+
         var text = _TextBox.Text ?? string.Empty;
         if (string.Equals(text, _ShownText, StringComparison.Ordinal))
         {
             return;
         }
 
-        if (!_TryCommit(text))
+        _IsCommitting = true;
+        try
         {
-            Show(_ShownText);
+            if (!_TryCommit(text))
+            {
+                Show(_ShownText);
+            }
+        }
+        finally
+        {
+            _IsCommitting = false;
         }
     }
 }
@@ -344,7 +357,7 @@ public sealed class InspectorNumberEditor<T> : InspectorValueEditor<T>
     internal InspectorTextField Field => _Field;
 
     protected override void OnBound(IInspectorProperty<T> property) => _Field.Attach();
-    protected override void CommitPendingEdit() => _Field.CommitIfEditing();
+    public override void CommitPendingEdit() => _Field.CommitIfEditing();
     protected override void OnUnbinding() => _Field.Detach();
     protected override void Show(T value) => _Field.Show(value.ToString(null, CultureInfo.InvariantCulture));
     protected override void ShowMixed() => _Field.Show(MixedValueText);
@@ -433,7 +446,7 @@ public sealed class InspectorStringEditor : InspectorValueEditor<string>
         _Active.Attach();
     }
 
-    protected override void CommitPendingEdit() => _Active.CommitIfEditing();
+    public override void CommitPendingEdit() => _Active.CommitIfEditing();
     protected override void OnUnbinding() => _Active.Detach();
     protected override void Show(string value) => _Active.Show(value);
     protected override void ShowMixed() => _Active.Show(MixedValueText);
@@ -708,7 +721,7 @@ public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>
         }
     }
 
-    protected override void CommitPendingEdit()
+    public override void CommitPendingEdit()
     {
         for (var axis = 0; axis < _Count; axis++)
         {
@@ -781,9 +794,9 @@ public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>
         {
             // Each object keeps its other axes: only the edited axis becomes the same for all of them.
             var withAxis = _WithAxis;
-            multiTarget.TryUpdateEachValue(value => withAxis(value, axis, component));
+            var applied = multiTarget.TryUpdateEachValue(value => withAxis(value, axis, component));
             Refresh(true);
-            return true;
+            return applied;
         }
 
         Commit(_WithAxis(property.GetValue(), axis, component));

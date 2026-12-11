@@ -16,7 +16,12 @@ public interface IInspectorValueEditor
     /// <summary>Shows <paramref name="property"/>. Throws when the editor cannot show its value type.</summary>
     void Bind(IInspectorProperty property);
 
-    /// <summary>Releases the property; the editor can then be bound to another one.</summary>
+    /// <summary>Writes what the user is typing, if anything, as Enter would. The inspector calls it before it changes its tree, so that
+    /// text typed for the previous selection is not lost. May call the host (the property setter).</summary>
+    void CommitPendingEdit();
+
+    /// <summary>Releases the property; the editor can then be bound to another one. Never calls the host: pending text is dropped
+    /// (see <see cref="CommitPendingEdit"/>).</summary>
     void Unbind();
 
     /// <summary>Reads the value and updates the display when it changed, or always when <paramref name="force"/> is true.

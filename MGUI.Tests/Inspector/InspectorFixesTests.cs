@@ -34,6 +34,51 @@ public class InspectorFixesTests
         public string Name = "Cube";
     }
 
+    private sealed class SlashAndUnderscore
+    {
+        [Category("A/B")]
+        public float First { get; set; }
+
+        [Category("A_B")]
+        public float Second { get; set; }
+    }
+
+    /// <summary>A host that shows another tree when Name changes, from inside the setter (a value that changes which properties are shown).</summary>
+    private sealed class RebuildingHost
+    {
+        public MGInspector Inspector;
+        public Values Target;
+        public bool RebuildOnlyOnChange;
+        public int Depth;
+        public int MaxDepth;
+
+        public InspectorTree Build(Values target)
+        {
+            InspectorBuilder builder = new();
+            builder.Category("All").Property("Name", new InspectorProperty<string>(() => target.Name, value =>
+            {
+                Depth++;
+                MaxDepth = Math.Max(MaxDepth, Depth);
+                try
+                {
+                    var changed = target.Name != value;
+                    target.Name = value;
+                    if (!RebuildOnlyOnChange || changed)
+                    {
+                        Inspector.Tree = Build(target);
+                    }
+
+                    return true;
+                }
+                finally
+                {
+                    Depth--;
+                }
+            }));
+            return builder.Build();
+        }
+    }
+
     private sealed class Slashed
     {
         [Category("Render/Light|Shadow/Cascade")]
@@ -220,7 +265,7 @@ public class InspectorFixesTests
         InspectorReflection.AddProperties(builder, new Slashed());
         var tree = builder.Build();
 
-        Assert.True(tree.TryFind("Render_Light/Shadow_Cascade/Bias", out var bias));
+        Assert.True(tree.TryFind("Render\u2215Light/Shadow\u2215Cascade/Bias", out var bias));
         Assert.Equal("Shadow/Cascade", bias.Parent.DisplayName);
         Assert.Equal("Render/Light", bias.Parent.Parent.DisplayName);
     }
@@ -240,6 +285,66 @@ public class InspectorFixesTests
 
         Assert.Equal("Sphere", first.Name);
         Assert.Equal("Light", second.Name);
+    }
+
+    [Fact]
+    public void A_Slash_And_An_Underscore_Give_Two_Categories()
+    {
+        InspectorBuilder builder = new();
+        InspectorReflection.AddProperties(builder, new SlashAndUnderscore());
+
+        Assert.Equal(2, builder.Build().Roots.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_Host_That_Sets_The_Tree_In_A_Setter_Commits_Once_On_Enter(bool rebuildOnlyOnChange)
+    {
+        var host = CreateRebuildingHost(rebuildOnlyOnChange, out var harness);
+        var name = (InspectorStringEditor)harness.Editor("All/Name");
+        harness.Click(name.Field.TextBox);
+        name.Field.TextBox.SetText("Sphere");
+
+        name.Field.CommitText();
+
+        Assert.Equal("Sphere", host.Target.Name);
+        Assert.Equal(1, host.MaxDepth);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_Host_That_Sets_The_Tree_In_A_Setter_Can_Change_The_Selection_While_Text_Is_Typed(bool rebuildOnlyOnChange)
+    {
+        var host = CreateRebuildingHost(rebuildOnlyOnChange, out var harness);
+        var first = host.Target;
+        var name = (InspectorStringEditor)harness.Editor("All/Name");
+        harness.Click(name.Field.TextBox);
+        name.Field.TextBox.SetText("Sphere");
+
+        var second = new Values { Name = "Light" };
+        host.Target = second;
+        var secondTree = host.Build(second);
+        harness.Inspector.Tree = secondTree;
+
+        Assert.Equal("Sphere", first.Name);
+        Assert.Equal("Light", second.Name);
+        Assert.Same(secondTree, harness.Inspector.Tree);
+        Assert.Equal(1, host.MaxDepth);
+        var editor = (InspectorStringEditor)harness.Editor("All/Name");
+        Assert.Equal("Light", editor.Field.TextBox.Text);
+        Assert.Equal(0, harness.Inspector.PooledEditorCount);
+    }
+
+    private static RebuildingHost CreateRebuildingHost(bool rebuildOnlyOnChange, out Harness harness)
+    {
+        var host = new RebuildingHost { Target = new Values(), RebuildOnlyOnChange = rebuildOnlyOnChange };
+        harness = Create(InspectorTree.Empty);
+        host.Inspector = harness.Inspector;
+        harness.Inspector.Tree = host.Build(host.Target);
+        harness.Frame();
+        return host;
     }
 
     [Fact]

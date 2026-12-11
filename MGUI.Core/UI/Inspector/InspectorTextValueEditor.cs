@@ -31,6 +31,10 @@ public sealed class InspectorTextValueEditor : IInspectorValueEditor
         _LastValue = null;
     }
 
+    public void CommitPendingEdit()
+    {
+    }
+
     public void Unbind()
     {
         Property = null;
