@@ -12,7 +12,7 @@
 
 - A new control, `MGInspector`, in `MGUI.Core/UI/Inspector/`. `MGPropertyGrid` and its public API stay unchanged; its task list `docs/Tasks/propertygrid-tasks.md` is superseded by this control.
 - Three layers:
-  - a UI-free node model (category, group, property, custom row, decorator), each node with a stable path identifier, built through a fluent builder; a reflection provider fills the builder from `System.ComponentModel` attributes and reuses `MGPropertyGridDescriptorCache`;
+  - a UI-free node model (category, group, property, custom row, decorator), each node with a stable path identifier, built through a fluent builder; a reflection provider fills the builder from `System.ComponentModel` attributes, with its own per-type cache and typed accessors (`MGPropertyGridDescriptorCache` only knows its six editor kinds and reads values boxed);
   - public value editors (`IInspectorValueEditor`) created by factories registered per editor key or value type in a per-control registry, pooled by key and re-bound when the selection changes;
   - the view: one flattened list of visible nodes, rebuilt only on expand, collapse, filter or selection change; rows draw indentation, label, splitter, editor and a fixed reset column.
 - Properties are read and written through `IInspectorProperty`, implemented by the host. The control keeps no undo stack: the host's implementation records history entries.
