@@ -38,13 +38,24 @@ public class InspectorEditorTests
         public MGInspector Inspector;
         private int _ElapsedMs;
 
-        public void Frame()
+        public void Frame(Point? mouse = null, bool pressed = false)
         {
             _ElapsedMs += 16;
+            var position = mouse ?? new Point(-50, -50);
             Runtime.ApplyFrame(new UpdateBaseArgs(TimeSpan.FromMilliseconds(_ElapsedMs), TimeSpan.FromMilliseconds(16),
-                new MouseState(-50, -50, 0, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released),
+                new MouseState(position.X, position.Y, 0, pressed ? ButtonState.Pressed : ButtonState.Released, ButtonState.Released,
+                    ButtonState.Released, ButtonState.Released, ButtonState.Released),
                 new KeyboardState()));
             Desktop.Update();
+        }
+
+        public void Click(MGElement element)
+        {
+            var center = element.Parent.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.UnscaledScreen, element.LayoutBounds).Center;
+            Frame(center);
+            Frame(center, true);
+            Frame(center);
+            Frame(center);
         }
 
         public IInspectorValueEditor Editor(string id)
@@ -196,6 +207,25 @@ public class InspectorEditorTests
         values.CountIsMixed = false;
         harness.Inspector.RefreshValues();
         Assert.Equal("3", count.Field.TextBox.Text);
+    }
+
+    [Fact]
+    public void A_Refresh_Does_Not_Overwrite_The_Text_Being_Typed_And_Losing_The_Focus_Commits_It()
+    {
+        var values = new Values();
+        var harness = Create(BuildTree(values));
+        var speed = (InspectorNumberEditor<float>)harness.Editor("All/Speed");
+
+        harness.Click(speed.Field.TextBox);
+        Assert.True(speed.IsEditing);
+        speed.Field.TextBox.SetText("4");
+        values.Speed = 7f;
+        harness.Inspector.RefreshValues();
+        Assert.Equal("4", speed.Field.TextBox.Text);
+
+        harness.Click(((InspectorNumberEditor<int>)harness.Editor("All/Count")).Field.TextBox);
+        Assert.False(speed.IsEditing);
+        Assert.Equal(4f, values.Speed);
     }
 
     [Fact]
