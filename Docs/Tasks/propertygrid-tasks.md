@@ -1,5 +1,7 @@
 # Taches PropertyGrid
 
+> **Remplace le 2026-12-11** par le controle `MGInspector` (ADR-0042) : ces taches ne seront pas executees sur `MGPropertyGrid`, qui reste inchange.
+
 ## Objectif
 
 Etendre `MGPropertyGrid` au-dela du socle actuel (editeurs `Bool`/`Int`/`Float`/`Double`/`String`/`Color`) en gardant l'architecture descriptor + editeur extensible decrite dans `Docs/controls-architecture.md` (section PropertyGrid). Chaque extension doit reutiliser `MGPropertyGridDescriptor` / `MGPropertyGridEditorKind` / le cache de descriptors et le contrat interne des editeurs (`Element`, `IsEditing`, `ApplyValue`, `ValueCommitted`, `SetReadOnly`, `ApplyTheme`, `Dispose`), sans reflexion par frame ni allocation pendant le refresh.
