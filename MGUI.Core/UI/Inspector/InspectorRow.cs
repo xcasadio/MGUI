@@ -1,0 +1,416 @@
+using Microsoft.Xna.Framework;
+using MGUI.Core.UI.Brushes.BorderBrushes;
+using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Styling;
+using MGUI.Shared.Helpers;
+using MGUI.Shared.Input.Mouse;
+using MonoGame.Extended;
+
+namespace MGUI.Core.UI.Inspector;
+
+/// <summary>The elements of one node of an <see cref="MGInspector"/>. Category and group rows are a clickable header; property and
+/// custom rows are [indent, arrow, label | splitter | value | reset]; heading rows are a bold line.</summary>
+internal sealed class InspectorRow
+{
+    private const int RowMinHeight = 22;
+    private static readonly UIInvalidationKind LayoutInvalidation = UIInvalidationKind.Measure | UIInvalidationKind.Arrange;
+
+    private readonly MGInspector _Owner;
+    private readonly MGTriangleArrowIcon _Arrow;
+    private readonly MGBorder _ArrowSlot;
+    private readonly MGElement _LabelArea;
+    private readonly MGTextBlock _Label;
+    private readonly MGButton _ResetButton;
+    private readonly bool _IsHeader;
+
+    private bool _IsEnabled = true;
+    private bool _CanReset;
+
+    public InspectorRow(MGInspector owner, InspectorNode node)
+    {
+        _Owner = owner;
+        Node = node;
+        var window = owner.SelfOrParentWindow;
+        _IsHeader = node.Kind is InspectorNodeKind.Category or InspectorNodeKind.Group;
+
+        Root = new MGBorder(window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        Root.SetMargin(new Thickness(0), UIValueResolutionSource.LocalValue(LayoutInvalidation));
+        Root.SetPadding(new Thickness(0), UIValueResolutionSource.Default(LayoutInvalidation));
+        Root.SetMinHeight(RowMinHeight, UIValueResolutionSource.LocalValue(LayoutInvalidation));
+
+        _Arrow = new MGTriangleArrowIcon(window)
+        {
+            PreferredWidth = 8,
+            PreferredHeight = 8,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = node.IsExpandable ? Visibility.Visible : Visibility.Hidden,
+        };
+
+        _ArrowSlot = new MGBorder(window)
+        {
+            PreferredWidth = MGInspector.ArrowSlotWidth,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+        _ArrowSlot.SetPadding(new Thickness(0), UIValueResolutionSource.LocalValue(LayoutInvalidation));
+        using (_ArrowSlot.AllowChangingContentTemporarily())
+        {
+            _ArrowSlot.SetContent(_Arrow);
+        }
+
+        if (node.IsExpandable && !_IsHeader)
+        {
+            _ArrowSlot.MouseHandler.LMBPressedInside += ArrowSlot_Pressed;
+        }
+
+        var labelText = node.Kind == InspectorNodeKind.Decorator ? string.Concat("[b]", node.DisplayName, "[/b]") : node.DisplayName;
+        _Label = new MGTextBlock(window, labelText, null, null, node.Kind == InspectorNodeKind.Decorator || _IsHeader && node.Kind == InspectorNodeKind.Category)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Center,
+            WrapText = false,
+        };
+        if (node.Kind == InspectorNodeKind.Category)
+        {
+            _Label.Text = string.Concat("[b]", node.DisplayName, "[/b]");
+        }
+
+        if (!string.IsNullOrEmpty(node.ToolTip))
+        {
+            _Label.ToolTip = CreateToolTip(window, _Label, node.ToolTip);
+        }
+
+        MGDockPanel labelArea = new(window, true)
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+        using (labelArea.AllowChangingContentTemporarily())
+        {
+            labelArea.TryAddChild(_ArrowSlot, Dock.Left);
+            labelArea.TryAddChild(_Label, Dock.Left);
+        }
+
+        labelArea.CanChangeContent = false;
+        _LabelArea = labelArea;
+
+        MGDockPanel layout = new(window, true)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+
+        using (layout.AllowChangingContentTemporarily())
+        {
+            if (_IsHeader || node.Kind == InspectorNodeKind.Decorator || node.Kind == InspectorNodeKind.CustomRow && node.CustomElementSpansRow)
+            {
+                _LabelArea.HorizontalAlignment = HorizontalAlignment.Stretch;
+                if (node.Kind == InspectorNodeKind.CustomRow)
+                {
+                    using (labelArea.AllowChangingContentTemporarily())
+                    {
+                        labelArea.TryRemoveChild(_Label);
+                        labelArea.TryAddChild(node.CustomElement, Dock.Left);
+                    }
+                }
+
+                layout.TryAddChild(_LabelArea, Dock.Left);
+            }
+            else
+            {
+                Splitter = new InspectorSplitterHandle(window, owner);
+                _ResetButton = new MGButton(window, _ => ResetToDefault())
+                {
+                    PreferredWidth = MGInspector.ResetColumnWidth - 4,
+                    PreferredHeight = MGInspector.ResetColumnWidth - 4,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Visibility = Visibility.Hidden,
+                };
+                _ResetButton.SetPadding(new Thickness(2), UIValueResolutionSource.LocalValue(LayoutInvalidation));
+                _ResetButton.SetContent(new MGTriangleArrowIcon(window)
+                {
+                    PreferredWidth = 8,
+                    PreferredHeight = 8,
+                    Direction = UITriangleArrowDirection.Left,
+                    Color = Color.White,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+                _ResetButton.ToolTip = CreateToolTip(window, _ResetButton, "Reset to default");
+
+                MGBorder resetSlot = new(window)
+                {
+                    PreferredWidth = MGInspector.ResetColumnWidth,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Stretch,
+                };
+                using (resetSlot.AllowChangingContentTemporarily())
+                {
+                    resetSlot.SetContent(_ResetButton);
+                }
+
+                ValueHost = new MGBorder(window)
+                {
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                ValueHost.SetPadding(new Thickness(0, 1, 2, 1), UIValueResolutionSource.LocalValue(LayoutInvalidation));
+
+                if (node.Kind == InspectorNodeKind.Property)
+                {
+                    Editor = owner.CreateValueEditor(node.Property);
+                    Editor.Bind(node.Property);
+                    using (ValueHost.AllowChangingContentTemporarily())
+                    {
+                        ValueHost.SetContent(Editor.Element);
+                    }
+                }
+                else
+                {
+                    using (ValueHost.AllowChangingContentTemporarily())
+                    {
+                        ValueHost.SetContent(node.CustomElement);
+                    }
+                }
+
+                layout.TryAddChild(_LabelArea, Dock.Left);
+                layout.TryAddChild(Splitter, Dock.Left);
+                layout.TryAddChild(resetSlot, Dock.Right);
+                layout.TryAddChild(ValueHost, Dock.Left);
+            }
+        }
+
+        layout.CanChangeContent = false;
+
+        using (Root.AllowChangingContentTemporarily())
+        {
+            Root.SetContent(layout);
+        }
+
+        if (_IsHeader)
+        {
+            Root.MouseHandler.LMBPressedInside += Header_Pressed;
+        }
+    }
+
+    public InspectorNode Node { get; }
+    public MGBorder Root { get; }
+    public MGBorder ValueHost { get; }
+    public InspectorSplitterHandle Splitter { get; }
+    public IInspectorValueEditor Editor { get; private set; }
+    public bool IsResetVisible => _CanReset;
+    public bool IsRowEnabled => _IsEnabled;
+    public MGElement LabelArea => _LabelArea;
+
+    public void SyncExpandedState()
+    {
+        if (Node.IsExpandable)
+        {
+            _Arrow.Direction = _Owner.IsExpanded(Node) ? UITriangleArrowDirection.Down : UITriangleArrowDirection.Right;
+        }
+    }
+
+    public void ApplyLabelColumnWidth(int labelColumnWidth, int indentWidth)
+    {
+        var indent = Math.Max(0, Node.Depth - (Node.Kind == InspectorNodeKind.Category ? 0 : 1)) * indentWidth;
+        if (Node.Kind == InspectorNodeKind.Category)
+        {
+            indent = 0;
+        }
+
+        _LabelArea.SetMargin(new Thickness(indent, 0, 0, 0), UIValueResolutionSource.LocalValue(LayoutInvalidation));
+        if (Splitter != null)
+        {
+            _LabelArea.PreferredWidth = Math.Max(0, labelColumnWidth - indent);
+        }
+    }
+
+    public void ApplyTheme(MGThemePropertyGridSettings settings)
+    {
+        _Arrow.Color = settings.CategoryArrowColor;
+        if (Node.Kind == InspectorNodeKind.Category)
+        {
+            Root.SetBackground(settings.CategoryHeaderBackground?.Copy(), UIValueResolutionSource.Theme(UIInvalidationKind.Draw));
+            Root.SetMinHeight(settings.CategoryHeaderMinHeight, UIValueResolutionSource.Theme(LayoutInvalidation));
+            Root.SetPadding(new Thickness(0, settings.CategoryHeaderPadding.Top, 0, settings.CategoryHeaderPadding.Bottom),
+                UIValueResolutionSource.Theme(LayoutInvalidation));
+        }
+        else
+        {
+            Root.SetBorderThickness(settings.RowSeparatorBrush != null ? new Thickness(0, 0, 0, 1) : new Thickness(0), UIValueResolutionSource.Theme(LayoutInvalidation));
+            Root.SetBorderBrush(settings.RowSeparatorBrush?.AsUniformBorderBrush(), UIValueResolutionSource.Theme(UIInvalidationKind.Draw));
+        }
+    }
+
+    /// <summary>Updates the enabled state, the reset button and the editor of a property row.</summary>
+    public void Refresh(bool force)
+    {
+        var property = Node.Property;
+        if (property == null)
+        {
+            return;
+        }
+
+        var isEnabled = property.IsEnabled;
+        if (force || isEnabled != _IsEnabled)
+        {
+            _IsEnabled = isEnabled;
+            _LabelArea.IsEnabled = isEnabled;
+            ValueHost.IsEnabled = isEnabled;
+        }
+
+        var canReset = !property.IsReadOnly && isEnabled && property.CanResetToDefault;
+        if (force || canReset != _CanReset)
+        {
+            _CanReset = canReset;
+            _ResetButton.Visibility = canReset ? Visibility.Visible : Visibility.Hidden;
+        }
+
+        if (Editor != null && (force || !Editor.IsEditing))
+        {
+            Editor.Refresh(force);
+        }
+    }
+
+    public void Release()
+    {
+        if (Editor != null)
+        {
+            using (ValueHost.AllowChangingContentTemporarily())
+            {
+                ValueHost.SetContent(null);
+            }
+
+            _Owner.ReleaseValueEditor(Editor);
+            Editor = null;
+        }
+        else if (Node.Kind == InspectorNodeKind.CustomRow)
+        {
+            // The host owns the custom element and may show it again in a later tree: detach it from this row.
+            if (ValueHost != null)
+            {
+                using (ValueHost.AllowChangingContentTemporarily())
+                {
+                    ValueHost.SetContent(null);
+                }
+            }
+            else if (_LabelArea is MGDockPanel labelArea)
+            {
+                using (labelArea.AllowChangingContentTemporarily())
+                {
+                    labelArea.TryRemoveChild(Node.CustomElement);
+                }
+            }
+        }
+    }
+
+    private void ResetToDefault()
+    {
+        var property = Node.Property;
+        if (property != null && property.IsEnabled && property.CanResetToDefault)
+        {
+            property.ResetToDefault();
+            Refresh(true);
+        }
+    }
+
+    private void Header_Pressed(object sender, BaseMousePressedEventArgs e)
+    {
+        _Owner.ToggleExpanded(Node);
+        e.SetHandledBy(Root, false);
+    }
+
+    private void ArrowSlot_Pressed(object sender, BaseMousePressedEventArgs e)
+    {
+        _Owner.ToggleExpanded(Node);
+        e.SetHandledBy(_ArrowSlot, false);
+    }
+
+    private static MGToolTip CreateToolTip(MGWindow window, MGElement host, string text)
+    {
+        var toolTip = new MGToolTip(window, host, 0, 0)
+        {
+            ShowDelayOverride = TimeSpan.FromMilliseconds(400),
+        };
+        var textBlock = new MGTextBlock(window, text, null, null, false);
+        textBlock.SetMargin(new Thickness(6, 4, 6, 4), UIValueResolutionSource.LocalValue(LayoutInvalidation));
+        toolTip.SetContent(textBlock);
+        toolTip.ApplySizeToContent(SizeToContent.WidthAndHeight, 40, 24, 520, 360, false);
+        return toolTip;
+    }
+}
+
+/// <summary>The vertical splitter between the label and value columns of a row. Dragging it changes
+/// <see cref="MGInspector.LabelColumnWidth"/> for every row; it keeps the mouse while dragging.</summary>
+internal sealed class InspectorSplitterHandle : MGElement, IActiveMouseDragCapture
+{
+    private readonly MGInspector _Owner;
+    private int _DragStartWidth;
+    private float _DragOffset;
+
+    public InspectorSplitterHandle(MGWindow window, MGInspector owner)
+        : base(window, MGElementType.Custom)
+    {
+        _Owner = owner;
+        PreferredWidth = MGInspector.SplitterWidth;
+        HorizontalAlignment = HorizontalAlignment.Left;
+        VerticalAlignment = VerticalAlignment.Stretch;
+
+        MouseHandler.DragStart += (_, e) =>
+        {
+            if (e.IsLMB)
+            {
+                _DragStartWidth = _Owner.EffectiveLabelColumnWidth;
+                _DragOffset = 0;
+                IsDragging = true;
+                e.SetHandledBy(this, false);
+            }
+        };
+
+        MouseHandler.Dragged += (_, e) =>
+        {
+            if (e.IsLMB && IsDragging)
+            {
+                // PositionDelta is measured from the drag start, not from the previous frame.
+                _DragOffset = e.PositionDelta.X / SelfOrParentWindow.Scale;
+                _Owner.DragLabelColumnTo(_DragStartWidth + (int)_DragOffset);
+            }
+        };
+
+        MouseHandler.DragEnd += (_, e) =>
+        {
+            if (e.IsLMB)
+            {
+                IsDragging = false;
+            }
+        };
+    }
+
+    public bool IsDragging { get; private set; }
+
+    bool IActiveMouseDragCapture.IsActiveMouseDragCapture => IsDragging;
+
+    /// <summary>Color of the line; the line is brighter while hovered or dragged.</summary>
+    public Color LineColor { get; set; } = new Color(70, 70, 70);
+
+    public override Thickness MeasureSelfOverride(Size AvailableSize, out Thickness SharedSize)
+    {
+        SharedSize = new(0);
+        return new Thickness(MGInspector.SplitterWidth, 1, 0, 0);
+    }
+
+    public override void DrawSelf(ElementDrawArgs DA, Rectangle LayoutBounds)
+    {
+        var highlighted = IsDragging || IsHovered;
+        var lineWidth = highlighted ? 2 : 1;
+        Rectangle line = new(LayoutBounds.Center.X - lineWidth / 2, LayoutBounds.Top, lineWidth, LayoutBounds.Height);
+        DA.DT.FillRectangle(DA.Offset.ToVector2(), line, (highlighted ? Color.CornflowerBlue : LineColor) * DA.Opacity);
+        base.DrawSelf(DA, LayoutBounds);
+    }
+}
