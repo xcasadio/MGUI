@@ -18,7 +18,7 @@ namespace MGUI.Core.UI.Inspector;
 /// only when it changed, so a refresh of an unchanged value type allocates nothing.</summary>
 public abstract class InspectorValueEditor<T> : IInspectorValueEditor
 {
-    protected static readonly EqualityComparer<T> Comparer = EqualityComparer<T>.Default;
+    protected static readonly IEqualityComparer<T> Comparer = InspectorValueComparer<T>.Instance;
 
     /// <summary>Text shown for several objects whose values differ.</summary>
     public const string MixedValueText = "—";
@@ -62,6 +62,8 @@ public abstract class InspectorValueEditor<T> : IInspectorValueEditor
             return;
         }
 
+        // Text typed but not yet committed (the tree changes while the field keeps the focus) is written to the object it was typed for.
+        CommitPendingEdit();
         OnUnbinding();
         TypedProperty = null;
         _HasShownValue = false;
@@ -116,6 +118,9 @@ public abstract class InspectorValueEditor<T> : IInspectorValueEditor
 
     protected virtual void OnBound(IInspectorProperty<T> property) { }
     protected virtual void OnUnbinding() { }
+
+    /// <summary>Commits what the user is typing, if anything; called before the editor is unbound.</summary>
+    protected virtual void CommitPendingEdit() { }
     protected abstract void Show(T value);
     protected abstract void ShowMixed();
     public abstract void SetReadOnly(bool isReadOnly);
@@ -184,6 +189,15 @@ internal sealed class InspectorTextField
             Detach();
             desktop.FocusedKeyboardHandlerChanged += _FocusChanged;
             _SubscribedDesktop = desktop;
+        }
+    }
+
+    /// <summary>Commits the typed text when the field has the keyboard focus.</summary>
+    public void CommitIfEditing()
+    {
+        if (IsEditing)
+        {
+            CommitText();
         }
     }
 
@@ -330,6 +344,7 @@ public sealed class InspectorNumberEditor<T> : InspectorValueEditor<T>
     internal InspectorTextField Field => _Field;
 
     protected override void OnBound(IInspectorProperty<T> property) => _Field.Attach();
+    protected override void CommitPendingEdit() => _Field.CommitIfEditing();
     protected override void OnUnbinding() => _Field.Detach();
     protected override void Show(T value) => _Field.Show(value.ToString(null, CultureInfo.InvariantCulture));
     protected override void ShowMixed() => _Field.Show(MixedValueText);
@@ -337,7 +352,8 @@ public sealed class InspectorNumberEditor<T> : InspectorValueEditor<T>
 
     private bool TryCommitText(string text)
     {
-        if (!T.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var value))
+        // NaN compares false with any bound: it would escape the range and spread through the host's data.
+        if (!T.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var value) || T.IsNaN(value))
         {
             return false;
         }
@@ -417,6 +433,7 @@ public sealed class InspectorStringEditor : InspectorValueEditor<string>
         _Active.Attach();
     }
 
+    protected override void CommitPendingEdit() => _Active.CommitIfEditing();
     protected override void OnUnbinding() => _Active.Detach();
     protected override void Show(string value) => _Active.Show(value);
     protected override void ShowMixed() => _Active.Show(MixedValueText);
@@ -441,11 +458,31 @@ public sealed class InspectorStringEditor : InspectorValueEditor<string>
     }
 }
 
-/// <summary>A drop-down list of the values of an enumeration, in declaration order.</summary>
+/// <summary>A drop-down list of the values of an enumeration, in declaration order; a name that repeats the value of an earlier one is left out.</summary>
 public sealed class InspectorEnumEditor<T> : InspectorValueEditor<T>
     where T : struct, Enum
 {
-    private static readonly T[] Values = Enum.GetValues<T>();
+    private static readonly T[] Values = GetDeclaredValues();
+
+    /// <summary>The values listed, in order. For tests.</summary>
+    internal static IReadOnlyList<T> ListedValues => Values;
+
+    private static T[] GetDeclaredValues()
+    {
+        // Enum.GetValues sorts by value; the fields come in declaration order.
+        var fields = typeof(T).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+        List<T> values = new(fields.Length);
+        for (var index = 0; index < fields.Length; index++)
+        {
+            var value = (T)fields[index].GetValue(null);
+            if (!values.Contains(value))
+            {
+                values.Add(value);
+            }
+        }
+
+        return values.ToArray();
+    }
 
     private readonly MGComboBox<T> _ComboBox;
     private bool _IsSynchronizing;
@@ -671,6 +708,14 @@ public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>
         }
     }
 
+    protected override void CommitPendingEdit()
+    {
+        for (var axis = 0; axis < _Count; axis++)
+        {
+            _Fields[axis].CommitIfEditing();
+        }
+    }
+
     protected override void OnUnbinding()
     {
         _HasShownAxes = false;
@@ -719,18 +764,28 @@ public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>
 
     private bool TryCommitAxis(int axis, string text)
     {
-        if (!float.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var component))
+        if (!float.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var component)
+            || float.IsNaN(component))
         {
             return false;
         }
 
         var property = TypedProperty;
-        if (property == null)
+        if (property == null || property.IsReadOnly)
         {
             return false;
         }
 
         component = InspectorNumberEditor<float>.Clamp(component, property.Metadata);
+        if (property is IInspectorMultiTargetProperty<T> multiTarget)
+        {
+            // Each object keeps its other axes: only the edited axis becomes the same for all of them.
+            var withAxis = _WithAxis;
+            multiTarget.TryUpdateEachValue(value => withAxis(value, axis, component));
+            Refresh(true);
+            return true;
+        }
+
         Commit(_WithAxis(property.GetValue(), axis, component));
         return true;
     }

@@ -42,3 +42,12 @@ public interface IInspectorProperty<T> : IInspectorProperty
     /// The host records one undo entry per accepted value that differs from the current one.</summary>
     bool TrySetValue(T value);
 }
+
+/// <summary>A property shown for several objects at once. Lets an editor that changes part of a value (one axis of a vector) apply the change to
+/// the value of each object, instead of writing the value of the first object to all of them.</summary>
+public interface IInspectorMultiTargetProperty<T> : IInspectorProperty<T>
+{
+    /// <summary>Replaces the value of each object by <paramref name="update"/> of that value, as one undoable change, and returns whether
+    /// it was applied.</summary>
+    bool TryUpdateEachValue(Func<T, T> update);
+}

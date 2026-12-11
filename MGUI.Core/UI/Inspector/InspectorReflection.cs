@@ -76,10 +76,11 @@ public static class InspectorReflection
         for (var index = 0; index < members.Length; index++)
         {
             var member = members[index];
-            InspectorNodeBuilder parent = builder.Category(member.Category);
+            // A node name cannot contain '/', the separator of node ids: the name escapes it, the display name keeps it.
+            InspectorNodeBuilder parent = builder.Category(ToNodeName(member.Category), member.Category);
             if (member.Group != null)
             {
-                parent = parent.Group(member.Group);
+                parent = parent.Group(ToNodeName(member.Group), member.Group);
             }
 
             if (member.IsAdvanced)
@@ -90,6 +91,8 @@ public static class InspectorReflection
             parent.Property(member.Name, member.Factory(target, options.Writer), member.DisplayName, member.ToolTip);
         }
     }
+
+    private static string ToNodeName(string text) => text.Replace('/', '_');
 
     internal sealed class ReflectedMember
     {
