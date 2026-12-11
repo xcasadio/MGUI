@@ -5,8 +5,8 @@ using System.Runtime.CompilerServices;
 
 namespace MGUI.Core.UI.Inspector;
 
-/// <summary>Writes a value chosen in the inspector. The host implements it to record an undo entry around <paramref name="apply"/>;
-/// the default writer only calls <paramref name="apply"/>.</summary>
+/// <summary>Writes a value chosen in the inspector. The host implements it to record an undo entry around the apply callback of
+/// <see cref="Write{T}"/>; without a writer the value is applied directly.</summary>
 public interface IInspectorValueWriter
 {
     /// <summary>Applies <paramref name="newValue"/> by calling <paramref name="apply"/>, and returns whether it was applied.

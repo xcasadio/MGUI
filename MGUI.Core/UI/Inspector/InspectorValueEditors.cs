@@ -1,0 +1,796 @@
+using System.Globalization;
+using System.Numerics;
+using Microsoft.Xna.Framework.Input;
+using MGUI.Core.UI.Brushes.FillBrushes;
+using MGUI.Core.UI.Containers.Grids;
+using MGUI.Core.UI.Styling;
+using MGUI.Shared.Helpers;
+using MGUI.Shared.Input.Keyboard;
+using MonoGame.Extended;
+using XnaColor = Microsoft.Xna.Framework.Color;
+using XnaVector2 = Microsoft.Xna.Framework.Vector2;
+using XnaVector3 = Microsoft.Xna.Framework.Vector3;
+using XnaVector4 = Microsoft.Xna.Framework.Vector4;
+
+namespace MGUI.Core.UI.Inspector;
+
+/// <summary>Base of the typed value editors: reads the value through <see cref="IInspectorProperty{T}"/> and updates the display
+/// only when it changed, so a refresh of an unchanged value type allocates nothing.</summary>
+public abstract class InspectorValueEditor<T> : IInspectorValueEditor
+{
+    protected static readonly EqualityComparer<T> Comparer = EqualityComparer<T>.Default;
+
+    /// <summary>Text shown for several objects whose values differ.</summary>
+    public const string MixedValueText = "—";
+
+    private bool _HasShownValue;
+
+    protected InspectorValueEditor(MGWindow window)
+    {
+        Window = window ?? throw new ArgumentNullException(nameof(window));
+    }
+
+    protected MGWindow Window { get; }
+
+    public abstract MGElement Element { get; }
+    public virtual bool IsEditing => false;
+
+    public IInspectorProperty Property => TypedProperty;
+    protected IInspectorProperty<T> TypedProperty { get; private set; }
+
+    /// <summary>The value shown, valid once the editor has been refreshed.</summary>
+    protected T ShownValue { get; private set; }
+
+    public void Bind(IInspectorProperty property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        if (property is not IInspectorProperty<T> typed)
+        {
+            throw new ArgumentException($"{GetType().Name} shows {typeof(T).Name} values, not {property.ValueType?.Name}.", nameof(property));
+        }
+
+        TypedProperty = typed;
+        _HasShownValue = false;
+        OnBound(typed);
+        SetReadOnly(typed.IsReadOnly);
+    }
+
+    public void Unbind()
+    {
+        if (TypedProperty == null)
+        {
+            return;
+        }
+
+        OnUnbinding();
+        TypedProperty = null;
+        _HasShownValue = false;
+        ShownValue = default;
+    }
+
+    public void Refresh(bool force)
+    {
+        var property = TypedProperty;
+        if (property == null)
+        {
+            return;
+        }
+
+        if (property.HasMixedValues)
+        {
+            _HasShownValue = false;
+            ShowMixed();
+            return;
+        }
+
+        var value = property.GetValue();
+        if (!force && _HasShownValue && Comparer.Equals(value, ShownValue))
+        {
+            return;
+        }
+
+        ShownValue = value;
+        _HasShownValue = true;
+        Show(value);
+    }
+
+    /// <summary>Writes <paramref name="value"/> through the property, then shows what the property holds afterwards
+    /// (the host may refuse or adjust the value).</summary>
+    protected void Commit(T value)
+    {
+        var property = TypedProperty;
+        if (property == null || property.IsReadOnly)
+        {
+            return;
+        }
+
+        if (_HasShownValue && Comparer.Equals(value, ShownValue) && !property.HasMixedValues)
+        {
+            Show(ShownValue);
+            return;
+        }
+
+        property.TrySetValue(value);
+        Refresh(true);
+    }
+
+    protected virtual void OnBound(IInspectorProperty<T> property) { }
+    protected virtual void OnUnbinding() { }
+    protected abstract void Show(T value);
+    protected abstract void ShowMixed();
+    public abstract void SetReadOnly(bool isReadOnly);
+}
+
+/// <summary>A one-line text box that commits on Enter or when it loses the keyboard focus, and reverts when the parent refuses the text.</summary>
+internal sealed class InspectorTextField
+{
+    private readonly MGTextBox _TextBox;
+    private readonly Func<string, bool> _TryCommit;
+    private readonly EventHandler<BaseKeyPressedEventArgs> _KeyPressed;
+    private readonly EventHandler<EventArgs<MGElement>> _FocusChanged;
+    private MGDesktop _SubscribedDesktop;
+    private string _ShownText = string.Empty;
+
+    public InspectorTextField(MGWindow window, int characterLimit, bool isMultiline, Func<string, bool> tryCommit)
+    {
+        _TryCommit = tryCommit;
+        _TextBox = new MGTextBox(window, characterLimit)
+        {
+            AcceptsReturn = isMultiline,
+            AcceptsTab = false,
+            MinLines = 1,
+            MaxLines = isMultiline ? 4 : 1,
+            WrapText = isMultiline,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        _KeyPressed = (_, e) =>
+        {
+            if (!e.IsHandled && e.Key == Keys.Enter && !_TextBox.AcceptsReturn && IsEditing)
+            {
+                CommitText();
+                e.SetHandledBy(_TextBox, false);
+            }
+        };
+        _FocusChanged = (_, e) =>
+        {
+            if (ReferenceEquals(e.PreviousValue, _TextBox) && !ReferenceEquals(e.NewValue, _TextBox))
+            {
+                CommitText();
+            }
+        };
+        _TextBox.KeyboardHandler.Pressed += _KeyPressed;
+    }
+
+    public MGTextBox TextBox => _TextBox;
+
+    public bool IsEditing
+    {
+        get
+        {
+            var desktop = _TextBox.GetDesktop();
+            return desktop != null && (ReferenceEquals(desktop.FocusedKeyboardHandler, _TextBox)
+                                       || ReferenceEquals(desktop.QueuedFocusedKeyboardHandler, _TextBox));
+        }
+    }
+
+    /// <summary>Subscribes to the focus changes of the desktop; called when the editor is bound, undone by <see cref="Detach"/>.</summary>
+    public void Attach()
+    {
+        var desktop = _TextBox.GetDesktop();
+        if (desktop != null && !ReferenceEquals(desktop, _SubscribedDesktop))
+        {
+            Detach();
+            desktop.FocusedKeyboardHandlerChanged += _FocusChanged;
+            _SubscribedDesktop = desktop;
+        }
+    }
+
+    public void Detach()
+    {
+        if (_SubscribedDesktop != null)
+        {
+            _SubscribedDesktop.FocusedKeyboardHandlerChanged -= _FocusChanged;
+            _SubscribedDesktop = null;
+        }
+    }
+
+    /// <summary>Shows <paramref name="text"/> unless the user is typing.</summary>
+    public void Show(string text)
+    {
+        text ??= string.Empty;
+        _ShownText = text;
+        if (!string.Equals(_TextBox.Text, text, StringComparison.Ordinal))
+        {
+            _TextBox.SetText(text, true);
+        }
+    }
+
+    /// <summary>Puts back the text last shown, when the user typed something that was not applied.</summary>
+    public void RestoreShownText()
+    {
+        if (!string.Equals(_TextBox.Text, _ShownText, StringComparison.Ordinal))
+        {
+            _TextBox.SetText(_ShownText, true);
+        }
+    }
+
+    /// <summary>Commits the typed text now, as Enter would. For tests and hosts.</summary>
+    public void CommitText()
+    {
+        var text = _TextBox.Text ?? string.Empty;
+        if (string.Equals(text, _ShownText, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (!_TryCommit(text))
+        {
+            Show(_ShownText);
+        }
+    }
+}
+
+/// <summary>The value as read-only text (<see cref="object.ToString"/>), for the types no editor is registered for.
+/// Typed, so an unchanged value is neither boxed nor formatted again.</summary>
+public sealed class InspectorReadOnlyTextEditor<T> : InspectorValueEditor<T>
+{
+    private readonly MGTextBlock _Text;
+
+    public InspectorReadOnlyTextEditor(MGWindow window)
+        : base(window)
+    {
+        _Text = new MGTextBlock(window, string.Empty)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false,
+        };
+    }
+
+    public override MGElement Element => _Text;
+    public string Text => _Text.Text;
+
+    protected override void Show(T value) => SetText(value?.ToString() ?? string.Empty);
+    protected override void ShowMixed() => SetText(MixedValueText);
+    public override void SetReadOnly(bool isReadOnly) { }
+
+    private void SetText(string text)
+    {
+        if (!string.Equals(_Text.Text, text, StringComparison.Ordinal))
+        {
+            _Text.SetText(text, MGTextInvalidationMode.ReflowLocal);
+        }
+    }
+}
+
+/// <summary>A check box for <see cref="bool"/> values; an indeterminate box for mixed values.</summary>
+public sealed class InspectorBoolEditor : InspectorValueEditor<bool>
+{
+    private readonly MGCheckBox _CheckBox;
+    private bool _IsSynchronizing;
+
+    public InspectorBoolEditor(MGWindow window)
+        : base(window)
+    {
+        _CheckBox = new MGCheckBox(window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            SpacingWidth = 0,
+            IsThreeState = false,
+        };
+        _CheckBox.OnCheckStateChanged += (_, e) =>
+        {
+            if (!_IsSynchronizing && e.NewValue.HasValue)
+            {
+                Commit(e.NewValue.Value);
+            }
+        };
+    }
+
+    public override MGElement Element => _CheckBox;
+    public MGCheckBox CheckBox => _CheckBox;
+
+    protected override void Show(bool value) => SetChecked(value);
+    protected override void ShowMixed() => SetChecked(null);
+    public override void SetReadOnly(bool isReadOnly) => _CheckBox.IsReadonly = isReadOnly;
+
+    private void SetChecked(bool? value)
+    {
+        _IsSynchronizing = true;
+        try
+        {
+            _CheckBox.IsThreeState = !value.HasValue;
+            _CheckBox.IsChecked = value;
+        }
+        finally
+        {
+            _IsSynchronizing = false;
+        }
+    }
+}
+
+/// <summary>A text box for numbers. Parses with the invariant culture and clamps to the
+/// <see cref="InspectorPropertyMetadata.Minimum"/> and <see cref="InspectorPropertyMetadata.Maximum"/> of the property.</summary>
+public sealed class InspectorNumberEditor<T> : InspectorValueEditor<T>
+    where T : struct, INumber<T>
+{
+    private readonly InspectorTextField _Field;
+
+    public InspectorNumberEditor(MGWindow window)
+        : base(window)
+    {
+        _Field = new InspectorTextField(window, 64, false, TryCommitText);
+    }
+
+    public override MGElement Element => _Field.TextBox;
+    public override bool IsEditing => _Field.IsEditing;
+    internal InspectorTextField Field => _Field;
+
+    protected override void OnBound(IInspectorProperty<T> property) => _Field.Attach();
+    protected override void OnUnbinding() => _Field.Detach();
+    protected override void Show(T value) => _Field.Show(value.ToString(null, CultureInfo.InvariantCulture));
+    protected override void ShowMixed() => _Field.Show(MixedValueText);
+    public override void SetReadOnly(bool isReadOnly) => _Field.TextBox.IsReadonly = isReadOnly;
+
+    private bool TryCommitText(string text)
+    {
+        if (!T.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var value))
+        {
+            return false;
+        }
+
+        Commit(Clamp(value, TypedProperty?.Metadata));
+        return true;
+    }
+
+    internal static T Clamp(T value, InspectorPropertyMetadata metadata)
+    {
+        if (metadata == null)
+        {
+            return value;
+        }
+
+        if (metadata.Minimum.HasValue)
+        {
+            var minimum = T.CreateSaturating(metadata.Minimum.Value);
+            if (value < minimum)
+            {
+                value = minimum;
+            }
+        }
+
+        if (metadata.Maximum.HasValue)
+        {
+            var maximum = T.CreateSaturating(metadata.Maximum.Value);
+            if (value > maximum)
+            {
+                value = maximum;
+            }
+        }
+
+        return value;
+    }
+}
+
+/// <summary>A text box for <see cref="string"/> values; several lines when <see cref="InspectorPropertyMetadata.IsMultiline"/>.</summary>
+public sealed class InspectorStringEditor : InspectorValueEditor<string>
+{
+    private readonly InspectorTextField _SingleLine;
+    private InspectorTextField _MultiLine;
+    private InspectorTextField _Active;
+    private readonly MGBorder _Host;
+
+    public InspectorStringEditor(MGWindow window)
+        : base(window)
+    {
+        _SingleLine = new InspectorTextField(window, 4096, false, TryCommitText);
+        _Active = _SingleLine;
+        _Host = new MGBorder(window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _Host.SetPadding(new Thickness(0), UIValueResolutionSource.LocalValue(UIInvalidationKind.Measure | UIInvalidationKind.Arrange));
+        _Host.SetBorderThickness(new Thickness(0), UIValueResolutionSource.LocalValue(UIInvalidationKind.Measure | UIInvalidationKind.Arrange));
+        SetActive(_SingleLine);
+    }
+
+    public override MGElement Element => _Host;
+    public override bool IsEditing => _Active.IsEditing;
+    internal InspectorTextField Field => _Active;
+
+    protected override void OnBound(IInspectorProperty<string> property)
+    {
+        if (property.Metadata.IsMultiline)
+        {
+            _MultiLine ??= new InspectorTextField(Window, 16384, true, TryCommitText);
+            SetActive(_MultiLine);
+        }
+        else
+        {
+            SetActive(_SingleLine);
+        }
+
+        _Active.Attach();
+    }
+
+    protected override void OnUnbinding() => _Active.Detach();
+    protected override void Show(string value) => _Active.Show(value);
+    protected override void ShowMixed() => _Active.Show(MixedValueText);
+    public override void SetReadOnly(bool isReadOnly) => _Active.TextBox.IsReadonly = isReadOnly;
+
+    private bool TryCommitText(string text)
+    {
+        Commit(text);
+        return true;
+    }
+
+    private void SetActive(InspectorTextField field)
+    {
+        _Active = field;
+        if (!ReferenceEquals(_Host.Content, field.TextBox))
+        {
+            using (_Host.AllowChangingContentTemporarily())
+            {
+                _Host.SetContent(field.TextBox);
+            }
+        }
+    }
+}
+
+/// <summary>A drop-down list of the values of an enumeration, in declaration order.</summary>
+public sealed class InspectorEnumEditor<T> : InspectorValueEditor<T>
+    where T : struct, Enum
+{
+    private static readonly T[] Values = Enum.GetValues<T>();
+
+    private readonly MGComboBox<T> _ComboBox;
+    private bool _IsSynchronizing;
+
+    public InspectorEnumEditor(MGWindow window)
+        : base(window)
+    {
+        _ComboBox = new MGComboBox<T>(window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _ComboBox.SetItemsSource(Values);
+        _ComboBox.SelectedItemChanged += (_, e) =>
+        {
+            if (!_IsSynchronizing && _ComboBox.SelectedIndex >= 0)
+            {
+                Commit(Values[_ComboBox.SelectedIndex]);
+            }
+        };
+    }
+
+    public override MGElement Element => _ComboBox;
+    public MGComboBox<T> ComboBox => _ComboBox;
+
+    protected override void Show(T value) => Select(IndexOf(value));
+    protected override void ShowMixed() => Select(-1);
+    public override void SetReadOnly(bool isReadOnly) => _ComboBox.IsEnabled = !isReadOnly;
+
+    private void Select(int index)
+    {
+        if (_ComboBox.SelectedIndex == index)
+        {
+            return;
+        }
+
+        _IsSynchronizing = true;
+        try
+        {
+            _ComboBox.SelectedIndex = index;
+        }
+        finally
+        {
+            _IsSynchronizing = false;
+        }
+    }
+
+    private static int IndexOf(T value)
+    {
+        for (var index = 0; index < Values.Length; index++)
+        {
+            if (Comparer.Equals(Values[index], value))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+}
+
+/// <summary>A color field (swatch, text and picker) for the color types of <see cref="PropertyGridColorAdapter"/>: XNA <see cref="XnaColor"/>,
+/// and the XNA and System.Numerics <c>Vector3</c> and <c>Vector4</c> when the property asks for the <c>color</c> editor key.</summary>
+public sealed class InspectorColorEditor<T> : InspectorValueEditor<T>
+{
+    private readonly MGColorField _Field;
+    private bool _IsSynchronizing;
+
+    public InspectorColorEditor(MGWindow window)
+        : base(window)
+    {
+        if (!PropertyGridColorAdapter.IsSupportedColorType(typeof(T)))
+        {
+            throw new NotSupportedException($"{typeof(T).Name} is not a color type.");
+        }
+
+        _Field = new MGColorField(window, null, new ColorPickerOptions
+        {
+            AllowNull = false,
+            ShowTextInput = true,
+            ShowAlpha = typeof(T) != typeof(XnaVector3) && typeof(T) != typeof(Vector3),
+            DisplayFormat = ColorValueFormat.HexRgba,
+            CommitMode = ColorEditCommitMode.ExplicitOkCancel,
+        })
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _Field.ValueChanged += (_, e) =>
+        {
+            if (!_IsSynchronizing && e.NewValue.HasValue)
+            {
+                Commit((T)PropertyGridColorAdapter.ToPropertyValue(e.NewValue.Value, typeof(T)));
+            }
+        };
+    }
+
+    public override MGElement Element => _Field;
+    public override bool IsEditing => _Field.Popup.IsOpen;
+
+    // Boxing here happens only when the value changed (the base class compares the typed values first).
+    protected override void Show(T value)
+    {
+        if (PropertyGridColorAdapter.TryToColorValue(value, out var colorValue))
+        {
+            Synchronize(colorValue, false);
+        }
+    }
+
+    protected override void ShowMixed() => Synchronize(null, true);
+    public override void SetReadOnly(bool isReadOnly) => _Field.IsReadOnly = isReadOnly;
+
+    private void Synchronize(ColorValue? value, bool isMixed)
+    {
+        _IsSynchronizing = true;
+        try
+        {
+            _Field.IsMixed = isMixed;
+            if (!isMixed)
+            {
+                _Field.Model.SetValueFromSource(value);
+            }
+        }
+        finally
+        {
+            _IsSynchronizing = false;
+        }
+    }
+}
+
+/// <summary>One number field per axis with a colored mark (X red, Y green, Z blue, W grey), as in the Unreal and Unity transforms.
+/// A change of one axis commits the whole vector.</summary>
+public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>
+    where T : struct
+{
+    private static readonly XnaColor[] AxisColors =
+    {
+        new(200, 60, 60), new(90, 170, 60), new(70, 120, 220), new(140, 140, 140),
+    };
+
+    private static readonly string[] AxisNames = { "X", "Y", "Z", "W" };
+
+    private readonly int _Count;
+    private readonly Func<T, int, float> _GetAxis;
+    private readonly Func<T, int, float, T> _WithAxis;
+    private readonly InspectorTextField[] _Fields;
+    private readonly float[] _ShownAxes;
+    private readonly MGGrid _Grid;
+    private bool _HasShownAxes;
+
+    public InspectorVectorEditor(MGWindow window, int count, Func<T, int, float> getAxis, Func<T, int, float, T> withAxis)
+        : base(window)
+    {
+        if (count is < 2 or > 4)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), count, "A vector editor shows 2 to 4 axes.");
+        }
+
+        _Count = count;
+        _GetAxis = getAxis ?? throw new ArgumentNullException(nameof(getAxis));
+        _WithAxis = withAxis ?? throw new ArgumentNullException(nameof(withAxis));
+        _Fields = new InspectorTextField[count];
+        _ShownAxes = new float[count];
+
+        _Grid = new MGGrid(window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Center,
+            ColumnSpacing = 4,
+        };
+        _Grid.AddRow(GridLength.Auto);
+        for (var axis = 0; axis < count; axis++)
+        {
+            _Grid.AddColumn(GridLength.CreateWeightedLength(1));
+            var axisIndex = axis;
+            var field = new InspectorTextField(window, 64, false, text => TryCommitAxis(axisIndex, text));
+            _Fields[axis] = field;
+
+            var mark = new MGBorder(window)
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            mark.SetBorderThickness(new Thickness(3, 0, 0, 0), UIValueResolutionSource.LocalValue(UIInvalidationKind.Measure | UIInvalidationKind.Arrange));
+            mark.SetBorderBrush(new MGSolidFillBrush(AxisColors[axis]).AsUniformBorderBrush(), UIValueResolutionSource.LocalValue(UIInvalidationKind.Draw));
+            mark.SetPadding(new Thickness(0), UIValueResolutionSource.LocalValue(UIInvalidationKind.Measure | UIInvalidationKind.Arrange));
+            using (mark.AllowChangingContentTemporarily())
+            {
+                mark.SetContent(field.TextBox);
+            }
+
+            _Grid.TryAddChild(0, axis, mark);
+        }
+    }
+
+    public override MGElement Element => _Grid;
+    public int AxisCount => _Count;
+    public static string AxisName(int axis) => AxisNames[axis];
+
+    public override bool IsEditing
+    {
+        get
+        {
+            for (var axis = 0; axis < _Count; axis++)
+            {
+                if (_Fields[axis].IsEditing)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    internal InspectorTextField AxisField(int axis) => _Fields[axis];
+
+    protected override void OnBound(IInspectorProperty<T> property)
+    {
+        for (var axis = 0; axis < _Count; axis++)
+        {
+            _Fields[axis].Attach();
+        }
+    }
+
+    protected override void OnUnbinding()
+    {
+        _HasShownAxes = false;
+        for (var axis = 0; axis < _Count; axis++)
+        {
+            _Fields[axis].Detach();
+        }
+    }
+
+    protected override void Show(T value)
+    {
+        for (var axis = 0; axis < _Count; axis++)
+        {
+            var component = _GetAxis(value, axis);
+            // Format only the axes that changed: formatting allocates the text.
+            if (!_HasShownAxes || component != _ShownAxes[axis])
+            {
+                _ShownAxes[axis] = component;
+                _Fields[axis].Show(component.ToString(CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                _Fields[axis].RestoreShownText();
+            }
+        }
+
+        _HasShownAxes = true;
+    }
+
+    protected override void ShowMixed()
+    {
+        _HasShownAxes = false;
+        for (var axis = 0; axis < _Count; axis++)
+        {
+            _Fields[axis].Show(MixedValueText);
+        }
+    }
+
+    public override void SetReadOnly(bool isReadOnly)
+    {
+        for (var axis = 0; axis < _Count; axis++)
+        {
+            _Fields[axis].TextBox.IsReadonly = isReadOnly;
+        }
+    }
+
+    private bool TryCommitAxis(int axis, string text)
+    {
+        if (!float.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var component))
+        {
+            return false;
+        }
+
+        var property = TypedProperty;
+        if (property == null)
+        {
+            return false;
+        }
+
+        component = InspectorNumberEditor<float>.Clamp(component, property.Metadata);
+        Commit(_WithAxis(property.GetValue(), axis, component));
+        return true;
+    }
+}
+
+/// <summary>Axis accessors of the vector types the default registry knows. Static methods: the delegates made from them capture nothing.</summary>
+internal static class InspectorVectorAxes
+{
+    public static float Get(XnaVector2 value, int axis) => axis == 0 ? value.X : value.Y;
+    public static XnaVector2 With(XnaVector2 value, int axis, float component)
+    {
+        if (axis == 0) value.X = component; else value.Y = component;
+        return value;
+    }
+
+    public static float Get(XnaVector3 value, int axis) => axis switch { 0 => value.X, 1 => value.Y, _ => value.Z };
+    public static XnaVector3 With(XnaVector3 value, int axis, float component)
+    {
+        switch (axis)
+        {
+            case 0: value.X = component; break;
+            case 1: value.Y = component; break;
+            default: value.Z = component; break;
+        }
+
+        return value;
+    }
+
+    public static float Get(XnaVector4 value, int axis) => axis switch { 0 => value.X, 1 => value.Y, 2 => value.Z, _ => value.W };
+    public static XnaVector4 With(XnaVector4 value, int axis, float component)
+    {
+        switch (axis)
+        {
+            case 0: value.X = component; break;
+            case 1: value.Y = component; break;
+            case 2: value.Z = component; break;
+            default: value.W = component; break;
+        }
+
+        return value;
+    }
+
+    public static float Get(Vector2 value, int axis) => value[axis];
+    public static Vector2 With(Vector2 value, int axis, float component)
+    {
+        value[axis] = component;
+        return value;
+    }
+
+    public static float Get(Vector3 value, int axis) => value[axis];
+    public static Vector3 With(Vector3 value, int axis, float component)
+    {
+        value[axis] = component;
+        return value;
+    }
+
+    public static float Get(Vector4 value, int axis) => value[axis];
+    public static Vector4 With(Vector4 value, int axis, float component)
+    {
+        value[axis] = component;
+        return value;
+    }
+}

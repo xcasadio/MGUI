@@ -200,7 +200,7 @@ public class InspectorControlTests
         harness.Inspector.RefreshValues();
 
         Assert.True(name.IsResetVisible);
-        Assert.Equal("Sphere", ((InspectorTextValueEditor)name.Editor).Text);
+        Assert.Equal("Sphere", ((InspectorStringEditor)name.Editor).Field.TextBox.Text);
         Assert.False(shadow.IsRowEnabled);
         Assert.False(shadow.LabelArea.IsEnabled);
     }

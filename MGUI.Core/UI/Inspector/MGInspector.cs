@@ -20,7 +20,11 @@ public class MGInspector : MGSingleContentHost
     private readonly List<InspectorRow> _VisibleRows = new();
     private readonly Dictionary<InspectorNode, InspectorRow> _Rows = new();
 
+    private readonly Dictionary<InspectorValueEditorFactory, Stack<IInspectorValueEditor>> _EditorPool = new();
+    private readonly Dictionary<IInspectorValueEditor, InspectorValueEditorFactory> _EditorFactories = new();
+
     private InspectorTree _Tree = InspectorTree.Empty;
+    private InspectorEditorRegistry _EditorRegistry = InspectorEditorRegistry.CreateDefault();
     private IInspectorExpansionStore _ExpansionStore = new InMemoryInspectorExpansionStore();
     private int _LabelColumnWidth = DefaultLabelColumnWidth;
     private int _EffectiveLabelColumnWidth = DefaultLabelColumnWidth;
@@ -60,6 +64,27 @@ public class MGInspector : MGSingleContentHost
 
             CanChangeContent = false;
             OnLayoutBoundsChanged += (_, _) => UpdateEffectiveLabelColumnWidth();
+        }
+    }
+
+    /// <summary>Which editor each property gets. Filled with the defaults; the host registers its own editors before setting <see cref="Tree"/>.
+    /// Setting another registry rebuilds the rows.</summary>
+    public InspectorEditorRegistry EditorRegistry
+    {
+        get => _EditorRegistry;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (ReferenceEquals(_EditorRegistry, value))
+            {
+                return;
+            }
+
+            ReleaseRows();
+            _EditorPool.Clear();
+            _EditorFactories.Clear();
+            _EditorRegistry = value;
+            RebuildVisibleRows();
         }
     }
 
@@ -208,11 +233,50 @@ public class MGInspector : MGSingleContentHost
 
     internal IReadOnlyList<InspectorRow> VisibleRows => _VisibleRows;
 
-    internal virtual IInspectorValueEditor CreateValueEditor(IInspectorProperty property)
-        => new InspectorTextValueEditor(SelfOrParentWindow);
+    /// <summary>An editor for <paramref name="property"/>: one released earlier by a row with the same factory, else a new one.
+    /// Editors are reused from one tree to the next, so selecting another object of the same type creates no editor.</summary>
+    internal IInspectorValueEditor CreateValueEditor(IInspectorProperty property)
+    {
+        var factory = _EditorRegistry.Resolve(property);
+        if (_EditorPool.TryGetValue(factory, out var pool) && pool.Count > 0)
+        {
+            return pool.Pop();
+        }
 
-    internal virtual void ReleaseValueEditor(IInspectorValueEditor editor)
-        => editor.Unbind();
+        var editor = factory(SelfOrParentWindow) ?? throw new InvalidOperationException($"The editor factory for {property.ValueType?.Name} returned null.");
+        _EditorFactories[editor] = factory;
+        return editor;
+    }
+
+    internal void ReleaseValueEditor(IInspectorValueEditor editor)
+    {
+        editor.Unbind();
+        if (_EditorFactories.TryGetValue(editor, out var factory))
+        {
+            if (!_EditorPool.TryGetValue(factory, out var pool))
+            {
+                pool = new Stack<IInspectorValueEditor>();
+                _EditorPool.Add(factory, pool);
+            }
+
+            pool.Push(editor);
+        }
+    }
+
+    /// <summary>Number of editors kept for reuse. For tests.</summary>
+    internal int PooledEditorCount
+    {
+        get
+        {
+            var count = 0;
+            foreach (var pool in _EditorPool.Values)
+            {
+                count += pool.Count;
+            }
+
+            return count;
+        }
+    }
 
     internal void ToggleExpanded(InspectorNode node) => SetExpanded(node, !IsExpanded(node));
 

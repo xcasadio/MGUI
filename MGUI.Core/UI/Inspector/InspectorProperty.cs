@@ -10,6 +10,7 @@ public sealed class InspectorProperty<T> : IInspectorProperty<T>
     private readonly Func<T> _Getter;
     private readonly Func<T, bool> _Setter;
     private readonly Func<bool> _IsEnabled;
+    private readonly Func<bool> _HasMixedValues;
     private readonly bool _HasDefaultValue;
     private readonly T _DefaultValue;
 
@@ -22,11 +23,12 @@ public sealed class InspectorProperty<T> : IInspectorProperty<T>
     }
 
     private InspectorProperty(InspectorProperty<T> source, Func<bool> isEnabled, bool hasDefaultValue, T defaultValue,
-        string editorKey, InspectorPropertyMetadata metadata)
+        string editorKey, InspectorPropertyMetadata metadata, Func<bool> hasMixedValues)
     {
         _Getter = source._Getter;
         _Setter = source._Setter;
         _IsEnabled = isEnabled;
+        _HasMixedValues = hasMixedValues;
         _HasDefaultValue = hasDefaultValue;
         _DefaultValue = defaultValue;
         EditorKey = editorKey;
@@ -35,25 +37,30 @@ public sealed class InspectorProperty<T> : IInspectorProperty<T>
 
     /// <summary>Returns a copy whose row is greyed out while <paramref name="isEnabled"/> returns false.</summary>
     public InspectorProperty<T> WithIsEnabled(Func<bool> isEnabled)
-        => new(this, isEnabled, _HasDefaultValue, _DefaultValue, EditorKey, Metadata);
+        => new(this, isEnabled, _HasDefaultValue, _DefaultValue, EditorKey, Metadata, _HasMixedValues);
 
     /// <summary>Returns a copy that can be reset to <paramref name="defaultValue"/>.</summary>
     public InspectorProperty<T> WithDefaultValue(T defaultValue)
-        => new(this, _IsEnabled, true, defaultValue, EditorKey, Metadata);
+        => new(this, _IsEnabled, true, defaultValue, EditorKey, Metadata, _HasMixedValues);
 
     /// <summary>Returns a copy that uses the value editor registered under <paramref name="editorKey"/>.</summary>
     public InspectorProperty<T> WithEditorKey(string editorKey)
-        => new(this, _IsEnabled, _HasDefaultValue, _DefaultValue, editorKey, Metadata);
+        => new(this, _IsEnabled, _HasDefaultValue, _DefaultValue, editorKey, Metadata, _HasMixedValues);
 
     /// <summary>Returns a copy with display hints.</summary>
     public InspectorProperty<T> WithMetadata(InspectorPropertyMetadata metadata)
-        => new(this, _IsEnabled, _HasDefaultValue, _DefaultValue, EditorKey, metadata?.Validate());
+        => new(this, _IsEnabled, _HasDefaultValue, _DefaultValue, EditorKey, metadata?.Validate(), _HasMixedValues);
+
+    /// <summary>Returns a copy that shows a mixed value while <paramref name="hasMixedValues"/> returns true (several objects selected whose
+    /// values differ); the getter then returns the value of the first object.</summary>
+    public InspectorProperty<T> WithMixedValues(Func<bool> hasMixedValues)
+        => new(this, _IsEnabled, _HasDefaultValue, _DefaultValue, EditorKey, Metadata, hasMixedValues);
 
     public Type ValueType => typeof(T);
     public string EditorKey { get; }
     public bool IsReadOnly => _Setter == null;
     public bool IsEnabled => _IsEnabled == null || _IsEnabled();
-    public bool HasMixedValues => false;
+    public bool HasMixedValues => _HasMixedValues != null && _HasMixedValues();
     public bool CanResetToDefault => _HasDefaultValue && !IsReadOnly && !Comparer.Equals(_Getter(), _DefaultValue);
     public InspectorPropertyMetadata Metadata { get; } = InspectorPropertyMetadata.None;
 
