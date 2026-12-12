@@ -176,6 +176,13 @@ public class MGColorField : MGElement
     public int CheckerboardCellSize { get; set; } = 4;
     public Color BorderColor { get; set; } = Color.Black;
     public Color BackgroundColor { get; set; } = Color.White;
+    /// <summary>Background of the strip that shows the value as text.</summary>
+    public Color TextStripBackgroundColor { get; set; } = new(248, 248, 248);
+    /// <summary>Background of the text strip while the typed text is invalid.</summary>
+    public Color TextStripInvalidBackgroundColor { get; set; } = new(255, 225, 225);
+    /// <summary>Color of the value text. Not the theme text color: the strip is light whatever the theme, so a light theme text color
+    /// (dark themes) would be unreadable on it.</summary>
+    public Color TextStripForegroundColor { get; set; } = new(24, 24, 24);
     public Color DisabledOverlayColor { get; set; } = new(160, 160, 160, 90);
     public Color NullFillColor { get; set; } = new(245, 245, 245);
     public Color MixedFillColor { get; set; } = new(150, 150, 150);
@@ -395,7 +402,7 @@ public class MGColorField : MGElement
 
     private void DrawTextStrip(ElementDrawArgs DA, Rectangle bounds)
     {
-        var fill = Popup.Picker.TextInput.HasValidationError ? new Color(255, 225, 225) : new Color(248, 248, 248);
+        var fill = Popup.Picker.TextInput.HasValidationError ? TextStripInvalidBackgroundColor : TextStripBackgroundColor;
         DA.DT.FillRectangle(DA.Offset.ToVector2(), bounds, fill * DA.Opacity);
         DrawTextStripValue(DA, bounds);
         DrawRectangleBorder(DA, bounds, Popup.Picker.TextInput.HasValidationError ? Color.Red : new Color(180, 180, 180));
@@ -428,8 +435,7 @@ public class MGColorField : MGElement
         float visualX = bounds.X + TextStripPadding;
         var visualY = bounds.Y + Math.Max(0f, (bounds.Height - textHeight) / 2f);
         var drawPosition = new Vector2(visualX, visualY) + (resolved.DrawOrigin * drawScale) + DA.Offset.ToVector2();
-        var foreground = GetTheme().TextBlockFallbackForeground.GetValue(false).GetValue(VisualState.Primary);
-        DA.DT.DrawTextViaEngine(resolved, _cachedDisplayText, drawPosition, foreground * DA.Opacity, resolved.DrawOrigin, drawScale);
+        DA.DT.DrawTextViaEngine(resolved, _cachedDisplayText, drawPosition, TextStripForegroundColor * DA.Opacity, resolved.DrawOrigin, drawScale);
     }
 
     private void RefreshDisplayText()

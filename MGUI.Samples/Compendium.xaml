@@ -55,6 +55,7 @@
                         <ToggleButton Content="GridColorPicker" IsChecked="{dataBinding:MGBinding Path=GridColorPickerSamples.IsVisible, Mode=TwoWay}" />
                         <ToggleButton Content="GroupBox" IsChecked="{dataBinding:MGBinding Path=GroupBoxSamples.IsVisible, Mode=TwoWay}" />
                         <ToggleButton Content="Image" IsChecked="{dataBinding:MGBinding Path=ImageSamples.IsVisible, Mode=TwoWay}" />
+                        <ToggleButton Content="Inspector" IsChecked="{dataBinding:MGBinding Path=InspectorSamples.IsVisible, Mode=TwoWay}" />
                         <ToggleButton Content="DataGridLite" IsChecked="{dataBinding:MGBinding Path=DataGridLiteSamples.IsVisible, Mode=TwoWay}" />
                         <ToggleButton Content="ListBox" IsChecked="{dataBinding:MGBinding Path=ListBoxSamples.IsVisible, Mode=TwoWay}" />
                         <ToggleButton Content="ListView" IsChecked="{dataBinding:MGBinding Path=ListViewSamples.IsVisible, Mode=TwoWay}" />

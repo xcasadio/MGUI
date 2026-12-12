@@ -54,3 +54,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0038 | A polygon is triangulated by a public triangulator that keeps its buffers, with the same algorithm as MonoGame.Extended | Accepted | 2026-11-17 |
 | ADR-0039 | A video element plays host video sources (numbered ADR-0026 until 2026-11-19) | Accepted | 2026-11-08 |
 | ADR-0040 | A video element exposes the video it plays | Accepted | 2026-11-30 |
+| ADR-0042 | An inspector control shows a tree of properties bound by the host | Accepted | 2026-12-11 |

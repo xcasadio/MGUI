@@ -260,6 +260,12 @@ public class ThemePropertyGridSettingsDefinition : XAMLBindableBase
     public int? RowsSpacing { get; set; }
     public FillBrush RowSeparatorBrush { get; set; }
     public BorderBrush InvalidEditorBorderBrush { get; set; }
+    public BorderBrush CategoryHeaderBorderBrush { get; set; }
+    public Thickness? CategoryHeaderBorderThickness { get; set; }
+    public BorderBrush CellBorderBrush { get; set; }
+    public Thickness? CellBorderThickness { get; set; }
+    public ThemeVisualStateFillBrushDefinition CellBackground { get; set; }
+    public FillBrush InspectorRowSeparatorBrush { get; set; }
 }
 
 public class ThemeGraphSettingsDefinition : XAMLBindableBase

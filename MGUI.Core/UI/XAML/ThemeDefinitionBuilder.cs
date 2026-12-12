@@ -425,6 +425,12 @@ public static class ThemeDefinitionBuilder
         if (Definition.RowsSpacing.HasValue) Target.RowsSpacing = Definition.RowsSpacing.Value;
         if (Definition.RowSeparatorBrush != null) Target.RowSeparatorBrush = ToFillBrush(Definition.RowSeparatorBrush);
         if (Definition.InvalidEditorBorderBrush != null) Target.InvalidEditorBorderBrush = ToBorderBrush(Definition.InvalidEditorBorderBrush);
+        if (Definition.CategoryHeaderBorderBrush != null) Target.CategoryHeaderBorderBrush = ToBorderBrush(Definition.CategoryHeaderBorderBrush);
+        if (Definition.CategoryHeaderBorderThickness.HasValue) Target.CategoryHeaderBorderThickness = Definition.CategoryHeaderBorderThickness.Value.ToThickness();
+        if (Definition.CellBorderBrush != null) Target.CellBorderBrush = ToBorderBrush(Definition.CellBorderBrush);
+        if (Definition.CellBorderThickness.HasValue) Target.CellBorderThickness = Definition.CellBorderThickness.Value.ToThickness();
+        if (Definition.CellBackground != null) Target.CellBackground = ApplyVisualStateFillBrush(Definition.CellBackground, Target.CellBackground);
+        if (Definition.InspectorRowSeparatorBrush != null) Target.InspectorRowSeparatorBrush = ToFillBrush(Definition.InspectorRowSeparatorBrush);
     }
 
     private static void ApplyComboBox(MGThemeComboBoxSettings Target, ThemeComboBoxSettingsDefinition Definition)
