@@ -16,6 +16,8 @@ namespace MGUI.Tests.Focus;
 /// </summary>
 public class NavigationFrontToBackFallbackTests
 {
+    private static readonly Point AwayFromWindows = new(700, 500);
+
     [Fact]
     public void MoveFocusNext_WithNoFocusOrHover_ResolvesToTopWindow_NotFirstAddedWindow()
     {
@@ -34,8 +36,10 @@ public class NavigationFrontToBackFallbackTests
         // stack (matches the update loop's Windows.Reverse().OrderByDescending(IsTopmost)).
         desktop.Windows.Add(backWindow);
         desktop.Windows.Add(frontWindow);
-        desktop.Update();
-        desktop.Update();
+        // The mouse is away from both windows: at (0, 0) it would hover the back window's button once the update after the layout tests
+        // the hovered element on the laid-out bounds (ADR-0044).
+        Frame(runtime, desktop, 16, AwayFromWindows);
+        Frame(runtime, desktop, 32, AwayFromWindows);
 
         Assert.Null(desktop.FocusedKeyboardHandler);
 
@@ -62,8 +66,10 @@ public class NavigationFrontToBackFallbackTests
 
         desktop.Windows.Add(backWindow);
         desktop.Windows.Add(frontWindow);
-        desktop.Update();
-        desktop.Update();
+        // The mouse is away from both windows: at (0, 0) it would hover the back window's button once the update after the layout tests
+        // the hovered element on the laid-out bounds (ADR-0044).
+        Frame(runtime, desktop, 16, AwayFromWindows);
+        Frame(runtime, desktop, 32, AwayFromWindows);
 
         var focusable = desktop.NavigationService.GetFocusableElements();
 

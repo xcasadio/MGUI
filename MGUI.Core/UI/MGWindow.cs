@@ -1851,6 +1851,10 @@ public class MGWindow : MGSingleContentHost
     /// element again, as it does after a layout of its own.</summary>
     internal bool LaidOutSinceLastUpdate { get; private set; }
 
+    /// <summary>True when the last update tested the hovered element on bounds that a layout had made out of date (ADR-0044): the elements' bounds are
+    /// written by their own update, after the layout, so the next update tests the hovered element again on the bounds of the new layout.</summary>
+    private bool _RefreshHoveredElementAfterLayout;
+
     /// <summary>Validates this window's size and position, then lays it out if its layout is invalid. Returns whether it was laid out.</summary>
     private bool ValidateOwnLayout()
     {
@@ -1910,13 +1914,21 @@ public class MGWindow : MGSingleContentHost
         //  A layout done by ValidateLayout since the last update counts as a layout of this update: the hovered element is computed again.
         var laidOutBetweenUpdates = LaidOutSinceLastUpdate;
         LaidOutSinceLastUpdate = false;
+        //  A layout done by the last update, or before it by ValidateLayout, moved the elements after that update had tested the hovered element on their
+        //  former bounds: the test is done again now, on the bounds the elements' update wrote after the layout (ADR-0044).
+        var refreshAfterLayout = _RefreshHoveredElementAfterLayout;
         var shouldUpdateHoveredElement = !suppressHoveredElementUpdate
-                                         && (MouseHandler.Tracker.MouseMovedRecently || !IsLayoutValid || QueueLayoutRefresh || laidOutBetweenUpdates || InvalidatePressedAndHoveredElements || occlusionEnded);
+                                         && (MouseHandler.Tracker.MouseMovedRecently || !IsLayoutValid || QueueLayoutRefresh || laidOutBetweenUpdates || refreshAfterLayout
+                                             || InvalidatePressedAndHoveredElements || occlusionEnded);
 
+        bool laidOut;
         using (UIPerformanceProbe.BeginDesktopPhase("Window.ValidateAndLayout"))
         {
-            ValidateOwnLayout();
+            laidOut = ValidateOwnLayout();
         }
+
+        //  The test below reads the bounds of the last update: after a layout, they are out of date until this update's elements write them again.
+        _RefreshHoveredElementAfterLayout = laidOut || laidOutBetweenUpdates;
 
         if (shouldUpdateHoveredElement)
         {

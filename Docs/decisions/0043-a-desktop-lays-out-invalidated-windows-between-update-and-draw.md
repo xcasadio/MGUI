@@ -31,5 +31,6 @@
   the call is a walk of the windows and allocates nothing.
 - Popups (context menu, tooltip) are not in the pass: they are placed by their own update.
 - Known limit, unchanged: the hovered element is computed from `ActualLayoutBounds`, which an element's update sets. An element moved under a
-  still mouse is not found by the hover test of the update that lays it out, with or without this call.
+  still mouse is not found by the hover test of the update that lays it out, with or without this call. Since ADR-0044, the update after it
+  tests the hovered element again.
 - The change is additive: a host that never calls it is unaffected.

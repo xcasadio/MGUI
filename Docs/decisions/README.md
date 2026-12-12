@@ -56,3 +56,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0040 | A video element exposes the video it plays | Accepted | 2026-11-30 |
 | ADR-0042 | An inspector control shows a tree of properties bound by the host | Accepted | 2026-12-11 |
 | ADR-0043 | A desktop lays out its invalidated windows between update and draw | Proposed | 2026-12-12 |
+| ADR-0044 | The hovered element is tested again after a layout | Proposed | 2026-12-12 |
