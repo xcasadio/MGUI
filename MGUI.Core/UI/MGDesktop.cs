@@ -1816,6 +1816,22 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         return null;
     }
 
+    /// <summary>
+    /// Lays out, now, every window whose layout is invalid: the overlay window and the root windows, with their modal and nested windows.
+    /// Processes no input and runs no animation. For a host that changes elements after <see cref="Update"/> and draws next: without this
+    /// call, <see cref="Draw(IUIDrawTransaction, float)"/> draws those elements at the layout of the last update (ADR-0041).
+    /// A window laid out here is valid at the next <see cref="Update"/>, which does not lay it out again, and computes its hovered element
+    /// again as if that update had laid it out. Allocates nothing.
+    /// </summary>
+    public void ValidateLayout()
+    {
+        OverlayWindow.ValidateLayout();
+        for (var i = 0; i < Windows.Count; i++)
+        {
+            Windows[i].ValidateLayout();
+        }
+    }
+
     public void Draw(IUIDrawTransaction DT, float Opacity = 1.0f)
     {
         DrawBaseArgs BA = new(Runtime.UpdateArgs.TotalElapsed, DT, Opacity);

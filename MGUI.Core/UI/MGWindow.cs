@@ -1846,6 +1846,54 @@ public class MGWindow : MGSingleContentHost
     }
     #endregion End of draw of the submenus
 
+    #region Layout between update and draw
+    /// <summary>True when <see cref="ValidateLayout"/> laid this window out since its last update: that update then computes its hovered
+    /// element again, as it does after a layout of its own.</summary>
+    internal bool LaidOutSinceLastUpdate { get; private set; }
+
+    /// <summary>Validates this window's size and position, then lays it out if its layout is invalid. Returns whether it was laid out.</summary>
+    private bool ValidateOwnLayout()
+    {
+        ValidateWindowSizeAndPosition();
+
+        if (IsLayoutValid && !QueueLayoutRefresh)
+        {
+            return false;
+        }
+
+        QueueLayoutRefresh = false;
+        if (RecentSizeToContentSettings.HasValue)
+        {
+            RevalidateSizeToContent(true);
+        }
+        else
+        {
+            UpdateLayout(new(this.Left, this.Top, WindowWidth, WindowHeight));
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Lays out this window, its modal window and its nested windows when their layout is invalid, as their next update would, without
+    /// processing any input (see <see cref="MGDesktop.ValidateLayout"/>). A window laid out here computes its hovered element again at its
+    /// next update, as one laid out by that update does.
+    /// </summary>
+    internal void ValidateLayout()
+    {
+        if (ValidateOwnLayout())
+        {
+            LaidOutSinceLastUpdate = true;
+        }
+
+        ModalWindow?.ValidateLayout();
+        for (var i = 0; i < _NestedWindows.Count; i++)
+        {
+            _NestedWindows[i].ValidateLayout();
+        }
+    }
+    #endregion Layout between update and draw
+
     #region Update hooks
     //  What this window used to do in handlers it subscribed to its own update events (an event subscription makes every Update create an
     //  ElementUpdateEventArgs): the same code, at the same point of Update, still before the handlers other code subscribed.
@@ -1859,25 +1907,15 @@ public class MGWindow : MGSingleContentHost
         var occlusionEnded = (_WasOccludedAtMousePos && !IsOccludedAtMousePos) || _RefreshHoveredElementAfterNestedOcclusion;
         _WasOccludedAtMousePos = IsOccludedAtMousePos;
         _RefreshHoveredElementAfterNestedOcclusion = false;
+        //  A layout done by ValidateLayout since the last update counts as a layout of this update: the hovered element is computed again.
+        var laidOutBetweenUpdates = LaidOutSinceLastUpdate;
+        LaidOutSinceLastUpdate = false;
         var shouldUpdateHoveredElement = !suppressHoveredElementUpdate
-                                         && (MouseHandler.Tracker.MouseMovedRecently || !IsLayoutValid || QueueLayoutRefresh || InvalidatePressedAndHoveredElements || occlusionEnded);
+                                         && (MouseHandler.Tracker.MouseMovedRecently || !IsLayoutValid || QueueLayoutRefresh || laidOutBetweenUpdates || InvalidatePressedAndHoveredElements || occlusionEnded);
 
         using (UIPerformanceProbe.BeginDesktopPhase("Window.ValidateAndLayout"))
         {
-            ValidateWindowSizeAndPosition();
-
-            if (!IsLayoutValid || QueueLayoutRefresh)
-            {
-                QueueLayoutRefresh = false;
-                if (RecentSizeToContentSettings.HasValue)
-                {
-                    RevalidateSizeToContent(true);
-                }
-                else
-                {
-                    UpdateLayout(new(this.Left, this.Top, WindowWidth, WindowHeight));
-                }
-            }
+            ValidateOwnLayout();
         }
 
         if (shouldUpdateHoveredElement)

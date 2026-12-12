@@ -115,6 +115,10 @@ Un nouveau container participe automatiquement au responsive pour tout ce qui tr
 
 Tests du resolveur et des anchors : `MGUI.Tests/Architecture/ResponsiveMetricsResolverTests.cs`. Tests de regression layout sous scale (containers, texte, viewports extremes, non-regression opt-in) : `MGUI.Tests/Architecture/ResponsiveLayoutRegressionTests.cs` et `MGUI.Tests/Architecture/ResponsiveTextAndViewportRegressionTests.cs`.
 
+## Mise en page entre l'update et le dessin
+
+Une fenetre n'est mise en page que dans son update. Un hote qui change des elements apres `MGDesktop.Update()` (un ecran de jeu qui pose ses elements depuis son etat a chaque image) appelle `MGDesktop.ValidateLayout()` avant `MGDesktop.Draw` : les fenetres invalidees (fenetre d'overlay, fenetres racines, leurs fenetres modales et imbriquees) sont mises en page tout de suite, sans entree ni animation, et le dessin montre l'etat de l'image. L'update suivant les trouve valides et ne refait rien ; il recalcule le survol comme apres sa propre mise en page. Sans changement, l'appel n'alloue rien (ADR-0041, tests `MGUI.Tests/Architecture/DesktopValidateLayoutTests.cs`).
+
 ## Image du bureau sans allocation
 
 Apres une image de chauffe, `MGDesktop.Update()` et `MGDesktop.Draw(IUIDrawTransaction)` n'allouent rien pour un bureau fait de fenetres (`MGWindow` avec ou sans barre de titre, `MGBorder`, `MGResizeGrip`, bouton de fermeture au repos ou survole) dont le contenu est fait de `MGStackPanel`, `MGDockPanel`, `MGGrid`, `MGTextBlock` et `MGSlider`, et pour un `MGDockHost` a un seul groupe d'onglets :
