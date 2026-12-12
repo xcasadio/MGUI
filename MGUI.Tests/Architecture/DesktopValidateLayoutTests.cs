@@ -8,7 +8,7 @@ using Harness = MGUI.Tests.Architecture.DesktopFrameAllocationMeasurements.Harne
 namespace MGUI.Tests.Architecture;
 
 /// <summary>
-/// <see cref="MGDesktop.ValidateLayout"/> (ADR-0041): a host that changes elements after <see cref="MGDesktop.Update"/> lays them out before
+/// <see cref="MGDesktop.ValidateLayout"/> (ADR-0043): a host that changes elements after <see cref="MGDesktop.Update"/> lays them out before
 /// <see cref="MGDesktop.Draw(IUIDrawTransaction, float)"/>, so the draw of the same frame sees them at their place.
 /// </summary>
 public class DesktopValidateLayoutTests

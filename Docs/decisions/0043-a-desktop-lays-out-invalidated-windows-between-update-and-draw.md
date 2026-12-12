@@ -1,4 +1,4 @@
-# ADR-0041: A desktop lays out its invalidated windows between update and draw
+# ADR-0043: A desktop lays out its invalidated windows between update and draw
 
 - **Status**: Proposed
 - **Date**: 2026-12-12
