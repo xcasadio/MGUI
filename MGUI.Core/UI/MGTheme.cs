@@ -176,6 +176,9 @@ public class MGThemePropertyGridSettings
     public IBorderBrush CellBorderBrush { get => _CellBorderBrush; set { MGTheme.FreezeThemeValue(value); _CellBorderBrush = value; } }
     /// <summary>Border thickness of the arrow, value and reset cells of an <see cref="Inspector.MGInspector"/> row.</summary>
     public Thickness CellBorderThickness { get; set; } = new(1);
+    private IFillBrush _InspectorRowSeparatorBrush;
+    /// <summary>Separator under each row of an <see cref="Inspector.MGInspector"/>. Null uses <see cref="RowSeparatorBrush"/>.</summary>
+    public IFillBrush InspectorRowSeparatorBrush { get => _InspectorRowSeparatorBrush; set { MGTheme.FreezeThemeValue(value); _InspectorRowSeparatorBrush = value; } }
     private VisualStateFillBrush _CellBackground;
     /// <summary>Background of the arrow, value and reset cells of an <see cref="Inspector.MGInspector"/> row. Null keeps the theme's
     /// <see cref="MGElementType.Border"/> background.</summary>
@@ -1059,6 +1062,7 @@ public class MGTheme
         PropertyGrid.CellBorderBrush = ShareOrCopy(Source.PropertyGrid.CellBorderBrush);
         PropertyGrid.CellBorderThickness = Source.PropertyGrid.CellBorderThickness;
         PropertyGrid.CellBackground = Source.PropertyGrid.CellBackground?.Copy();
+        PropertyGrid.InspectorRowSeparatorBrush = ShareOrCopy(Source.PropertyGrid.InspectorRowSeparatorBrush);
 
         ComboBox.Padding = Source.ComboBox.Padding;
         ComboBox.MinHeight = Source.ComboBox.MinHeight;

@@ -1421,9 +1421,11 @@
                                            CategoryArrowColor="rgb(180,180,180)"
                                            RowPadding="8,2"
                                            RowsSpacing="0"
-                                           RowSeparatorBrush="Black"
+                                           RowSeparatorBrush="rgb(63,63,63)"
+                                           InspectorRowSeparatorBrush="Black"
                                            InvalidEditorBorderBrush="rgb(214,117,0)"
-                                           CategoryHeaderBorderThickness="0"
+                                           CategoryHeaderBorderBrush="Black"
+                                           CategoryHeaderBorderThickness="0,0,0,1"
                                            CellBorderThickness="0">
         <ThemePropertyGridSettingsDefinition.CellBackground>
           <ThemeVisualStateFillBrushDefinition NormalValue="Transparent" />

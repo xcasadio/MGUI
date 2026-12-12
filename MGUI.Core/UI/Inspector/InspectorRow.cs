@@ -250,8 +250,9 @@ internal sealed class InspectorRow
         }
         else
         {
-            Root.SetBorderThickness(settings.RowSeparatorBrush != null ? new Thickness(0, 0, 0, 1) : new Thickness(0), UIValueResolutionSource.Theme(LayoutInvalidation));
-            Root.SetBorderBrush(settings.RowSeparatorBrush?.AsUniformBorderBrush(), UIValueResolutionSource.Theme(UIInvalidationKind.Draw));
+            var separator = settings.InspectorRowSeparatorBrush ?? settings.RowSeparatorBrush;
+            Root.SetBorderThickness(separator != null ? new Thickness(0, 0, 0, 1) : new Thickness(0), UIValueResolutionSource.Theme(LayoutInvalidation));
+            Root.SetBorderBrush(separator?.AsUniformBorderBrush(), UIValueResolutionSource.Theme(UIInvalidationKind.Draw));
         }
 
         ApplyCellTheme(_ArrowSlot, settings);

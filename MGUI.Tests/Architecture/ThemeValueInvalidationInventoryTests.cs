@@ -54,6 +54,7 @@ public class ThemeValueInvalidationInventoryTests
         Dictionary<string, string> exceptions = new(StringComparer.Ordinal)
         {
             ["PropertyGrid.RowSeparatorBrush"] = "its presence adds or removes the separator border of every row",
+            ["PropertyGrid.InspectorRowSeparatorBrush"] = "its presence adds or removes the separator border of every inspector row",
         };
 
         List<string> mismatches = new();

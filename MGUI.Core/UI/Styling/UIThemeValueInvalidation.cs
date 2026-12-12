@@ -198,6 +198,7 @@ public static class UIThemeValueInvalidation
             ["PropertyGrid.CellBorderBrush"] = RenderOnly,
             ["PropertyGrid.CellBorderThickness"] = LayoutAffecting,
             ["PropertyGrid.CellBackground"] = RenderOnly,
+            ["PropertyGrid.InspectorRowSeparatorBrush"] = LayoutAffecting, // like RowSeparatorBrush: its presence adds or removes the separator border of every inspector row
 
             // MGTheme.ComboBox
             ["ComboBox.Padding"] = LayoutAffecting,

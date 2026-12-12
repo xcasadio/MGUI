@@ -69,7 +69,7 @@ Controle : `MGUI.Core/UI/Inspector/MGInspector.cs` (`MGInspector`, `MGSingleCont
 
 ### Theme
 
-Pas de template ni de section de theme propre en V1 : les lignes lisent `MGThemePropertyGridSettings` (fond et hauteur des en-tetes de categorie, separateur de lignes) et cinq valeurs propres a l'Inspector : bordure des en-tetes (`CategoryHeaderBorderBrush`, `CategoryHeaderBorderThickness`) et bordure et fond des cases de fleche, de valeur et de reinitialisation (`CellBorderBrush`, `CellBorderThickness`, `CellBackground`). Leurs valeurs par defaut gardent la bordure noire de 1 px de `MGBorder` et le fond `Border` du theme ; le theme `Dark` les retire (epaisseurs 0, fond transparent) et passe le separateur de lignes au noir. Une section `MGThemeInspectorSettings` est un point ouvert.
+Pas de template ni de section de theme propre en V1 : les lignes lisent `MGThemePropertyGridSettings` (fond et hauteur des en-tetes de categorie, separateur de lignes) et six valeurs propres a l'Inspector : bordure des en-tetes (`CategoryHeaderBorderBrush`, `CategoryHeaderBorderThickness`), bordure et fond des cases de fleche, de valeur et de reinitialisation (`CellBorderBrush`, `CellBorderThickness`, `CellBackground`) et separateur de ses lignes (`InspectorRowSeparatorBrush`, `RowSeparatorBrush` s'il est nul). Leurs valeurs par defaut gardent la bordure noire de 1 px de `MGBorder` et le fond `Border` du theme ; le theme `Dark` retire les bordures et le fond des cases, ne garde sous chaque en-tete qu'un trait noir et dessine les separateurs de l'Inspector en noir (ceux de `MGPropertyGrid` restent gris). Une section `MGThemeInspectorSettings` est un point ouvert.
 
 ## Systeme de graphe a noeuds
 

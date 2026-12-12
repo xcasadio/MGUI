@@ -430,6 +430,7 @@ public static class ThemeDefinitionBuilder
         if (Definition.CellBorderBrush != null) Target.CellBorderBrush = ToBorderBrush(Definition.CellBorderBrush);
         if (Definition.CellBorderThickness.HasValue) Target.CellBorderThickness = Definition.CellBorderThickness.Value.ToThickness();
         if (Definition.CellBackground != null) Target.CellBackground = ApplyVisualStateFillBrush(Definition.CellBackground, Target.CellBackground);
+        if (Definition.InspectorRowSeparatorBrush != null) Target.InspectorRowSeparatorBrush = ToFillBrush(Definition.InspectorRowSeparatorBrush);
     }
 
     private static void ApplyComboBox(MGThemeComboBoxSettings Target, ThemeComboBoxSettingsDefinition Definition)

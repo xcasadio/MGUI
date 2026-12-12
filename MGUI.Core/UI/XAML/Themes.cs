@@ -265,6 +265,7 @@ public class ThemePropertyGridSettingsDefinition : XAMLBindableBase
     public BorderBrush CellBorderBrush { get; set; }
     public Thickness? CellBorderThickness { get; set; }
     public ThemeVisualStateFillBrushDefinition CellBackground { get; set; }
+    public FillBrush InspectorRowSeparatorBrush { get; set; }
 }
 
 public class ThemeGraphSettingsDefinition : XAMLBindableBase
