@@ -18,6 +18,7 @@ internal sealed class InspectorRow
     private readonly MGInspector _Owner;
     private readonly MGTriangleArrowIcon _Arrow;
     private readonly MGBorder _ArrowSlot;
+    private readonly MGBorder _ResetSlot;
     private readonly MGElement _LabelArea;
     private readonly MGTextBlock _Label;
     private readonly MGButton _ResetButton;
@@ -51,7 +52,7 @@ internal sealed class InspectorRow
             Visibility = node.IsExpandable ? Visibility.Visible : Visibility.Hidden,
         };
 
-        _ArrowSlot = new MGBorder(window, new Thickness(0), (IBorderBrush)null)
+        _ArrowSlot = new MGBorder(window)
         {
             PreferredWidth = MGInspector.ArrowSlotWidth,
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -144,18 +145,18 @@ internal sealed class InspectorRow
                 });
                 _ResetButton.ToolTip = CreateToolTip(window, _ResetButton, "Reset to default");
 
-                MGBorder resetSlot = new(window, new Thickness(0), (IBorderBrush)null)
+                _ResetSlot = new MGBorder(window)
                 {
                     PreferredWidth = MGInspector.ResetColumnWidth,
                     HorizontalAlignment = HorizontalAlignment.Right,
                     VerticalAlignment = VerticalAlignment.Stretch,
                 };
-                using (resetSlot.AllowChangingContentTemporarily())
+                using (_ResetSlot.AllowChangingContentTemporarily())
                 {
-                    resetSlot.SetContent(_ResetButton);
+                    _ResetSlot.SetContent(_ResetButton);
                 }
 
-                ValueHost = new MGBorder(window, new Thickness(0), (IBorderBrush)null)
+                ValueHost = new MGBorder(window)
                 {
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     VerticalAlignment = VerticalAlignment.Center,
@@ -181,7 +182,7 @@ internal sealed class InspectorRow
 
                 layout.TryAddChild(_LabelArea, Dock.Left);
                 layout.TryAddChild(Splitter, Dock.Left);
-                layout.TryAddChild(resetSlot, Dock.Right);
+                layout.TryAddChild(_ResetSlot, Dock.Right);
                 layout.TryAddChild(ValueHost, Dock.Left);
             }
         }
@@ -207,6 +208,8 @@ internal sealed class InspectorRow
     public bool IsResetVisible => _CanReset;
 
     internal MGButton ResetButton => _ResetButton;
+    internal MGBorder ArrowSlot => _ArrowSlot;
+    internal MGBorder ResetSlot => _ResetSlot;
     public bool IsRowEnabled => _IsEnabled;
     public MGElement LabelArea => _LabelArea;
 
@@ -242,11 +245,36 @@ internal sealed class InspectorRow
             Root.SetMinHeight(settings.CategoryHeaderMinHeight, UIValueResolutionSource.Theme(LayoutInvalidation));
             Root.SetPadding(new Thickness(0, settings.CategoryHeaderPadding.Top, 0, settings.CategoryHeaderPadding.Bottom),
                 UIValueResolutionSource.Theme(LayoutInvalidation));
+            Root.SetBorderThickness(settings.CategoryHeaderBorderThickness, UIValueResolutionSource.Theme(LayoutInvalidation));
+            Root.SetBorderBrush(settings.CategoryHeaderBorderBrush, UIValueResolutionSource.Theme(UIInvalidationKind.Draw));
         }
         else
         {
             Root.SetBorderThickness(settings.RowSeparatorBrush != null ? new Thickness(0, 0, 0, 1) : new Thickness(0), UIValueResolutionSource.Theme(LayoutInvalidation));
             Root.SetBorderBrush(settings.RowSeparatorBrush?.AsUniformBorderBrush(), UIValueResolutionSource.Theme(UIInvalidationKind.Draw));
+        }
+
+        ApplyCellTheme(_ArrowSlot, settings);
+        if (ValueHost != null)
+        {
+            ApplyCellTheme(ValueHost, settings);
+            ApplyCellTheme(_ResetSlot, settings);
+        }
+    }
+
+    /// <summary>Border and background of a cell from the theme; without a <see cref="MGThemePropertyGridSettings.CellBackground"/>
+    /// the cell keeps the theme's <see cref="MGElementType.Border"/> background.</summary>
+    private static void ApplyCellTheme(MGBorder cell, MGThemePropertyGridSettings settings)
+    {
+        cell.SetBorderThickness(settings.CellBorderThickness, UIValueResolutionSource.Theme(LayoutInvalidation));
+        cell.SetBorderBrush(settings.CellBorderBrush, UIValueResolutionSource.Theme(UIInvalidationKind.Draw));
+        if (settings.CellBackground != null)
+        {
+            cell.SetBackground(settings.CellBackground.Copy(), UIValueResolutionSource.LocalValue(UIInvalidationKind.Draw));
+        }
+        else
+        {
+            cell.ClearPilotSource(UIPilotProperty.Background, UIValueSlot.Whole, UIValueSourceKind.LocalValue);
         }
     }
 

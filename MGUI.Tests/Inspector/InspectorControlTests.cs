@@ -1,10 +1,13 @@
 using MGUI.Core.UI;
+using MGUI.Core.UI.Brushes.BorderBrushes;
+using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Inspector;
 using MGUI.Shared.Rendering;
 using MGUI.Shared.Input.Mouse;
 using MGUI.Tests.Graph;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using MonoGame.Extended;
 
 namespace MGUI.Tests.Inspector;
 
@@ -65,13 +68,18 @@ public class InspectorControlTests
         return builder.Build();
     }
 
-    private static Harness Create(InspectorTree tree)
+    private static Harness Create(InspectorTree tree, MGTheme.BuiltInTheme? theme = null)
     {
         Harness harness = new()
         {
             Runtime = new GraphTestRuntime(new Rectangle(0, 0, 480, 400)),
         };
         harness.Desktop = new MGDesktop(harness.Runtime);
+        if (theme.HasValue)
+        {
+            harness.Desktop.Resources.DefaultTheme = new MGTheme(theme.Value, harness.Desktop.DefaultFontFamily);
+        }
+
         harness.Window = new MGWindow(harness.Desktop, 0, 0, WindowWidth, 360);
         harness.Inspector = new MGInspector(harness.Window)
         {
@@ -84,6 +92,40 @@ public class InspectorControlTests
         harness.Frame();
         harness.Frame();
         return harness;
+    }
+
+    [Fact]
+    public void The_Dark_Theme_Draws_Headers_And_Cells_Without_Border_Or_Background_And_Black_Separators()
+    {
+        var harness = Create(BuildTree(new Values()), MGTheme.BuiltInTheme.Dark);
+
+        var header = harness.Row("Transform");
+        Assert.Equal(new Thickness(0), header.Root.BorderThickness);
+        AssertTransparentCell(header.ArrowSlot);
+
+        var name = harness.Row("Transform/Name");
+        AssertTransparentCell(name.ArrowSlot);
+        AssertTransparentCell(name.ValueHost);
+        AssertTransparentCell(name.ResetSlot);
+        Assert.Equal(new Thickness(0, 0, 0, 1), name.Root.BorderThickness);
+        var separator = Assert.IsType<MGUniformBorderBrush>(name.Root.BorderBrush);
+        Assert.Equal(Color.Black, Assert.IsType<MGSolidFillBrush>(separator.Brush).Color);
+
+        static void AssertTransparentCell(MGBorder cell)
+        {
+            Assert.Equal(new Thickness(0), cell.BorderThickness);
+            Assert.Equal(Color.Transparent, Assert.IsType<MGSolidFillBrush>(cell.BackgroundBrush.NormalValue).Color);
+        }
+    }
+
+    [Fact]
+    public void Themes_Without_Inspector_Settings_Keep_The_Cell_Borders()
+    {
+        var harness = Create(BuildTree(new Values()), MGTheme.BuiltInTheme.Dark_Blue);
+
+        Assert.Equal(new Thickness(1), harness.Row("Transform").Root.BorderThickness);
+        Assert.Equal(new Thickness(1), harness.Row("Transform/Name").ArrowSlot.BorderThickness);
+        Assert.Equal(new Thickness(1), harness.Row("Transform/Name").ResetSlot.BorderThickness);
     }
 
     [Fact]

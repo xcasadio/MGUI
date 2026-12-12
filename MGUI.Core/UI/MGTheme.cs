@@ -166,6 +166,20 @@ public class MGThemePropertyGridSettings
     public IFillBrush RowSeparatorBrush { get => _RowSeparatorBrush; set { MGTheme.FreezeThemeValue(value); _RowSeparatorBrush = value; } }
     private IBorderBrush _InvalidEditorBorderBrush = new MGSolidFillBrush(Color.OrangeRed).AsUniformBorderBrush();
     public IBorderBrush InvalidEditorBorderBrush { get => _InvalidEditorBorderBrush; set { MGTheme.FreezeThemeValue(value); _InvalidEditorBorderBrush = value; } }
+    private IBorderBrush _CategoryHeaderBorderBrush = MGUniformBorderBrush.Black;
+    /// <summary>Border of the category and group headers of an <see cref="Inspector.MGInspector"/>.</summary>
+    public IBorderBrush CategoryHeaderBorderBrush { get => _CategoryHeaderBorderBrush; set { MGTheme.FreezeThemeValue(value); _CategoryHeaderBorderBrush = value; } }
+    /// <summary>Border thickness of the category and group headers of an <see cref="Inspector.MGInspector"/>.</summary>
+    public Thickness CategoryHeaderBorderThickness { get; set; } = new(1);
+    private IBorderBrush _CellBorderBrush = MGUniformBorderBrush.Black;
+    /// <summary>Border of the arrow, value and reset cells of an <see cref="Inspector.MGInspector"/> row.</summary>
+    public IBorderBrush CellBorderBrush { get => _CellBorderBrush; set { MGTheme.FreezeThemeValue(value); _CellBorderBrush = value; } }
+    /// <summary>Border thickness of the arrow, value and reset cells of an <see cref="Inspector.MGInspector"/> row.</summary>
+    public Thickness CellBorderThickness { get; set; } = new(1);
+    private VisualStateFillBrush _CellBackground;
+    /// <summary>Background of the arrow, value and reset cells of an <see cref="Inspector.MGInspector"/> row. Null keeps the theme's
+    /// <see cref="MGElementType.Border"/> background.</summary>
+    public VisualStateFillBrush CellBackground { get => _CellBackground; set { MGTheme.FreezeThemeValue(value); _CellBackground = value; } }
 }
 
 public class MGThemeComboBoxSettings
@@ -1040,6 +1054,11 @@ public class MGTheme
         PropertyGrid.RowsSpacing = Source.PropertyGrid.RowsSpacing;
         PropertyGrid.RowSeparatorBrush = ShareOrCopy(Source.PropertyGrid.RowSeparatorBrush);
         PropertyGrid.InvalidEditorBorderBrush = ShareOrCopy(Source.PropertyGrid.InvalidEditorBorderBrush);
+        PropertyGrid.CategoryHeaderBorderBrush = ShareOrCopy(Source.PropertyGrid.CategoryHeaderBorderBrush);
+        PropertyGrid.CategoryHeaderBorderThickness = Source.PropertyGrid.CategoryHeaderBorderThickness;
+        PropertyGrid.CellBorderBrush = ShareOrCopy(Source.PropertyGrid.CellBorderBrush);
+        PropertyGrid.CellBorderThickness = Source.PropertyGrid.CellBorderThickness;
+        PropertyGrid.CellBackground = Source.PropertyGrid.CellBackground?.Copy();
 
         ComboBox.Padding = Source.ComboBox.Padding;
         ComboBox.MinHeight = Source.ComboBox.MinHeight;
