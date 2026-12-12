@@ -167,9 +167,9 @@ public class MGThemePropertyGridSettings
     private IBorderBrush _InvalidEditorBorderBrush = new MGSolidFillBrush(Color.OrangeRed).AsUniformBorderBrush();
     public IBorderBrush InvalidEditorBorderBrush { get => _InvalidEditorBorderBrush; set { MGTheme.FreezeThemeValue(value); _InvalidEditorBorderBrush = value; } }
     private IBorderBrush _CategoryHeaderBorderBrush = MGUniformBorderBrush.Black;
-    /// <summary>Border of the category and group headers of an <see cref="Inspector.MGInspector"/>.</summary>
+    /// <summary>Border of the category headers of an <see cref="Inspector.MGInspector"/>; a group header keeps the row separator.</summary>
     public IBorderBrush CategoryHeaderBorderBrush { get => _CategoryHeaderBorderBrush; set { MGTheme.FreezeThemeValue(value); _CategoryHeaderBorderBrush = value; } }
-    /// <summary>Border thickness of the category and group headers of an <see cref="Inspector.MGInspector"/>.</summary>
+    /// <summary>Border thickness of the category headers of an <see cref="Inspector.MGInspector"/>.</summary>
     public Thickness CategoryHeaderBorderThickness { get; set; } = new(1);
     private IBorderBrush _CellBorderBrush = MGUniformBorderBrush.Black;
     /// <summary>Border of the arrow, value and reset cells of an <see cref="Inspector.MGInspector"/> row.</summary>

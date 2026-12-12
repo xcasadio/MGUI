@@ -95,13 +95,13 @@ public class InspectorControlTests
     }
 
     [Fact]
-    public void The_Dark_Theme_Draws_Cells_Without_Border_Or_Background_And_Black_Lines_Under_Headers_And_Rows()
+    public void The_Dark_Theme_Draws_Cells_Without_Border_Or_Background_And_Gray_Lines_Under_Headers_And_Rows()
     {
         var harness = Create(BuildTree(new Values()), MGTheme.BuiltInTheme.Dark);
 
         var header = harness.Row("Transform");
         Assert.Equal(new Thickness(0, 0, 0, 1), header.Root.BorderThickness);
-        Assert.Equal(Color.Black, Assert.IsType<MGSolidFillBrush>(Assert.IsType<MGUniformBorderBrush>(header.Root.BorderBrush).Brush).Color);
+        Assert.Equal(new Color(70, 70, 70), Assert.IsType<MGSolidFillBrush>(Assert.IsType<MGUniformBorderBrush>(header.Root.BorderBrush).Brush).Color);
         AssertTransparentCell(header.ArrowSlot);
 
         var name = harness.Row("Transform/Name");
@@ -110,7 +110,7 @@ public class InspectorControlTests
         AssertTransparentCell(name.ResetSlot);
         Assert.Equal(new Thickness(0, 0, 0, 1), name.Root.BorderThickness);
         var separator = Assert.IsType<MGUniformBorderBrush>(name.Root.BorderBrush);
-        Assert.Equal(Color.Black, Assert.IsType<MGSolidFillBrush>(separator.Brush).Color);
+        Assert.Equal(new Color(70, 70, 70), Assert.IsType<MGSolidFillBrush>(separator.Brush).Color);
 
         static void AssertTransparentCell(MGBorder cell)
         {
@@ -125,7 +125,7 @@ public class InspectorControlTests
         var settings = new MGTheme(MGTheme.BuiltInTheme.Dark, new MGDesktop(new GraphTestRuntime(new Rectangle(0, 0, 100, 100))).DefaultFontFamily).PropertyGrid;
 
         Assert.Equal(new Color(63, 63, 63), Assert.IsType<MGSolidFillBrush>(settings.RowSeparatorBrush).Color);
-        Assert.Equal(Color.Black, Assert.IsType<MGSolidFillBrush>(settings.InspectorRowSeparatorBrush).Color);
+        Assert.Equal(new Color(70, 70, 70), Assert.IsType<MGSolidFillBrush>(settings.InspectorRowSeparatorBrush).Color);
     }
 
     /// <summary>A property whose value comes from a parent unless the object overrides it.</summary>
