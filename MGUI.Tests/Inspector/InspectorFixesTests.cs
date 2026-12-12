@@ -288,6 +288,22 @@ public class InspectorFixesTests
     }
 
     [Fact]
+    public void A_Host_Can_Commit_The_Text_Being_Typed_Before_It_Changes_The_Object()
+    {
+        var values = new Values();
+        var harness = Create(BuildTree(values));
+        var name = (InspectorStringEditor)harness.Editor("All/Name");
+        harness.Click(name.Field.TextBox);
+        name.Field.TextBox.SetText("Sphere");
+
+        harness.Inspector.CommitPendingEdit();
+
+        Assert.Equal("Sphere", values.Name);
+        harness.Inspector.CommitPendingEdit();
+        Assert.Equal("Sphere", values.Name);
+    }
+
+    [Fact]
     public void A_Slash_And_An_Underscore_Give_Two_Categories()
     {
         InspectorBuilder builder = new();

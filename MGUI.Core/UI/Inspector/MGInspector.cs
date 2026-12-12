@@ -283,6 +283,22 @@ public class MGInspector : MGSingleContentHost
         RebuildVisibleRows();
     }
 
+    /// <summary>Commits the text the user is typing in a row, if any, as Enter would. A host calls it before it changes or reloads the
+    /// object the tree reads, so the text goes to the object it was typed for. Does nothing while the rows are being replaced.</summary>
+    public void CommitPendingEdit()
+    {
+        if (_IsReplacingRows)
+        {
+            return;
+        }
+
+        // A commit may make the host replace the rows; the new rows have nothing pending.
+        for (var index = 0; index < _VisibleRows.Count; index++)
+        {
+            _VisibleRows[index].Editor?.CommitPendingEdit();
+        }
+    }
+
     /// <summary>Reads the values of the rows inside the viewport and updates those that changed: enabled state, reset button, editor.
     /// Allocates nothing when no value changed (provided the editors and the properties do not).</summary>
     public void RefreshValues()
