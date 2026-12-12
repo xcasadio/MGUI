@@ -35,6 +35,7 @@
     <None Remove="Controls\GridColorPicker.xaml" />
     <None Remove="Controls\GroupBox.xaml" />
     <None Remove="Controls\Image.xaml" />
+    <None Remove="Controls\Inspector.xaml" />
     <None Remove="Controls\ListBox.xaml" />
     <None Remove="Controls\ListView.xaml" />
 	<None Remove="Controls\Overlays.xaml" />
@@ -132,6 +133,7 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Controls\GroupBox.xaml" />
     <EmbeddedResource Include="Controls\Image.xaml" />
+    <EmbeddedResource Include="Controls\Inspector.xaml" />
     <EmbeddedResource Include="Controls\ListBox.xaml">
       <Generator>MSBuild:Compile</Generator>
     </EmbeddedResource>

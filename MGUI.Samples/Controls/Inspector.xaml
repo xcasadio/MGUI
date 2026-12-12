@@ -1,0 +1,36 @@
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
+    Left="440" Top="20" MinHeight="0" Width="600" Height="640" TitleText="Inspector" Padding="10">
+    <Window.Styles>
+        <Style TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10" />
+        </Style>
+        <Style Name="Header1" TargetType="TextBlock">
+            <Setter Property="IsBold" Value="True" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style TargetType="Separator">
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Height" Value="2" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Opacity" Value="0.25" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <StackPanel Dock="Top" Orientation="Vertical" Spacing="8" Margin="0,0,0,8">
+            <TextBlock StyleNames="Header1" Text="Inspector:" HorizontalAlignment="Center" />
+            <Separator />
+            <TextBlock WrapText="True"
+                       Text="Categories and groups fold (state kept when swapping objects), the label column is shared and resized with the splitter, vectors show colored axes, the reset arrow appears on values that differ from their default, Shadow Distance is greyed out while Cast Shadows is off, and Physics is built by reflection from attributes." />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Name="SwapObjectButton" Content="Swap Object" />
+                <ToggleButton Name="MixedToggle" Content="Mixed Layer" />
+                <ToggleButton Name="SearchToggle" Content="Search Box" />
+                <Button Name="UseDarkBlueThemeButton" Content="Dark_Blue" />
+                <Button Name="UseDarkThemeButton" Content="Dark" />
+                <TextBlock Name="StatusLabel" VerticalAlignment="Center" />
+            </StackPanel>
+        </StackPanel>
+        <Border Name="InspectorHost" BorderThickness="1" BorderBrush="Gray" Padding="2" />
+    </DockPanel>
+</Window>

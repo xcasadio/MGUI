@@ -1422,7 +1422,14 @@
                                            RowPadding="8,2"
                                            RowsSpacing="0"
                                            RowSeparatorBrush="rgb(63,63,63)"
-                                           InvalidEditorBorderBrush="rgb(214,117,0)">
+                                           InspectorRowSeparatorBrush="rgb(70,70,70)"
+                                           InvalidEditorBorderBrush="rgb(214,117,0)"
+                                           CategoryHeaderBorderBrush="rgb(70,70,70)"
+                                           CategoryHeaderBorderThickness="0,0,0,1"
+                                           CellBorderThickness="0">
+        <ThemePropertyGridSettingsDefinition.CellBackground>
+          <ThemeVisualStateFillBrushDefinition NormalValue="Transparent" />
+        </ThemePropertyGridSettingsDefinition.CellBackground>
         <ThemePropertyGridSettingsDefinition.CategoryHeaderBackground>
           <ThemeVisualStateFillBrushDefinition NormalValue="rgb(45,45,48)"
                                                FocusedValue="rgb(54,54,58)"

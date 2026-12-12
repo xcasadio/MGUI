@@ -193,6 +193,12 @@ public static class UIThemeValueInvalidation
             ["PropertyGrid.RowsSpacing"] = LayoutAffecting,
             ["PropertyGrid.RowSeparatorBrush"] = LayoutAffecting, // a brush, but its presence adds or removes the 1 px separator border of every row
             ["PropertyGrid.InvalidEditorBorderBrush"] = RenderOnly,
+            ["PropertyGrid.CategoryHeaderBorderBrush"] = RenderOnly,
+            ["PropertyGrid.CategoryHeaderBorderThickness"] = LayoutAffecting,
+            ["PropertyGrid.CellBorderBrush"] = RenderOnly,
+            ["PropertyGrid.CellBorderThickness"] = LayoutAffecting,
+            ["PropertyGrid.CellBackground"] = RenderOnly,
+            ["PropertyGrid.InspectorRowSeparatorBrush"] = LayoutAffecting, // like RowSeparatorBrush: its presence adds or removes the separator border of every inspector row
 
             // MGTheme.ComboBox
             ["ComboBox.Padding"] = LayoutAffecting,

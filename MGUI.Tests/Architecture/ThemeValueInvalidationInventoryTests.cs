@@ -54,6 +54,7 @@ public class ThemeValueInvalidationInventoryTests
         Dictionary<string, string> exceptions = new(StringComparer.Ordinal)
         {
             ["PropertyGrid.RowSeparatorBrush"] = "its presence adds or removes the separator border of every row",
+            ["PropertyGrid.InspectorRowSeparatorBrush"] = "its presence adds or removes the separator border of every inspector row",
         };
 
         List<string> mismatches = new();
@@ -142,6 +143,7 @@ public class ThemeValueInvalidationInventoryTests
             [nameof(MGCheckBox)] = "CheckBoxComponentSize",
             [nameof(MGPropertyGrid)] = "PropertyGrid.CategoryHeaderPadding, CategoryHeaderMinHeight, RowsSpacing, RowPadding, RowSeparatorBrush",
             [nameof(MGGraphNode)] = "Graph.NodeBorderThickness, Graph.NodeSelectedBorderThickness",
+            [nameof(MGUI.Core.UI.Inspector.MGInspector)] = "PropertyGrid.CategoryHeaderMinHeight, CategoryHeaderPadding, RowSeparatorBrush (applied to its rows, ADR-0042)",
             ["MGListBox`1"] = "ListBox.ItemPadding, ListBox.ItemContentPadding (backlog task 14); also ListBoxItemAlternatingRowBackgrounds and the default item container brushes",
         };
         Dictionary<string, string> callbacksReadingNoLayoutValue = new(StringComparer.Ordinal)
