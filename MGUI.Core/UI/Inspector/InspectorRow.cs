@@ -51,7 +51,7 @@ internal sealed class InspectorRow
             Visibility = node.IsExpandable ? Visibility.Visible : Visibility.Hidden,
         };
 
-        _ArrowSlot = new MGBorder(window)
+        _ArrowSlot = new MGBorder(window, new Thickness(0), (IBorderBrush)null)
         {
             PreferredWidth = MGInspector.ArrowSlotWidth,
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -144,7 +144,7 @@ internal sealed class InspectorRow
                 });
                 _ResetButton.ToolTip = CreateToolTip(window, _ResetButton, "Reset to default");
 
-                MGBorder resetSlot = new(window)
+                MGBorder resetSlot = new(window, new Thickness(0), (IBorderBrush)null)
                 {
                     PreferredWidth = MGInspector.ResetColumnWidth,
                     HorizontalAlignment = HorizontalAlignment.Right,
@@ -155,7 +155,7 @@ internal sealed class InspectorRow
                     resetSlot.SetContent(_ResetButton);
                 }
 
-                ValueHost = new MGBorder(window)
+                ValueHost = new MGBorder(window, new Thickness(0), (IBorderBrush)null)
                 {
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     VerticalAlignment = VerticalAlignment.Center,
