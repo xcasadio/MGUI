@@ -128,6 +128,55 @@ public class InspectorControlTests
         Assert.Equal(Color.Black, Assert.IsType<MGSolidFillBrush>(settings.InspectorRowSeparatorBrush).Color);
     }
 
+    /// <summary>A property whose value comes from a parent unless the object overrides it.</summary>
+    private sealed class OverridableProperty : IInspectorProperty<string>
+    {
+        public string Parent = "Inherited";
+        public string Local;
+
+        public Type ValueType => typeof(string);
+        public string EditorKey => null;
+        public bool IsReadOnly => false;
+        public bool IsEnabled => true;
+        public bool HasMixedValues => false;
+        public bool CanResetToDefault => Local != null;
+        public bool IsOverridden => Local != null;
+        public InspectorPropertyMetadata Metadata => InspectorPropertyMetadata.None;
+        public void ResetToDefault() => Local = null;
+        public object GetBoxedValue() => GetValue();
+        public string GetValue() => Local ?? Parent;
+
+        public bool TrySetValue(string value)
+        {
+            Local = value;
+            return true;
+        }
+    }
+
+    [Fact]
+    public void An_Overridden_Property_Shows_Its_Label_In_Bold_Until_It_Is_Reset()
+    {
+        OverridableProperty property = new();
+        InspectorBuilder builder = new();
+        builder.Category("Surface").Property("Albedo", property);
+        builder.Category("Other").Property("Plain", new InspectorProperty<string>(() => "x"));
+        var harness = Create(builder.Build());
+
+        var row = harness.Row("Surface/Albedo");
+        Assert.False(row.IsOverriddenShown);
+        Assert.False(harness.Row("Other/Plain").IsOverriddenShown);
+
+        property.TrySetValue("Red");
+        harness.Inspector.RefreshValues();
+        Assert.True(row.IsOverriddenShown);
+        Assert.True(row.IsResetVisible);
+
+        property.ResetToDefault();
+        harness.Inspector.RefreshValues();
+        Assert.False(row.IsOverriddenShown);
+        Assert.Null(property.Local);
+    }
+
     [Fact]
     public void Themes_Without_Inspector_Settings_Keep_The_Cell_Borders()
     {

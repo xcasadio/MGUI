@@ -26,6 +26,8 @@ internal sealed class InspectorRow
 
     private bool _IsEnabled = true;
     private bool _CanReset;
+    private bool _IsOverridden;
+    private string _OverriddenLabelText;
 
     public InspectorRow(MGInspector owner, InspectorNode node)
     {
@@ -79,6 +81,11 @@ internal sealed class InspectorRow
         if (node.Kind == InspectorNodeKind.Category)
         {
             _Label.Text = string.Concat("[b]", node.DisplayName, "[/b]");
+        }
+
+        if (node.Kind == InspectorNodeKind.Property)
+        {
+            _OverriddenLabelText = string.Concat("[b]", node.DisplayName, "[/b]");
         }
 
         if (!string.IsNullOrEmpty(node.ToolTip))
@@ -206,6 +213,7 @@ internal sealed class InspectorRow
     public InspectorSplitterHandle Splitter { get; }
     public IInspectorValueEditor Editor { get; private set; }
     public bool IsResetVisible => _CanReset;
+    public bool IsOverriddenShown => _IsOverridden;
 
     internal MGButton ResetButton => _ResetButton;
     internal MGBorder ArrowSlot => _ArrowSlot;
@@ -301,6 +309,13 @@ internal sealed class InspectorRow
         {
             _CanReset = canReset;
             _ResetButton.Visibility = canReset ? Visibility.Visible : Visibility.Hidden;
+        }
+
+        var isOverridden = property.IsOverridden;
+        if (force || isOverridden != _IsOverridden)
+        {
+            _IsOverridden = isOverridden;
+            _Label.Text = isOverridden ? _OverriddenLabelText : Node.DisplayName;
         }
 
         if (Editor != null && (force || !Editor.IsEditing))

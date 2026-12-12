@@ -26,6 +26,11 @@ public interface IInspectorProperty
     /// <summary>Writes the default value. Does nothing when <see cref="CanResetToDefault"/> is false.</summary>
     void ResetToDefault();
 
+    /// <summary>True when the object sets this value itself instead of taking it from a parent or a definition (a material
+    /// that overrides the value of its parent, a prefab override); the row then shows its label in bold. Read at each refresh.
+    /// False unless the host implements it.</summary>
+    bool IsOverridden => false;
+
     /// <summary>Display hints (range, step, multiline text). Never null.</summary>
     InspectorPropertyMetadata Metadata { get; }
 
