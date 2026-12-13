@@ -386,6 +386,7 @@
                                            RowPadding="8,2"
                                            RowsSpacing="0"
                                            RowSeparatorBrush="rgb(0,59,118)"
+                                           InspectorErrorColor="rgb(255,107,107)"
                                            InvalidEditorBorderBrush="rgb(255,140,0)">
         <ThemePropertyGridSettingsDefinition.CategoryHeaderBackground>
           <ThemeVisualStateFillBrushDefinition NormalValue="rgb(0,52,103)"
@@ -887,6 +888,7 @@
                                            RowPadding="8,2"
                                            RowsSpacing="0"
                                            RowSeparatorBrush="rgb(0,59,118)"
+                                           InspectorErrorColor="rgb(178,34,34)"
                                            InvalidEditorBorderBrush="rgb(255,140,0)">
         <ThemePropertyGridSettingsDefinition.CategoryHeaderBackground>
           <ThemeVisualStateFillBrushDefinition NormalValue="rgb(0,52,103)"
@@ -1423,6 +1425,7 @@
                                            RowsSpacing="0"
                                            RowSeparatorBrush="rgb(63,63,63)"
                                            InspectorRowSeparatorBrush="rgb(70,70,70)"
+                                           InspectorErrorColor="rgb(255,107,107)"
                                            InvalidEditorBorderBrush="rgb(214,117,0)"
                                            CategoryHeaderBorderBrush="rgb(70,70,70)"
                                            CategoryHeaderBorderThickness="0,0,0,1"

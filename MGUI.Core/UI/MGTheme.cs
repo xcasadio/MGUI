@@ -179,6 +179,9 @@ public class MGThemePropertyGridSettings
     private IFillBrush _InspectorRowSeparatorBrush;
     /// <summary>Separator under each row of an <see cref="Inspector.MGInspector"/>. Null uses <see cref="RowSeparatorBrush"/>.</summary>
     public IFillBrush InspectorRowSeparatorBrush { get => _InspectorRowSeparatorBrush; set { MGTheme.FreezeThemeValue(value); _InspectorRowSeparatorBrush = value; } }
+    /// <summary>Color of the error line a property row of an <see cref="Inspector.MGInspector"/> shows under its value
+    /// (<see cref="Inspector.IInspectorProperty.ErrorMessage"/>, ADR-0045).</summary>
+    public Color InspectorErrorColor { get; set; } = new Color(255, 107, 107);
     private VisualStateFillBrush _CellBackground;
     /// <summary>Background of the arrow, value and reset cells of an <see cref="Inspector.MGInspector"/> row. Null keeps the theme's
     /// <see cref="MGElementType.Border"/> background.</summary>
@@ -1061,6 +1064,7 @@ public class MGTheme
         PropertyGrid.CategoryHeaderBorderThickness = Source.PropertyGrid.CategoryHeaderBorderThickness;
         PropertyGrid.CellBorderBrush = ShareOrCopy(Source.PropertyGrid.CellBorderBrush);
         PropertyGrid.CellBorderThickness = Source.PropertyGrid.CellBorderThickness;
+        PropertyGrid.InspectorErrorColor = Source.PropertyGrid.InspectorErrorColor;
         PropertyGrid.CellBackground = Source.PropertyGrid.CellBackground?.Copy();
         PropertyGrid.InspectorRowSeparatorBrush = ShareOrCopy(Source.PropertyGrid.InspectorRowSeparatorBrush);
 

@@ -31,6 +31,11 @@ public interface IInspectorProperty
     /// False unless the host implements it.</summary>
     bool IsOverridden => false;
 
+    /// <summary>The error the row shows in a line under the property, or null or empty when the value has none (ADR-0045). Read again with the
+    /// values at each refresh, so an error appears and disappears with the value it describes. Plain text, shown as is.
+    /// Null unless the host implements it.</summary>
+    string ErrorMessage => null;
+
     /// <summary>Display hints (range, step, multiline text). Never null.</summary>
     InspectorPropertyMetadata Metadata { get; }
 
