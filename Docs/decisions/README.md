@@ -57,4 +57,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0042 | An inspector control shows a tree of properties bound by the host | Accepted | 2026-12-11 |
 | ADR-0043 | A desktop lays out its invalidated windows between update and draw | Proposed | 2026-12-12 |
 | ADR-0044 | The hovered element is tested again after a layout | Proposed | 2026-12-12 |
-| ADR-0045 | A property row shows an error message under its value | Proposed | 2026-12-13 |
+| ADR-0045 | A property row shows an error message under its value | Accepted | 2026-12-13 |

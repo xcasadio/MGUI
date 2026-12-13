@@ -1,6 +1,6 @@
 # ADR-0045: A property row shows an error message under its value
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-13
 - **Source**: CasaEngine plan `inspector-adoption-tasks.md`, decision D3 (task T0.2); branch `feature/inspector-row-errors` from `744e414b`.
 
