@@ -27,4 +27,15 @@ public interface IInspectorValueEditor
     /// <summary>Reads the value and updates the display when it changed, or always when <paramref name="force"/> is true.
     /// Must not allocate when the value did not change.</summary>
     void Refresh(bool force);
+
+    /// <summary>Why the text the user last typed was not applied (an unreadable number), or null. The row shows it under the
+    /// property, after the property's own error (ADR-0046). Cleared by the next applied value and when the editor is unbound.</summary>
+    string InputErrorMessage => null;
+}
+
+/// <summary>Lets the row that shows an editor know at once that its <see cref="IInspectorValueEditor.InputErrorMessage"/> changed:
+/// the host does not refresh the inspector after a text that was not applied.</summary>
+internal interface IInspectorInputErrorSource
+{
+    Action InputErrorChanged { set; }
 }

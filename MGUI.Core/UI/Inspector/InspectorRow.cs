@@ -30,6 +30,8 @@ internal sealed class InspectorRow
     private string _OverriddenLabelText;
     private readonly MGTextBlock _ErrorText;
     private string _ErrorMessage;
+    private string _PropertyErrorMessage;
+    private string _InputErrorMessage;
 
     public InspectorRow(MGInspector owner, InspectorNode node)
     {
@@ -176,6 +178,11 @@ internal sealed class InspectorRow
                 {
                     Editor = owner.CreateValueEditor(node.Property);
                     Editor.Bind(node.Property);
+                    if (Editor is IInspectorInputErrorSource inputErrorSource)
+                    {
+                        inputErrorSource.InputErrorChanged = RefreshInputErrorMessage;
+                    }
+
                     using (ValueHost.AllowChangingContentTemporarily())
                     {
                         ValueHost.SetContent(Editor.Element);
@@ -254,7 +261,7 @@ internal sealed class InspectorRow
     /// <summary>The error line under the property (null for a row that is not a property). Collapsed while <see cref="ErrorMessage"/> is null.</summary>
     internal MGTextBlock ErrorText => _ErrorText;
 
-    /// <summary>The error the row shows, or null.</summary>
+    /// <summary>The error the row shows, or null: the property's error, then the editor's input error (ADR-0046), one per line.</summary>
     public string ErrorMessage => _ErrorMessage;
 
     internal MGButton ResetButton => _ResetButton;
@@ -371,18 +378,10 @@ internal sealed class InspectorRow
             errorMessage = null;
         }
 
-        if (!string.Equals(errorMessage, _ErrorMessage, StringComparison.Ordinal))
+        if (!string.Equals(errorMessage, _PropertyErrorMessage, StringComparison.Ordinal))
         {
-            _ErrorMessage = errorMessage;
-            if (errorMessage == null)
-            {
-                _ErrorText.Visibility = Visibility.Collapsed;
-            }
-            else
-            {
-                _ErrorText.Text = errorMessage;
-                _ErrorText.Visibility = Visibility.Visible;
-            }
+            _PropertyErrorMessage = errorMessage;
+            ShowErrorMessage();
         }
 
         if (Editor != null && (force || !Editor.IsEditing))
@@ -391,8 +390,53 @@ internal sealed class InspectorRow
         }
     }
 
+    /// <summary>Called by the editor when its input error changes: the host does not refresh the inspector after a text that was not applied.</summary>
+    private void RefreshInputErrorMessage()
+    {
+        var inputErrorMessage = Editor?.InputErrorMessage;
+        if (string.IsNullOrEmpty(inputErrorMessage))
+        {
+            inputErrorMessage = null;
+        }
+
+        if (!string.Equals(inputErrorMessage, _InputErrorMessage, StringComparison.Ordinal))
+        {
+            _InputErrorMessage = inputErrorMessage;
+            ShowErrorMessage();
+        }
+    }
+
+    /// <summary>Shows the property's error, then the input error; formats only when one of them changed.</summary>
+    private void ShowErrorMessage()
+    {
+        var errorMessage = _PropertyErrorMessage == null ? _InputErrorMessage
+            : _InputErrorMessage == null ? _PropertyErrorMessage
+            : string.Concat(_PropertyErrorMessage, "\n", _InputErrorMessage);
+        if (string.Equals(errorMessage, _ErrorMessage, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _ErrorMessage = errorMessage;
+        if (errorMessage == null)
+        {
+            _ErrorText.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            _ErrorText.Text = errorMessage;
+            _ErrorText.Visibility = Visibility.Visible;
+        }
+    }
+
     public void Release()
     {
+        if (Editor is IInspectorInputErrorSource inputErrorSource)
+        {
+            // The editor goes back to the pool and may serve another row.
+            inputErrorSource.InputErrorChanged = null;
+        }
+
         if (Editor != null)
         {
             using (ValueHost.AllowChangingContentTemporarily())

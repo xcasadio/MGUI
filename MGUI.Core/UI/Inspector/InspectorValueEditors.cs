@@ -16,7 +16,7 @@ namespace MGUI.Core.UI.Inspector;
 
 /// <summary>Base of the typed value editors: reads the value through <see cref="IInspectorProperty{T}"/> and updates the display
 /// only when it changed, so a refresh of an unchanged value type allocates nothing.</summary>
-public abstract class InspectorValueEditor<T> : IInspectorValueEditor
+public abstract class InspectorValueEditor<T> : IInspectorValueEditor, IInspectorInputErrorSource
 {
     protected static readonly IEqualityComparer<T> Comparer = InspectorValueComparer<T>.Instance;
 
@@ -24,6 +24,7 @@ public abstract class InspectorValueEditor<T> : IInspectorValueEditor
     public const string MixedValueText = "—";
 
     private bool _HasShownValue;
+    private Action _InputErrorChanged;
 
     protected InspectorValueEditor(MGWindow window)
     {
@@ -41,6 +42,29 @@ public abstract class InspectorValueEditor<T> : IInspectorValueEditor
     /// <summary>The value shown, valid once the editor has been refreshed.</summary>
     protected T ShownValue { get; private set; }
 
+    /// <inheritdoc/>
+    public string InputErrorMessage { get; private set; }
+
+    Action IInspectorInputErrorSource.InputErrorChanged { set => _InputErrorChanged = value; }
+
+    /// <summary>Shows under the row that <paramref name="text"/> is not a number, until the next applied value (ADR-0046).
+    /// Called on a user commit only: the message is formatted here.</summary>
+    protected void SetUnreadableNumberError(string text) => SetInputErrorMessage(string.Concat("'", text, "' is not a number."));
+
+    /// <summary>Clears the message of <see cref="SetUnreadableNumberError"/>; allocates nothing.</summary>
+    protected void ClearInputErrorMessage() => SetInputErrorMessage(null);
+
+    private void SetInputErrorMessage(string message)
+    {
+        if (string.Equals(message, InputErrorMessage, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        InputErrorMessage = message;
+        _InputErrorChanged?.Invoke();
+    }
+
     public void Bind(IInspectorProperty property)
     {
         ArgumentNullException.ThrowIfNull(property);
@@ -51,6 +75,7 @@ public abstract class InspectorValueEditor<T> : IInspectorValueEditor
 
         TypedProperty = typed;
         _HasShownValue = false;
+        ClearInputErrorMessage();
         OnBound(typed);
         SetReadOnly(typed.IsReadOnly);
     }
@@ -66,6 +91,7 @@ public abstract class InspectorValueEditor<T> : IInspectorValueEditor
         TypedProperty = null;
         _HasShownValue = false;
         ShownValue = default;
+        ClearInputErrorMessage();
     }
 
     public void Refresh(bool force)
@@ -104,6 +130,7 @@ public abstract class InspectorValueEditor<T> : IInspectorValueEditor
             return;
         }
 
+        ClearInputErrorMessage();
         if (_HasShownValue && Comparer.Equals(value, ShownValue) && !property.HasMixedValues)
         {
             Show(ShownValue);
@@ -368,6 +395,7 @@ public sealed class InspectorNumberEditor<T> : InspectorValueEditor<T>
         // NaN compares false with any bound: it would escape the range and spread through the host's data.
         if (!T.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var value) || T.IsNaN(value))
         {
+            SetUnreadableNumberError(text);
             return false;
         }
 
@@ -780,6 +808,7 @@ public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>
         if (!float.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var component)
             || float.IsNaN(component))
         {
+            SetUnreadableNumberError(text);
             return false;
         }
 
@@ -794,6 +823,7 @@ public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>
         {
             // Each object keeps its other axes: only the edited axis becomes the same for all of them.
             var withAxis = _WithAxis;
+            ClearInputErrorMessage();
             var applied = multiTarget.TryUpdateEachValue(value => withAxis(value, axis, component));
             Refresh(true);
             return applied;
