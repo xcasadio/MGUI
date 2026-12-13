@@ -28,6 +28,8 @@ internal sealed class InspectorRow
     private bool _CanReset;
     private bool _IsOverridden;
     private string _OverriddenLabelText;
+    private readonly MGTextBlock _ErrorText;
+    private string _ErrorMessage;
 
     public InspectorRow(MGInspector owner, InspectorNode node)
     {
@@ -196,9 +198,43 @@ internal sealed class InspectorRow
 
         layout.CanChangeContent = false;
 
-        using (Root.AllowChangingContentTemporarily())
+        if (node.Kind == InspectorNodeKind.Property)
         {
-            Root.SetContent(layout);
+            // A property row is the label and value line, then the error line under it (ADR-0045). The line is collapsed while the property
+            // has no error, so a row without error measures as before: the layout line keeps the minimum height the root gave it.
+            layout.SetMinHeight(RowMinHeight, UIValueResolutionSource.LocalValue(LayoutInvalidation));
+            _ErrorText = new MGTextBlock(window, string.Empty, null, null, false)
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Top,
+                WrapText = true,
+                Visibility = Visibility.Collapsed,
+            };
+            _ErrorText.SetMargin(new Thickness(0, 0, MGInspector.ResetColumnWidth, 2), UIValueResolutionSource.LocalValue(LayoutInvalidation));
+
+            MGStackPanel stack = new(window, Orientation.Vertical)
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Top,
+            };
+            using (stack.AllowChangingContentTemporarily())
+            {
+                stack.TryAddChild(layout);
+                stack.TryAddChild(_ErrorText);
+            }
+
+            stack.CanChangeContent = false;
+            using (Root.AllowChangingContentTemporarily())
+            {
+                Root.SetContent(stack);
+            }
+        }
+        else
+        {
+            using (Root.AllowChangingContentTemporarily())
+            {
+                Root.SetContent(layout);
+            }
         }
 
         if (_IsHeader)
@@ -214,6 +250,12 @@ internal sealed class InspectorRow
     public IInspectorValueEditor Editor { get; private set; }
     public bool IsResetVisible => _CanReset;
     public bool IsOverriddenShown => _IsOverridden;
+
+    /// <summary>The error line under the property (null for a row that is not a property). Collapsed while <see cref="ErrorMessage"/> is null.</summary>
+    internal MGTextBlock ErrorText => _ErrorText;
+
+    /// <summary>The error the row shows, or null.</summary>
+    public string ErrorMessage => _ErrorMessage;
 
     internal MGButton ResetButton => _ResetButton;
     internal MGBorder ArrowSlot => _ArrowSlot;
@@ -242,6 +284,10 @@ internal sealed class InspectorRow
         {
             _LabelArea.PreferredWidth = Math.Max(0, labelColumnWidth - indent);
         }
+
+        // The error line starts where the value column starts: after the label column and the splitter.
+        _ErrorText?.SetMargin(new Thickness(labelColumnWidth + MGInspector.SplitterWidth, 0, MGInspector.ResetColumnWidth, 2),
+            UIValueResolutionSource.LocalValue(LayoutInvalidation));
     }
 
     public void ApplyTheme(MGThemePropertyGridSettings settings)
@@ -263,6 +309,7 @@ internal sealed class InspectorRow
             Root.SetBorderBrush(separator?.AsUniformBorderBrush(), UIValueResolutionSource.Theme(UIInvalidationKind.Draw));
         }
 
+        _ErrorText?.SetForeground(new VisualStateSetting<Color?>(settings.InspectorErrorColor), UIValueResolutionSource.Theme(UIInvalidationKind.Draw));
         ApplyCellTheme(_ArrowSlot, settings);
         if (ValueHost != null)
         {
@@ -316,6 +363,26 @@ internal sealed class InspectorRow
         {
             _IsOverridden = isOverridden;
             _Label.Text = isOverridden ? _OverriddenLabelText : Node.DisplayName;
+        }
+
+        var errorMessage = property.ErrorMessage;
+        if (string.IsNullOrEmpty(errorMessage))
+        {
+            errorMessage = null;
+        }
+
+        if (!string.Equals(errorMessage, _ErrorMessage, StringComparison.Ordinal))
+        {
+            _ErrorMessage = errorMessage;
+            if (errorMessage == null)
+            {
+                _ErrorText.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                _ErrorText.Text = errorMessage;
+                _ErrorText.Visibility = Visibility.Visible;
+            }
         }
 
         if (Editor != null && (force || !Editor.IsEditing))
