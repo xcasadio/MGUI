@@ -1,6 +1,6 @@
 # ADR-0046: A row shows why a typed number was not applied
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-13
 - **Source**: CasaEngine plan `inspector-open-points-tasks.md`, decision D2 (task T1.1); branch `feature/inspector-input-error` from `b0101ebd`.
 
