@@ -78,6 +78,67 @@ public class PopupEnterExitTests
 
     // ---- ToolTip: entry ------------------------------------------------------------------------------------------
 
+    [Theory]
+    [InlineData(90, 30, 40, 20, 45, 35)]
+    [InlineData(30, 75, 40, 20, 35, 50)]
+    [InlineData(90, 30, 140, 20, 0, 35)]
+    [InlineData(60, 75, 90, 70, 0, 0)]
+    public void ToolTip_Draw_StaysInVisibleArea(int mouseX, int mouseY, int width, int height, int expectedX, int expectedY)
+    {
+        GraphTestRuntime runtime = new(new Rectangle(0, 0, 100, 80));
+        MGDesktop desktop = new(runtime);
+        MGWindow window = new(desktop, 0, 0, 100, 80) { WindowStyle = WindowStyle.None };
+        MGButton host = new(window);
+        window.SetContent(host);
+        desktop.Windows.Add(window);
+        Color markerColor = new(13, 157, 231);
+        MGToolTip toolTip = new(window, host, width, height)
+        {
+            ShowDelayOverride = TimeSpan.Zero,
+            DrawOffset = new Point(5, 5),
+            BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(markerColor)),
+        };
+        host.ToolTip = toolTip;
+        Point? drawnAt = null;
+        toolTip.OnBeginDraw += (_, e) => drawnAt = e.DA.Offset + toolTip.RenderBounds.Location;
+
+        Settle(runtime, desktop);
+        Frame(runtime, desktop, 10, new Point(mouseX, mouseY));
+        Frame(runtime, desktop, 11, new Point(mouseX, mouseY));
+        Assert.Same(toolTip, desktop.ActiveToolTip);
+
+        GraphNoOpDrawTransaction transaction = Draw(runtime, desktop);
+        Assert.Contains(transaction.FillRectangleCalls, c => c.Color == markerColor);
+        Assert.Equal(new Point(expectedX, expectedY), drawnAt);
+    }
+
+    [Fact]
+    public void ToolTip_Scaled_RespectsNonzeroViewportOrigin()
+    {
+        GraphTestRuntime runtime = new(new Rectangle(10, 20, 100, 80));
+        MGDesktop desktop = new(runtime);
+        MGWindow window = new(desktop, 10, 20, 100, 80) { WindowStyle = WindowStyle.None };
+        MGButton host = new(window);
+        window.SetContent(host);
+        desktop.Windows.Add(window);
+        MGToolTip toolTip = NewToolTip(window, host);
+        toolTip.Scale = 1.5f;
+        toolTip.DrawOffset = new Point(-100, -100);
+        Point? offset = null;
+        toolTip.OnBeginDraw += (_, e) => offset = e.DA.Offset;
+
+        Settle(runtime, desktop);
+        Frame(runtime, desktop, 10, new Point(50, 50));
+        Frame(runtime, desktop, 11, new Point(50, 50));
+        Assert.Same(toolTip, desktop.ActiveToolTip);
+        Draw(runtime, desktop);
+        Assert.NotNull(offset);
+        float left = toolTip.Left + (toolTip.RenderBounds.Left + offset.Value.X - toolTip.Left) * toolTip.Scale;
+        float top = toolTip.Top + (toolTip.RenderBounds.Top + offset.Value.Y - toolTip.Top) * toolTip.Scale;
+        Assert.InRange(left, 10, 110);
+        Assert.InRange(top, 20, 100);
+    }
+
     [Fact]
     public void ToolTip_ShowingIt_PlaysEntry_ThenReachesBaseOpacity()
     {
@@ -101,6 +162,24 @@ public class PopupEnterExitTests
     }
 
     // ---- ToolTip: exit drawn at a frozen position ------------------------------------------------------------------
+
+    [Fact]
+    public void ToolTip_Exit_FreezesTheFittedPosition()
+    {
+        var (runtime, desktop, window, host) = NewSceneWithHost();
+        MGToolTip toolTip = NewToolTip(window, host, FadeSettings(exitMs: 300));
+        toolTip.DrawOffset = new Point(10, 10);
+        Settle(runtime, desktop);
+        Frame(runtime, desktop, 10, host.LayoutBounds.Center);
+        Assert.Same(toolTip, desktop.ActiveToolTip);
+
+        Frame(runtime, desktop, 11, new Point(799, 590));
+        Assert.Same(toolTip, desktop.State.ExitingToolTip);
+        Assert.Equal(new Point(709, 556), desktop.State.ExitingToolTipDrawPosition);
+
+        Frame(runtime, desktop, 12, new Point(300, 300));
+        Assert.Equal(new Point(709, 556), desktop.State.ExitingToolTipDrawPosition);
+    }
 
     [Fact]
     public void ToolTip_Exit_IsDrawnAtAFrozenPosition_MouseMovingDuringTheRun_DoesNotMoveIt()

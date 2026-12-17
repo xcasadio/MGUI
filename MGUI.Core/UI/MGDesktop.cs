@@ -816,9 +816,9 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
             State.ExitingToolTip = null;
         }
 
-        //  Frozen now, exactly what DrawAtDefaultPosition would use this frame (MGToolTip.DrawAtDefaultPosition/DrawAtMousePosition):
-        //  the tooltip no longer follows the mouse once it is exiting.
-        var FrozenPosition = InputTracker.Mouse.CurrentPosition + Outgoing.DrawOffset;
+        //  Freeze the same fitted draw offset used by the active tooltip.
+        //  The tooltip no longer follows the mouse once it is exiting.
+        var FrozenPosition = Outgoing.GetDrawPosition(InputTracker.Mouse.CurrentPosition, Outgoing.DrawOffset);
 
         if (!Outgoing.TryPlayEnterExitExitForWindow(() =>
             {
