@@ -176,7 +176,7 @@ internal sealed class InspectorRow
 
                 if (node.Kind == InspectorNodeKind.Property)
                 {
-                    Editor = owner.CreateValueEditor(node.Property);
+                    Editor = owner.CreateValueEditor(node);
                     Editor.Bind(node.Property);
                     if (Editor is IInspectorInputErrorSource inputErrorSource)
                     {

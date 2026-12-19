@@ -169,6 +169,8 @@ internal sealed class InspectorTextField
         {
             AcceptsReturn = isMultiline,
             AcceptsTab = false,
+            IsInspectorPropertyField = true,
+            UseShiftZForRedo = true,
             MinLines = 1,
             MaxLines = isMultiline ? 4 : 1,
             WrapText = isMultiline,
@@ -178,7 +180,8 @@ internal sealed class InspectorTextField
 
         _KeyPressed = (_, e) =>
         {
-            if (!e.IsHandled && e.Key == Keys.Enter && !_TextBox.AcceptsReturn && IsEditing)
+            if (e.Key == Keys.Enter && !_TextBox.AcceptsReturn && IsFocused
+                && (!e.IsHandled || ReferenceEquals(e.HandledBy, _TextBox)))
             {
                 CommitText();
                 e.SetHandledBy(_TextBox, false);
@@ -196,7 +199,9 @@ internal sealed class InspectorTextField
 
     public MGTextBox TextBox => _TextBox;
 
-    public bool IsEditing
+    public bool IsEditing => IsFocused && (_TextBox.HasInspectorTextDraft || !string.Equals(_TextBox.Text, _ShownText, StringComparison.Ordinal));
+
+    private bool IsFocused
     {
         get
         {
@@ -221,7 +226,7 @@ internal sealed class InspectorTextField
     /// <summary>Commits the typed text when the field has the keyboard focus.</summary>
     public void CommitIfEditing()
     {
-        if (IsEditing)
+        if (IsFocused)
         {
             CommitText();
         }
@@ -229,6 +234,7 @@ internal sealed class InspectorTextField
 
     public void Detach()
     {
+        _TextBox.ClearTextHistory();
         if (_SubscribedDesktop != null)
         {
             _SubscribedDesktop.FocusedKeyboardHandlerChanged -= _FocusChanged;
@@ -239,6 +245,7 @@ internal sealed class InspectorTextField
     /// <summary>Shows <paramref name="text"/> unless the user is typing.</summary>
     public void Show(string text)
     {
+        _TextBox.ClearTextHistory();
         text ??= string.Empty;
         _ShownText = text;
         if (!string.Equals(_TextBox.Text, text, StringComparison.Ordinal))
@@ -250,6 +257,7 @@ internal sealed class InspectorTextField
     /// <summary>Puts back the text last shown, when the user typed something that was not applied.</summary>
     public void RestoreShownText()
     {
+        _TextBox.ClearTextHistory();
         if (!string.Equals(_TextBox.Text, _ShownText, StringComparison.Ordinal))
         {
             _TextBox.SetText(_ShownText, true);
@@ -265,6 +273,7 @@ internal sealed class InspectorTextField
             return;
         }
 
+        _TextBox.ClearTextHistory();
         var text = _TextBox.Text ?? string.Empty;
         if (string.Equals(text, _ShownText, StringComparison.Ordinal))
         {

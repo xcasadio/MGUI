@@ -124,15 +124,21 @@ public class InspectorFixesTests
         public MGInspector Inspector;
         private int _ElapsedMs;
 
-        public void Frame(Point? mouse = null, bool pressed = false)
+        public void Frame(Point? mouse = null, bool pressed = false, KeyboardState keyboard = default)
         {
             _ElapsedMs += 16;
             var position = mouse ?? new Point(-50, -50);
             Runtime.ApplyFrame(new UpdateBaseArgs(TimeSpan.FromMilliseconds(_ElapsedMs), TimeSpan.FromMilliseconds(16),
                 new MouseState(position.X, position.Y, 0, pressed ? ButtonState.Pressed : ButtonState.Released, ButtonState.Released,
                     ButtonState.Released, ButtonState.Released, ButtonState.Released),
-                new KeyboardState()));
+                keyboard));
             Desktop.Update();
+        }
+
+        public void Press(params Keys[] keys)
+        {
+            Frame(keyboard: new KeyboardState(keys));
+            Frame();
         }
 
         public void Click(MGElement element)
@@ -277,8 +283,8 @@ public class InspectorFixesTests
         var harness = Create(BuildTree(first));
         var name = (InspectorStringEditor)harness.Editor("All/Name");
         harness.Click(name.Field.TextBox);
-        Assert.True(name.IsEditing);
         name.Field.TextBox.SetText("Sphere");
+        Assert.True(name.IsEditing);
 
         var second = new Values { Name = "Light" };
         harness.Inspector.Tree = BuildTree(second);
@@ -322,10 +328,134 @@ public class InspectorFixesTests
         harness.Click(name.Field.TextBox);
         name.Field.TextBox.SetText("Sphere");
 
-        name.Field.CommitText();
+        harness.Press(Keys.Enter);
 
         Assert.Equal("Sphere", host.Target.Name);
         Assert.Equal(1, host.MaxDepth);
+    }
+
+    [Fact]
+    public void A_Property_Draft_Keeps_Redo_At_The_Original_Value_Until_Enter()
+    {
+        var values = new Values();
+        var harness = Create(BuildTree(values));
+        var field = ((InspectorStringEditor)harness.Editor("All/Name")).Field.TextBox;
+        harness.Click(field);
+        Assert.True(harness.Desktop.IsFocusedInspectorPropertyFieldIdle);
+        Assert.True(harness.Desktop.ShouldCaptureGameplayInput());
+
+        harness.Press(Keys.End);
+        harness.Press(Keys.X);
+        Assert.Equal("Cubex", field.Text);
+        Assert.False(harness.Desktop.IsFocusedInspectorPropertyFieldIdle);
+        harness.Press(Keys.LeftControl, Keys.Z);
+        Assert.Equal("Cube", field.Text);
+        Assert.False(harness.Desktop.IsFocusedInspectorPropertyFieldIdle);
+        harness.Press(Keys.LeftControl, Keys.LeftShift, Keys.Z);
+        Assert.Equal("Cubex", field.Text);
+        Assert.Equal("Cube", values.Name);
+
+        harness.Press(Keys.Back);
+        Assert.Equal("Cube", field.Text);
+        harness.Press(Keys.LeftControl, Keys.Z);
+        Assert.Equal("Cubex", field.Text);
+        harness.Press(Keys.LeftControl, Keys.Y);
+        Assert.Equal("Cube", field.Text);
+        harness.Press(Keys.Enter);
+        Assert.Same(field, harness.Desktop.FocusedKeyboardHandler);
+        Assert.True(harness.Desktop.IsFocusedInspectorPropertyFieldIdle);
+        Assert.False(field.TryUndo());
+        Assert.False(field.TryRedo());
+    }
+
+    [Fact]
+    public void A_Host_Refresh_And_A_Focus_Change_Do_Not_Reuse_An_Old_Draft()
+    {
+        var values = new Values();
+        var harness = Create(BuildTree(values));
+        var field = ((InspectorStringEditor)harness.Editor("All/Name")).Field;
+        harness.Click(field.TextBox);
+        harness.Press(Keys.End);
+        harness.Press(Keys.X);
+        field.RestoreShownText();
+        Assert.Equal("Cube", field.TextBox.Text);
+        Assert.True(harness.Desktop.IsFocusedInspectorPropertyFieldIdle);
+
+        harness.Press(Keys.End);
+        harness.Press(Keys.Y);
+        var number = ((InspectorNumberEditor<float>)harness.Editor("All/Free")).Field.TextBox;
+        harness.Click(number);
+        Assert.Equal("Cubey", values.Name);
+        Assert.False(field.TextBox.TryUndo());
+        Assert.Same(number, harness.Desktop.FocusedKeyboardHandler);
+        Assert.True(harness.Desktop.IsFocusedInspectorPropertyFieldIdle);
+
+        harness.Press(Keys.LeftControl, Keys.A);
+        harness.Press(Keys.X);
+        harness.Press(Keys.Enter);
+        Assert.Equal("3", number.Text);
+        Assert.True(harness.Desktop.IsFocusedInspectorPropertyFieldIdle);
+        Assert.False(number.TryUndo());
+        Assert.False(number.TryRedo());
+
+        harness.Press(Keys.End);
+        harness.Press(Keys.D4);
+        harness.Inspector.Tree = InspectorTree.Empty;
+        Assert.False(number.TryUndo());
+        Assert.False(number.TryRedo());
+    }
+
+    [Fact]
+    public void A_History_Rebuild_Keeps_Keyboard_Input_On_The_Same_Property_Row()
+    {
+        var before = new Values();
+        var after = new Values { Free = 4 };
+        var harness = Create(BuildTree(after));
+        var field = ((InspectorNumberEditor<float>)harness.Editor("All/Free")).Field.TextBox;
+        harness.Click(field);
+
+        // The host restores the document before the desktop handles the same shortcut.
+        harness.Inspector.Tree = BuildTree(before);
+        harness.Press(Keys.LeftControl, Keys.Z);
+        Assert.Same(field, harness.Desktop.FocusedKeyboardHandler);
+        Assert.Same(field, ((InspectorNumberEditor<float>)harness.Editor("All/Free")).Field.TextBox);
+        Assert.Equal("3", field.Text);
+        harness.Press(Keys.LeftControl, Keys.A);
+        harness.Press(Keys.D5);
+        Assert.Equal("5", field.Text);
+        var other = ((InspectorNumberEditor<float>)harness.Editor("All/Ratio")).Field.TextBox;
+        Assert.Equal("0.5", other.Text);
+        harness.Press(Keys.LeftControl, Keys.Z);
+        harness.Press(Keys.Enter);
+
+        harness.Inspector.Tree = BuildTree(after);
+        harness.Press(Keys.LeftControl, Keys.Y);
+        Assert.Same(field, harness.Desktop.FocusedKeyboardHandler);
+        Assert.Same(field, ((InspectorNumberEditor<float>)harness.Editor("All/Free")).Field.TextBox);
+        Assert.Equal("4", field.Text);
+
+        InspectorBuilder remaining = new();
+        remaining.Category("All").Property("Ratio", Writable(() => after.Ratio, value => after.Ratio = value));
+        harness.Inspector.Tree = remaining.Build();
+        Assert.Null(harness.Desktop.FocusedKeyboardHandler);
+    }
+
+    [Fact]
+    public void Search_Keeps_Its_Own_Shift_Z_Behavior()
+    {
+        var harness = Create(BuildTree(new Values()));
+        harness.Inspector.IsSearchBoxVisible = true;
+        var search = harness.Inspector.SearchBox;
+        search.SetText("A");
+        harness.Frame();
+        harness.Click(search);
+        harness.Press(Keys.LeftControl, Keys.A);
+        harness.Press(Keys.X);
+        Assert.Equal("x", search.Text);
+        Assert.False(harness.Desktop.IsFocusedInspectorPropertyFieldIdle);
+        Assert.True(harness.Desktop.ShouldCaptureGameplayInput());
+        harness.Press(Keys.LeftControl, Keys.LeftShift, Keys.Z);
+        Assert.Equal("A", search.Text);
     }
 
     [Theory]

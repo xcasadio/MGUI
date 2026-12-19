@@ -866,7 +866,25 @@ public class MGTextBox : MGElement, ITextEntryHost
 
     private readonly MGTextUndoStack<RestorableState> UndoStack = new(DefaultUndoRedoHistorySize);
 
-    private void AddUndoState(RestorableState State) => UndoStack.Push(State);
+    internal bool IsInspectorPropertyField { get; init; }
+    internal bool UseShiftZForRedo { get; init; }
+    internal bool HasInspectorTextDraft { get; private set; }
+
+    internal void ClearTextHistory()
+    {
+        UndoStack.Clear();
+        RedoStack.Clear();
+        HasInspectorTextDraft = false;
+    }
+
+    private void AddUndoState(RestorableState State)
+    {
+        UndoStack.Push(State);
+        if (IsInspectorPropertyField)
+        {
+            HasInspectorTextDraft = true;
+        }
+    }
 
     /// <summary>Extension point for a subclass that applies text edits programmatically (<see cref="MGRichTextBox.ApplyTextEdit"/>):
     /// captures the state right before such an edit and pushes it onto the undo stack, the same way a keyboard-driven
@@ -1550,10 +1568,16 @@ public class MGTextBox : MGElement, ITextEntryHost
 
                         if ((IsBackspace && Index > 0) || (IsDelete && Index < CurrentText.Length))
                         {
+                            var UndoState = IsInspectorPropertyField ? CreateRestorableState() : default;
                             //  The new text is the one string that this key makes: the two parts are joined without a StringBuilder.
                             var NewText = string.Concat(CurrentText.AsSpan(0, Index - 1 + Offset), Index < CurrentText.Length ? CurrentText.AsSpan(Index + Offset) : default);
                             if (SetText(NewText))
                             {
+                                if (IsInspectorPropertyField)
+                                {
+                                    AddUndoState(UndoState);
+                                }
+
                                 TextBlockElement.UpdateLines();
 
                                 if (IsBackspace)
@@ -1658,6 +1682,10 @@ public class MGTextBox : MGElement, ITextEntryHost
                             Handled = true;
                             break;
 
+                        case Keys.Z when !IsReadonly && UseShiftZForRedo && e.Tracker.IsShiftDown:
+                            _ = TryRedo();
+                            Handled = true;
+                            break;
                         case Keys.Z when !IsReadonly:
                             //  Undo
                             _ = TryUndo();
@@ -1741,8 +1769,14 @@ public class MGTextBox : MGElement, ITextEntryHost
                     }
 
                     //Debug.WriteLine($"{nameof(MGTextBox)}: Insert key - {e.PrintableValue}");
+                    var UndoState = IsInspectorPropertyField ? CreateRestorableState() : default;
                     if (SetText(NewText))
                     {
+                        if (IsInspectorPropertyField)
+                        {
+                            AddUndoState(UndoState);
+                        }
+
                         TextBlockElement.UpdateLines();
                     }
 
