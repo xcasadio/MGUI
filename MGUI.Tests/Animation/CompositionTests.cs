@@ -364,4 +364,26 @@ public class CompositionTests
         Assert.Equal(TimeSpan.FromMilliseconds(224), outer.Duration);
         Assert.Equal(TimeSpan.FromMilliseconds(160), outer.GetStartOffset(1));
     }
+
+    [Fact]
+    public void RestartingASequence_WhileItsNestedGroupRuns_DoesNotReplayTheNestedChildrenAtOnce()
+    {
+        AnimationTestScene scene = AnimationTestScene.Build();
+        UIPropertyAnimation<float> fade = Fade(0f, 1f, 160);
+        UISequenceAnimation nested = new UISequenceAnimation().Append(fade).AppendDelay(TimeSpan.FromMilliseconds(160));
+        UISequenceAnimation sequence = new UISequenceAnimation().AppendDelay(TimeSpan.FromMilliseconds(160)).Append(nested);
+        scene.Top.Animations.Start(sequence);
+
+        // 400 ms: the nested sequence runs its delay, its fade is over.
+        scene.Frames(25);
+        Assert.Equal(UIAnimationState.Running, nested.State);
+        Assert.Equal(UIAnimationState.Completed, fade.State);
+
+        // Measuring the nested sequence for the restart must not rewind its schedule.
+        scene.Top.Animations.Start(sequence);
+        scene.Frames(2);
+
+        Assert.NotEqual(UIAnimationState.Running, fade.State);
+        Assert.Equal(1f, scene.Top.Opacity, Tolerance);
+    }
 }

@@ -182,6 +182,11 @@ public abstract class UIAnimationGroup : UIAnimation
     /// <summary>The length of the group's own timeline, derived from the children (delay and repeats included).</summary>
     protected abstract TimeSpan ComputeDuration();
 
+    /// <summary>The length of the group's own timeline, as <see cref="ComputeDuration"/> gives it, without touching the group's schedule:
+    /// a parent measures a nested group with it when it starts, and the nested group may still be running from a previous play. The
+    /// default calls <see cref="ComputeDuration"/>; a group whose <see cref="ComputeDuration"/> resets its schedule overrides it.</summary>
+    protected virtual TimeSpan MeasureDuration() => ComputeDuration();
+
     /// <summary>Starts the children due at <paramref name="progress"/> of the timeline.</summary>
     protected abstract void StartDueChildren(float progress);
 
@@ -218,9 +223,9 @@ public abstract class UIAnimationGroup : UIAnimation
         }
 
         // A nested group computes its own Duration only when it starts (OnStarting), after its parent has laid out its timeline: its
-        // length is measured from its children here, or it would count as zero and the parent would end before it. Computing it again
-        // when the nested group starts gives the same value.
-        var duration = child is UIAnimationGroup group ? group.ComputeDuration() : child.Duration;
+        // length is measured from its children here, or it would count as zero and the parent would end before it. The measure leaves
+        // the nested group's schedule alone, since it may still be running when its parent restarts.
+        var duration = child is UIAnimationGroup group ? group.MeasureDuration() : child.Duration;
         var pass = duration.Ticks * (child.AutoReverse ? 2 : 1);
         var total = child.Delay.Ticks + pass * (child.RepeatCount + 1L);
         return total >= TimeSpan.MaxValue.Ticks ? TimeSpan.MaxValue : TimeSpan.FromTicks(total);

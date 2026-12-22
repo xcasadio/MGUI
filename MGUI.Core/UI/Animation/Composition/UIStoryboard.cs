@@ -20,6 +20,13 @@ public sealed class UIStoryboard : UIAnimationGroup, IEnumerable<UIAnimation>
 
     protected override TimeSpan ComputeDuration()
     {
+        var longest = MeasureDuration();
+        _Started = false;
+        return longest;
+    }
+
+    protected override TimeSpan MeasureDuration()
+    {
         var longest = TimeSpan.Zero;
         foreach (var child in Children)
         {
@@ -35,7 +42,6 @@ public sealed class UIStoryboard : UIAnimationGroup, IEnumerable<UIAnimation>
             }
         }
 
-        _Started = false;
         return longest;
     }
 
