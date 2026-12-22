@@ -217,7 +217,11 @@ public abstract class UIAnimationGroup : UIAnimation
             return TimeSpan.MaxValue;
         }
 
-        var pass = child.Duration.Ticks * (child.AutoReverse ? 2 : 1);
+        // A nested group computes its own Duration only when it starts (OnStarting), after its parent has laid out its timeline: its
+        // length is measured from its children here, or it would count as zero and the parent would end before it. Computing it again
+        // when the nested group starts gives the same value.
+        var duration = child is UIAnimationGroup group ? group.ComputeDuration() : child.Duration;
+        var pass = duration.Ticks * (child.AutoReverse ? 2 : 1);
         var total = child.Delay.Ticks + pass * (child.RepeatCount + 1L);
         return total >= TimeSpan.MaxValue.Ticks ? TimeSpan.MaxValue : TimeSpan.FromTicks(total);
     }
