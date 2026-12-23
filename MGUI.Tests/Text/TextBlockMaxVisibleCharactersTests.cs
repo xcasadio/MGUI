@@ -97,6 +97,84 @@ public class TextBlockMaxVisibleCharactersTests
         Assert.Equal(new[] { nameof(MGTextBlock.MaxVisibleCharacters) }, changed);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NoCharacterDrawn_DrawsNoImageBeforeTheFirstCharacter(bool legacy)
+    {
+        var fixture = NewFixture($"[img={FormattedTextCorpus.Icon}]ab", legacy);
+
+        fixture.TextBlock.MaxVisibleCharacters = 0;
+        var (texts, images) = DrawAll(fixture);
+        Assert.Equal(0, texts);
+        Assert.Equal(0, images);
+
+        fixture.TextBlock.MaxVisibleCharacters = 1;
+        (texts, images) = DrawAll(fixture);
+        Assert.Equal(1, texts);
+        Assert.Equal(1, images);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryCharacterDrawn_DrawsTheImageAfterTheLast_AsNoLimitDoes(bool legacy)
+    {
+        var fixture = NewFixture($"ab[img={FormattedTextCorpus.Icon}]", legacy);
+        var whole = DrawAll(fixture);
+        Assert.Equal((2, 1), whole);
+
+        fixture.TextBlock.MaxVisibleCharacters = 2;
+        Assert.Equal(whole, DrawAll(fixture));
+
+        fixture.TextBlock.MaxVisibleCharacters = 1;
+        Assert.Equal((1, 0), DrawAll(fixture));
+    }
+
+    [Fact]
+    public void ARunCutByTheLimit_OnTheLegacyPath_AllocatesNoMoreThanTheWholeRun()
+    {
+        //  The legacy path (the loop over Lines) allocates for reasons of its own (TextRevealAllocationTests.ARevealOfALegacyText_Allocates): what is measured
+        //  here is only what cutting a run adds, which must be nothing.
+        var harness = new FormattedTextHarness(400, legacy: true, wrap: false);
+        harness.TextBlock.Text = "[c=red]some words that are cut[/c]";
+        harness.Frame();
+        harness.Frame();
+
+        long whole = DrawAllocations(harness, null);
+        long cut = DrawAllocations(harness, 9);
+
+        Assert.True(cut <= whole, $"cut: {cut} B, whole: {whole} B");
+    }
+
+    private static long DrawAllocations(FormattedTextHarness harness, int? limit)
+    {
+        harness.TextBlock.MaxVisibleCharacters = limit;
+        NonRecordingDrawTransaction transaction = new(harness.Runtime, DrawSettings.Default);
+        ElementDrawArgs drawArgs = harness.CreateDrawArgs(transaction);
+        for (int i = 0; i < 100; i++)
+        {
+            harness.TextBlock.DrawSelf(drawArgs, harness.TextBlock.LayoutBounds);
+        }
+
+        long before = AllocationWindow.Start();
+        for (int i = 0; i < 200; i++)
+        {
+            harness.TextBlock.DrawSelf(drawArgs, harness.TextBlock.LayoutBounds);
+        }
+
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    /// <summary>The number of characters and of images drawn.</summary>
+    private static (int Texts, int Images) DrawAll(TestBlock fixture)
+    {
+        GraphNoOpDrawTransaction transaction = new(fixture.Runtime, DrawSettings.Default);
+        ElementDrawArgs drawArgs = new(new DrawBaseArgs(TimeSpan.Zero, transaction, 1f), new VisualState(PrimaryVisualState.Normal, SecondaryVisualState.None), Point.Zero);
+        fixture.TextBlock.DrawSelf(drawArgs, fixture.TextBlock.LayoutBounds);
+        return (transaction.DrawTextCalls.Sum(x => x.Text.Length), transaction.DrawTextureToCalls.Count + transaction.DrawTextureAtCalls.Count);
+    }
+
     /// <summary>A text block and what drives it: <see cref="FormattedTextHarness"/> for a text with tags, <see cref="PlainTextDifferentialTests.Fixture"/> (inline formatting off) otherwise.</summary>
     internal sealed record TestBlock(GraphTestRuntime Runtime, MGTextBlock TextBlock, Action Frame);
 

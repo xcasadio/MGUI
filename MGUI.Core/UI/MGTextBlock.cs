@@ -765,8 +765,9 @@ public class MGTextBlock : MGElement, ITextMeasurer
         }
     }
 
-    /// <summary>True when <see cref="DrawSelf"/> may stop before the end of the text: <see cref="TextProgress"/> or <see cref="MaxVisibleCharacters"/> is set.</summary>
-    private bool IsDrawLimited => TextProgress.HasValue || _MaxVisibleCharacters.HasValue;
+    /// <summary>True when <see cref="DrawSelf"/> may stop before the end of the text: <see cref="TextProgress"/> is set, or <see cref="MaxVisibleCharacters"/> is below the
+    /// number of characters. A <see cref="MaxVisibleCharacters"/> that covers every character draws the whole text, images after the last character included, as no limit does.</summary>
+    private bool IsDrawLimited => TextProgress.HasValue || (_MaxVisibleCharacters is int MaxVisible && MaxVisible < NumCharacters);
 
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     private TextRevealRun _TextRevealAnimation;
@@ -2068,9 +2069,16 @@ public class MGTextBlock : MGElement, ITextMeasurer
         ToolTipBounds.Clear();
 
         var RemainingCharacters = TextProgress.HasValue ? (int)(TextProgress.Value * NumCharacters) : NumCharacters;
-        if (MaxVisibleCharacters is int MaxVisible)
+        if (_MaxVisibleCharacters is int MaxVisible)
         {
             RemainingCharacters = Math.Min(RemainingCharacters, Math.Max(0, MaxVisible));
+        }
+
+        //  A MaxVisibleCharacters that draws no character draws nothing, not even an image that comes before the first character. A TextProgress of 0 keeps
+        //  the draw it always had (the frozen journal of TextRevealDifferentialTests).
+        if (_MaxVisibleCharacters is int Limit && Limit <= 0 && NumCharacters > 0)
+        {
+            return;
         }
 
         var padding = ResolvedPadding;
@@ -2124,13 +2132,12 @@ public class MGTextBlock : MGElement, ITextMeasurer
                     var ActualOpacity = Opacity * TextRun.Settings.Opacity;
                     var Foreground = (TextRun.Settings.Foreground ?? DefaultForeground) * ActualOpacity;
 
-                    var ActualText = TextRun.Text;
-                    if (IsDrawLimited && RemainingCharacters < TextRun.Text.Length)
-                    {
-                        ActualText = TextRun.Text.Substring(0, RemainingCharacters);
-                    }
+                    //  A run cut by the limit is drawn from a slice of its text, without building a string; a whole run keeps the string overloads.
+                    var RunText = TextRun.Text;
+                    var IsCut = IsDrawLimited && RemainingCharacters < RunText.Length;
+                    var ActualText = IsCut ? RunText.AsSpan(0, RemainingCharacters) : RunText.AsSpan();
 
-                    var TextSize = MeasureText(ActualText, IsBold, IsItalic);
+                    var TextSize = IsCut ? MeasureText(ActualText, IsBold, IsItalic) : MeasureText(RunText, IsBold, IsItalic);
                     Vector2 visualDrawPosition = new(CurrentX, TextYPosition);
                     var engineAdjustedDrawPosition = visualDrawPosition + (resolved.DrawOrigin * drawScale);
 
@@ -2164,12 +2171,12 @@ public class MGTextBlock : MGElement, ITextMeasurer
                         var ShadowColor = (TextRun.Settings.Shadow.ShadowColor ?? DefaultForeground) * ActualOpacity;
                         var ShadowOffset = TextRun.Settings.Shadow.ShadowOffset ?? new(1, 1);
 
-                        DT.DrawTextViaEngine(resolved, ActualText, Position + ShadowOffset, ShadowColor, resolved.DrawOrigin, drawScale);
-                        DT.DrawTextViaEngine(resolved, ActualText, Position,               Foreground,  resolved.DrawOrigin, drawScale);
+                        DrawRunText(DT, resolved, RunText, ActualText, IsCut, Position + ShadowOffset, ShadowColor, drawScale);
+                        DrawRunText(DT, resolved, RunText, ActualText, IsCut, Position,                Foreground,  drawScale);
                     }
                     else
                     {
-                        DT.DrawTextViaEngine(resolved, ActualText, Position, Foreground, resolved.DrawOrigin, drawScale);
+                        DrawRunText(DT, resolved, RunText, ActualText, IsCut, Position, Foreground, drawScale);
                     }
 
                     RunBounds = new(CurrentX, TextYPosition, TextSize.X, TextSize.Y);
@@ -2209,6 +2216,19 @@ public class MGTextBlock : MGElement, ITextMeasurer
             {
                 break;
             }
+        }
+    }
+
+    /// <summary>Draws the text of a run of the loop over <see cref="Lines"/>: its slice when the limit cuts it (no string is built), its string otherwise.</summary>
+    private static void DrawRunText(IUIDrawContext DT, ResolvedFont Font, string RunText, ReadOnlySpan<char> Slice, bool IsCut, Vector2 Position, Color Color, float Scale)
+    {
+        if (IsCut)
+        {
+            DT.DrawTextViaEngine(Font, Slice, Position, Color, Font.DrawOrigin, Scale);
+        }
+        else
+        {
+            DT.DrawTextViaEngine(Font, RunText, Position, Color, Font.DrawOrigin, Scale);
         }
     }
 

@@ -46,6 +46,12 @@ Fin : tests : mêmes runs dans les deux chaînes pour des textes avec `[space=n]
 
 Fait : `MGUI.Tests/Text/FormattedTextSpaceTagTests.cs` (13 cas) et 24 textes `[space=…]`, valides et invalides, ajoutés au corpus de `FormattedTextCorpus`, que la comparaison des deux chaînes parcourt. Les tests de T1 lisent désormais les textes à balises dans un bloc formaté (`FormattedTextHarness`) : le bloc de `PlainTextDifferentialTests.Fixture` n'interprète pas les balises. Build `MGUI.sln` : 0 erreur ; `MGUI.Tests` : 5402 réussis, 0 échec.
 
+### ✅ T3. Corrections de la revue du changement CasaEngine
+
+Constats de la revue indépendante du changement CasaEngine : avec `MaxVisibleCharacters = 0`, une image avant le premier caractère était dessinée ; une limite égale au nombre de caractères ne dessinait pas l'image après le dernier, contrairement à `null` ; le chemin historique (boucle sur `Lines`) construisait une sous-chaîne à chaque dessin d'un run coupé.
+
+Fait : `DrawSelf` ne dessine rien quand `MaxVisibleCharacters` vaut 0 ou moins sur un texte qui a des caractères ; une limite qui couvre tous les caractères ne limite plus le dessin ; le run coupé du chemin historique est mesuré et dessiné depuis une tranche (`ReadOnlySpan<char>`), un run entier garde les surcharges `string`. `TextProgress` garde son comportement (journal figé de `TextRevealDifferentialTests` inchangé). Tests : `TextBlockMaxVisibleCharactersTests` (5 cas ajoutés, en échec avant, verts après). Build `MGUI.sln` et `MGUI.Tests` verts. ADR-0047 précisée.
+
 ## Points ouverts
 
 Aucun.
