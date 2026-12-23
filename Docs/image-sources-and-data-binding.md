@@ -169,8 +169,9 @@ from that object, even when the binding is removed by another handler of that sa
 ## Threading
 
 `DataBindingManager` is not thread-safe: create, remove and read bindings on the UI thread only (ADR-0019). This
-includes `DataBindingManager.Bindings`, which is the registry's live list. One known exception is still open:
-`MGXAMLDesigner`'s auto-refresh reloads its file from a `FileSystemWatcher` event, on a thread-pool thread.
+includes `DataBindingManager.Bindings`, which is the registry's live list. Elements follow the same rule (ADR-0050).
+`MGXAMLDesigner`'s auto-refresh respects it: its `FileSystemWatcher`, which raises its events on a thread-pool thread,
+only sets a flag, and the designer's next update reloads the file.
 
 A test class that reaches the registry, directly or by loading bound XAML or replacing templated item content,
 joins `DataBindingRegistryCollection` in `MGUI.Tests`, which never runs in parallel with other tests.
