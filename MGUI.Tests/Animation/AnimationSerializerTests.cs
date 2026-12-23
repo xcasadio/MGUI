@@ -300,6 +300,27 @@ public class AnimationSerializerTests
         Assert.Equal(json, UIAnimationSerializer.Serialize(restored, e => ReferenceEquals(e, scene.Top) ? "top" : "bottom"));
     }
 
+    /// <summary>The snippet of Docs/animation-architecture.md, section "Serialisation", copied as is.</summary>
+    [Fact]
+    public void Serialize_WithElementNames_TheDocumentedSnippet()
+    {
+        UIPropertyAnimation<Vector2> slide = new(UIBuiltInAnimationTargets.Paths.RenderTransformTranslation)
+        {
+            From = new Vector2(-320f, 0f),
+            To = Vector2.Zero,
+            Duration = TimeSpan.FromSeconds(0.2),
+        };
+        UISequenceAnimation intro = new UISequenceAnimation()
+            .AppendDelay(TimeSpan.FromSeconds(0.5))
+            .Append(slide);
+
+        string json = UIAnimationSerializer.Serialize(intro, new Dictionary<UIAnimation, string> { [slide] = "logo" });
+
+        AnimationTestScene scene = AnimationTestScene.Build();
+        var restored = (UISequenceAnimation)UIAnimationSerializer.Deserialize(json, name => name == "logo" ? scene.Top : null);
+        Assert.Same(scene.Top, restored.Children[1].Owner);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

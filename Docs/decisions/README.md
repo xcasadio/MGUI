@@ -60,3 +60,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0045 | A property row shows an error message under its value | Accepted | 2026-12-13 |
 | ADR-0046 | A row shows why a typed number was not applied | Accepted | 2026-12-13 |
 | ADR-0047 | Inspector property fields keep undo and redo within a text draft | Proposed | 2026-12-19 |
+| ADR-0048 | An animation document is written from element names, with no live element | Accepted | 2026-12-23 |
