@@ -59,3 +59,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0044 | The hovered element is tested again after a layout | Proposed | 2026-12-12 |
 | ADR-0045 | A property row shows an error message under its value | Accepted | 2026-12-13 |
 | ADR-0046 | A row shows why a typed number was not applied | Accepted | 2026-12-13 |
+| ADR-0047 | A text block draws a whole number of characters, and a fixed space | Proposed | 2026-12-23 |
