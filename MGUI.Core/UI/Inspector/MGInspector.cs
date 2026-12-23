@@ -365,6 +365,24 @@ public class MGInspector : MGSingleContentHost
         }
     }
 
+    /// <summary>Forgets the pooled editors whose type belongs to an unloadable assembly, or is generic over a type of one: the new rows did not
+    /// reuse them, and keeping them would keep a plugin loaded for as long as the inspector lives.</summary>
+    private void DropUnloadableEditorsFromPool()
+    {
+        foreach (var (factory, pool) in _EditorPool)
+        {
+            if (pool.Count > 0 && pool.Peek().GetType().IsCollectible)
+            {
+                foreach (var editor in pool)
+                {
+                    _EditorFactories.Remove(editor);
+                }
+
+                _EditorPool.Remove(factory);
+            }
+        }
+    }
+
     /// <summary>Number of editors kept for reuse. For tests.</summary>
     internal int PooledEditorCount
     {
@@ -456,6 +474,7 @@ public class MGInspector : MGSingleContentHost
             }
 
             ReleaseRows();
+            _RowsPanel.ForgetVisibleChildren();
             change();
             RebuildVisibleRows();
         }
@@ -472,6 +491,7 @@ public class MGInspector : MGSingleContentHost
                 ReturnValueEditorToPool(unmatched.Editor);
             }
 
+            DropUnloadableEditorsFromPool();
             _IsReplacingRows = false;
         }
     }
@@ -566,13 +586,17 @@ public class MGInspector : MGSingleContentHost
     private sealed class InspectorRowsPanel : MGStackPanel
     {
         private readonly MGInspector _Owner;
-        private readonly List<MGElement> _VisibleChildren = new();
+        private List<MGElement> _VisibleChildren = new();
 
         public InspectorRowsPanel(MGInspector owner, MGWindow window)
             : base(window, Orientation.Vertical)
         {
             _Owner = owner;
         }
+
+        /// <summary>Lets go of the rows of the previous tree, which the list would keep for as long as the viewport stays empty. A new list: an update
+        /// that replaces the tree may still be enumerating the old one.</summary>
+        public void ForgetVisibleChildren() => _VisibleChildren = new();
 
         public override IReadOnlyList<MGElement> GetVisualTreeChildren(bool IncludeInactive, bool IncludeActive)
         {
