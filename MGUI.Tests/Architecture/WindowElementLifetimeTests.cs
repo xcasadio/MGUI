@@ -202,6 +202,38 @@ public class WindowElementLifetimeTests
     }
 
     [Fact]
+    public void TheItemsOfAContextMenuRebuiltByItsFactory_AreCollected()
+    {
+        Harness harness = new();
+        MGContextMenu menu = new(harness.Window)
+        {
+            ItemsFactory = m =>
+            {
+                m.AddButton("button", _ => { });
+                m.AddCheckBox("toggle", true);
+                m.AddRadioButton("radio", "group");
+                m.AddSeparator();
+            }
+        };
+        List<WeakReference> references = OpenAndClose(harness, menu);
+        OpenAndClose(harness, menu);
+        AssertCollected(references);
+        GC.KeepAlive(harness);
+        GC.KeepAlive(menu);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static List<WeakReference> OpenAndClose(Harness harness, MGContextMenu menu)
+    {
+        Assert.True(harness.Desktop.TryOpenContextMenu(menu, new Point(10, 10)));
+        harness.Frame();
+        List<WeakReference> references = menu.Items.SelectMany(ReferencesTo).ToList();
+        Assert.True(menu.TryCloseContextMenu());
+        harness.Frame();
+        return references;
+    }
+
+    [Fact]
     public void ANotificationOfTheWindow_AllocatesNothing_EvenWhenItDropsCollectedElements()
     {
         Harness harness = new();

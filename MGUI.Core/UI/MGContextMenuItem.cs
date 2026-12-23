@@ -109,16 +109,73 @@ public abstract class MGContextMenuItem : MGSingleContentHost
         this.Menu = Menu;
         this.MenuItemType = MenuItemType;
         CanChangeContent = false;
-
-        Menu.ContextMenuOpening += (sender, e) =>
-        {
-            if (ComputeIsVisible != null)
-            {
-                var IsVisible = ComputeIsVisible();
-                Visibility = IsVisible ? Visibility.Visible : Visibility.Collapsed;
-            }
-        };
+        _HeaderSizeVersion = Menu.HeaderSizeVersion;
+        _ButtonWrapperVersion = Menu.ButtonWrapperVersion;
+        FollowMenu();
     }
+
+    #region Menu notifications
+    //  An item follows its menu from its construction (so that an item created by the ItemsFactory receives the opening in progress) until it is removed from it, then again if
+    //  it is added back: a menu that rebuilds its items does not keep the previous ones alive (ADR-0050).
+
+    private bool _FollowsMenu;
+    private int _HeaderSizeVersion;
+    private int _ButtonWrapperVersion;
+
+    /// <summary>Subscribes to the events of <see cref="Menu"/>, and applies the changes missed since <see cref="UnfollowMenu"/>. Does nothing if already subscribed.</summary>
+    internal void FollowMenu()
+    {
+        if (_FollowsMenu)
+        {
+            return;
+        }
+
+        _FollowsMenu = true;
+        Menu.ContextMenuOpening += Menu_ContextMenuOpening;
+        Menu.HeaderSizeChanged += Menu_HeaderSizeChanged;
+        Menu.ButtonWrapperTemplateChanged += Menu_ButtonWrapperTemplateChanged;
+
+        if (_HeaderSizeVersion != Menu.HeaderSizeVersion)
+        {
+            OnMenuHeaderSizeChanged();
+        }
+
+        if (_ButtonWrapperVersion != Menu.ButtonWrapperVersion)
+        {
+            OnMenuButtonWrapperTemplateChanged();
+        }
+    }
+
+    internal void UnfollowMenu()
+    {
+        if (!_FollowsMenu)
+        {
+            return;
+        }
+
+        _FollowsMenu = false;
+        Menu.ContextMenuOpening -= Menu_ContextMenuOpening;
+        Menu.HeaderSizeChanged -= Menu_HeaderSizeChanged;
+        Menu.ButtonWrapperTemplateChanged -= Menu_ButtonWrapperTemplateChanged;
+        _HeaderSizeVersion = Menu.HeaderSizeVersion;
+        _ButtonWrapperVersion = Menu.ButtonWrapperVersion;
+    }
+
+    private void Menu_ContextMenuOpening(object sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (ComputeIsVisible != null)
+        {
+            var IsVisible = ComputeIsVisible();
+            Visibility = IsVisible ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private void Menu_HeaderSizeChanged(object sender, EventArgs<Size> e) => OnMenuHeaderSizeChanged();
+    private void Menu_ButtonWrapperTemplateChanged(object sender, EventArgs e) => OnMenuButtonWrapperTemplateChanged();
+
+    private protected virtual void OnMenuHeaderSizeChanged() { }
+    private protected virtual void OnMenuButtonWrapperTemplateChanged() { }
+    #endregion Menu notifications
 }
 
 public abstract class MGWrappedContextMenuItem : MGContextMenuItem
@@ -181,6 +238,12 @@ public abstract class MGWrappedContextMenuItem : MGContextMenuItem
     }
 
     protected virtual void OnContentWrapperChanged() { }
+
+    private protected override void OnMenuHeaderSizeChanged()
+    {
+        HeaderPresenter.PreferredWidth = Menu.HeaderSize.Width;
+        HeaderPresenter.PreferredHeight = Menu.HeaderSize.Height;
+    }
 
     private void OpenSubmenu()
     {
@@ -409,12 +472,6 @@ public abstract class MGWrappedContextMenuItem : MGContextMenuItem
         HeaderPresenter.ManagedParent = this;
         InvokeContentAdded(HeaderPresenter);
 
-        Menu.HeaderSizeChanged += (sender, e) =>
-        {
-            HeaderPresenter.PreferredWidth = e.NewValue.Width;
-            HeaderPresenter.PreferredHeight = e.NewValue.Height;
-        };
-
         using (Container.AllowChangingContentTemporarily())
         {
             Container.TryAddChild(HeaderPresenter, Dock.Left);
@@ -564,14 +621,11 @@ public class MGContextMenuButton : MGWrappedContextMenuItem
         }
     }
 
+    private protected override void OnMenuButtonWrapperTemplateChanged() => ContentWrapper = Menu.ButtonWrapperTemplate(Menu);
+
     internal MGContextMenuButton(MGContextMenu Menu, MGElement Content, Action<MGContextMenuButton> Action = null)
         : base(Menu, ContextMenuItemType.Button, Menu.ButtonWrapperTemplate(Menu), Content)
     {
-        Menu.ButtonWrapperTemplateChanged += (sender, e) =>
-        {
-            ContentWrapper = Menu.ButtonWrapperTemplate(Menu);
-        };
-
         OnSelected += (sender, e) => 
         { 
             this.Action?.Invoke(this); 
@@ -616,14 +670,11 @@ public class MGContextMenuToggle : MGWrappedContextMenuItem
         });
     }
 
+    private protected override void OnMenuButtonWrapperTemplateChanged() => ContentWrapper = Menu.ButtonWrapperTemplate(Menu);
+
     internal MGContextMenuToggle(MGContextMenu Menu, MGElement Header, bool IsChecked)
         : base(Menu, ContextMenuItemType.Toggle, Menu.ButtonWrapperTemplate(Menu), Header)
     {
-        Menu.ButtonWrapperTemplateChanged += (sender, e) =>
-        {
-            ContentWrapper = Menu.ButtonWrapperTemplate(Menu);
-        };
-
         ToggleIconElement = new(Menu) { ManagedParent = this };
         ToggleIconElement.MarkColor = Color.Black;
         ToggleIconElement.CheckedFillColor = Color.White * 0.3f;
@@ -727,14 +778,11 @@ public class MGContextMenuRadioButton : MGWrappedContextMenuItem
         });
     }
 
+    private protected override void OnMenuButtonWrapperTemplateChanged() => ContentWrapper = Menu.ButtonWrapperTemplate(Menu);
+
     internal MGContextMenuRadioButton(MGContextMenu Menu, MGElement Header, string GroupName, bool IsChecked)
         : base(Menu, ContextMenuItemType.RadioButton, Menu.ButtonWrapperTemplate(Menu), Header)
     {
-        Menu.ButtonWrapperTemplateChanged += (sender, e) =>
-        {
-            ContentWrapper = Menu.ButtonWrapperTemplate(Menu);
-        };
-
         RadioIconElement = new(Menu) { ManagedParent = this };
         RadioIconElement.RingColor = Color.White * 0.7f;
         RadioIconElement.FillColor = Color.White;
