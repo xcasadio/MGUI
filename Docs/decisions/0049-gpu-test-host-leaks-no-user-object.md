@@ -1,6 +1,6 @@
 # ADR-0049: The GPU test host leaks no USER object and creates no window at discovery
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: CasaEngine OpenSpec change `fix-testhost-user-object-leak` (design decisions D1, D1 bis, D2, D3, D4), CasaEngine ADR-0390, measurements in CasaEngine `docs/audits/testhost-user-object-exhaustion.md`
 
