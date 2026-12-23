@@ -8,9 +8,10 @@ namespace MGUI.Core.UI.Animation.KeyFrames;
 /// <summary>
 /// JSON form of a whole animation tree -- a <see cref="UIStoryboard"/>, a <see cref="UISequenceAnimation"/>, a <see cref="UIDelayAnimation"/>,
 /// a <see cref="UIPropertyAnimation{T}"/> or a <see cref="UIKeyFrameAnimation{T}"/>, nested to any depth -- with no reference to any control
-/// instance (ADR-0008, decision 8; precedent <see cref="MGUI.Core.UI.Graph.GraphSerializer"/>). <see cref="Serialize"/> walks the tree with a
-/// host-provided <c>nameOf</c> delegate for the (rare) child preset on another element than the root; <see cref="Deserialize"/> walks the
-/// document back with a host-provided <c>resolveElement</c> delegate, using <see cref="UIAnimation.PresetOwner"/> for such a child.
+/// instance (ADR-0008, decision 8; precedent <see cref="MGUI.Core.UI.Graph.GraphSerializer"/>). <see cref="Serialize(UIAnimation, Func{MGElement, string})"/>
+/// walks the tree with a host-provided <c>nameOf</c> delegate for the (rare) child preset on another element than the root;
+/// <see cref="Serialize(UIAnimation, IReadOnlyDictionary{UIAnimation, string})"/> writes a tree built with no live element, the caller naming
+/// the element of each node (ADR-0048); <see cref="Deserialize"/> walks the document back with a host-provided <c>resolveElement</c> delegate, using <see cref="UIAnimation.PresetOwner"/> for such a child.
 /// <code>
 /// {
 ///   "version": 1,
@@ -72,12 +73,81 @@ public static class UIAnimationSerializer
             throw new ArgumentNullException(nameof(nameOf));
         }
 
-        UIAnimationDocumentDto dto = new()
+        return SerializeDocument(animation, (node, path) =>
         {
-            Version = CurrentVersion,
-            Root = SerializeNode(animation, nameOf, "root"),
-        };
-        return JsonSerializer.Serialize(dto, UIKeyFrameSerializer.JsonOptions);
+            if (node.Owner == null)
+            {
+                return null;
+            }
+
+            var name = nameOf(node.Owner);
+            if (string.IsNullOrEmpty(name))
+            {
+                throw new InvalidOperationException(
+                    $"{path}: {node.GetType().Name} is preset on a {node.Owner.GetType().Name}, but nameOf returned no name for it.");
+            }
+
+            return name;
+        });
+    }
+
+    /// <summary>Serializes <paramref name="animation"/> and every descendant to JSON with no live element: a tool builds the tree with the
+    /// public animation types and names the element each node targets (ADR-0048). The document is the one
+    /// <see cref="Serialize(UIAnimation, Func{MGElement, string})"/> writes for the same tree preset on elements of those names.</summary>
+    /// <param name="animation">The root of the tree. Must be <see cref="UIAnimationState.Stopped"/>, like every descendant.</param>
+    /// <param name="elementNames">The name of the element a node targets, by node (compared by reference); a node that is not in it
+    /// targets the element of its parent.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="animation"/> or <paramref name="elementNames"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">A node is refused for a reason listed on
+    /// <see cref="Serialize(UIAnimation, Func{MGElement, string})"/>; has a blank name; or has a preset owner (<see cref="UIAnimation.Owner"/>),
+    /// which this overload cannot name. The message names the offending node by its path in the tree. Or a key of
+    /// <paramref name="elementNames"/> is not a node of the tree.</exception>
+    public static string Serialize(UIAnimation animation, IReadOnlyDictionary<UIAnimation, string> elementNames)
+    {
+        if (animation == null)
+        {
+            throw new ArgumentNullException(nameof(animation));
+        }
+
+        if (elementNames == null)
+        {
+            throw new ArgumentNullException(nameof(elementNames));
+        }
+
+        HashSet<UIAnimation> visited = new(ReferenceEqualityComparer.Instance);
+        var json = SerializeDocument(animation, (node, path) =>
+        {
+            visited.Add(node);
+            if (node.Owner != null)
+            {
+                throw new InvalidOperationException(
+                    $"{path}: {node.GetType().Name} is preset on a {node.Owner.GetType().Name}: name the elements with {nameof(elementNames)}, " +
+                    "or serialize a preset tree with nameOf.");
+            }
+
+            if (!elementNames.TryGetValue(node, out var name))
+            {
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                throw new InvalidOperationException($"{path}: {node.GetType().Name} has a blank element name in {nameof(elementNames)}.");
+            }
+
+            return name;
+        });
+
+        foreach (var (node, name) in elementNames)
+        {
+            if (!visited.Contains(node))
+            {
+                throw new InvalidOperationException(
+                    $"{nameof(elementNames)} names '{name}' for a {node.GetType().Name} that is not a node of the serialized tree.");
+            }
+        }
+
+        return json;
     }
 
     /// <summary>Deserializes a document: the root of the tree it describes, unbound unless its own <c>element</c> resolves (then preset
@@ -123,7 +193,19 @@ public static class UIAnimationSerializer
 
     // ---- Serialize ----------------------------------------------------------------------------------------------
 
-    private static UIAnimationNodeDto SerializeNode(UIAnimation node, Func<MGElement, string> nameOf, string path)
+    /// <summary>The traversal both overloads share.</summary>
+    /// <param name="elementNameOf">The element name of a node, given the node and its path in the tree; null when it names none.</param>
+    private static string SerializeDocument(UIAnimation animation, Func<UIAnimation, string, string> elementNameOf)
+    {
+        UIAnimationDocumentDto dto = new()
+        {
+            Version = CurrentVersion,
+            Root = SerializeNode(animation, elementNameOf, "root"),
+        };
+        return JsonSerializer.Serialize(dto, UIKeyFrameSerializer.JsonOptions);
+    }
+
+    private static UIAnimationNodeDto SerializeNode(UIAnimation node, Func<UIAnimation, string, string> elementNameOf, string path)
     {
         if (node.State != UIAnimationState.Stopped)
         {
@@ -140,29 +222,18 @@ public static class UIAnimationSerializer
             FillBehavior = node.FillBehavior.ToString(),
             CancelBehavior = node.CancelBehavior.ToString(),
             Name = node.Name,
+            Element = elementNameOf(node, path),
         };
-
-        if (node.Owner != null)
-        {
-            var name = nameOf(node.Owner);
-            if (string.IsNullOrEmpty(name))
-            {
-                throw new InvalidOperationException(
-                    $"{path}: {node.GetType().Name} is preset on a {node.Owner.GetType().Name}, but nameOf returned no name for it.");
-            }
-
-            dto.Element = name;
-        }
 
         switch (node)
         {
             case UIStoryboard storyboard:
                 dto.Kind = "Storyboard";
-                dto.Children = SerializeChildren(storyboard.Children, nameOf, path);
+                dto.Children = SerializeChildren(storyboard.Children, elementNameOf, path);
                 break;
             case UISequenceAnimation sequence:
                 dto.Kind = "Sequence";
-                dto.Children = SerializeChildren(sequence.Children, nameOf, path);
+                dto.Children = SerializeChildren(sequence.Children, elementNameOf, path);
                 break;
             case UIDelayAnimation:
                 dto.Kind = "Delay";
@@ -177,12 +248,12 @@ public static class UIAnimationSerializer
         return dto;
     }
 
-    private static List<UIAnimationNodeDto> SerializeChildren(IReadOnlyList<UIAnimation> children, Func<MGElement, string> nameOf, string path)
+    private static List<UIAnimationNodeDto> SerializeChildren(IReadOnlyList<UIAnimation> children, Func<UIAnimation, string, string> elementNameOf, string path)
     {
         List<UIAnimationNodeDto> result = new(children.Count);
         for (var i = 0; i < children.Count; i++)
         {
-            result.Add(SerializeNode(children[i], nameOf, $"{path}/{i}"));
+            result.Add(SerializeNode(children[i], elementNameOf, $"{path}/{i}"));
         }
 
         return result;

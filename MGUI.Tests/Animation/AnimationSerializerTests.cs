@@ -263,7 +263,125 @@ public class AnimationSerializerTests
     public void Serialize_Null_Throws()
     {
         Assert.Throws<ArgumentNullException>(() => UIAnimationSerializer.Serialize(null, _ => null));
-        Assert.Throws<ArgumentNullException>(() => UIAnimationSerializer.Serialize(new UIStoryboard(), null));
+        Assert.Throws<ArgumentNullException>(() => UIAnimationSerializer.Serialize(new UIStoryboard(), (Func<MGElement, string>)null));
+    }
+
+    // ---- Serialize with element names, no live element ---------------------------------------------------------------
+
+    private static (UISequenceAnimation Tree, UIAnimation Slide, UIAnimation Blink) BuildUnboundTree()
+    {
+        UIPropertyAnimation<Vector2> slide = new(UIBuiltInAnimationTargets.Paths.RenderTransformTranslation)
+        {
+            From = new Vector2(-320f, 0f),
+            To = Vector2.Zero,
+            Duration = TimeSpan.FromMilliseconds(200),
+        };
+        UISequenceAnimation blink = new UISequenceAnimation { RepeatCount = 2 }
+            .Append(new UIPropertyAnimation<float>(UIBuiltInAnimationTargets.Paths.Opacity) { To = 0f })
+            .AppendDelay(TimeSpan.FromMilliseconds(100));
+        return (new UISequenceAnimation().Append(slide).Append(blink), slide, blink);
+    }
+
+    [Fact]
+    public void Serialize_WithElementNames_WritesTheDocumentThePresetTreeWrites()
+    {
+        var (tree, slide, blink) = BuildUnboundTree();
+
+        string json = UIAnimationSerializer.Serialize(tree, new Dictionary<UIAnimation, string> { [slide] = "top", [blink] = "bottom" });
+
+        AnimationTestScene scene = AnimationTestScene.Build();
+        var restored = (UISequenceAnimation)UIAnimationSerializer.Deserialize(json,
+            name => name switch { "top" => scene.Top, "bottom" => scene.Bottom, _ => null });
+        Assert.Null(restored.Owner);
+        Assert.Same(scene.Top, restored.Children[0].Owner);
+        Assert.Same(scene.Bottom, restored.Children[1].Owner);
+        Assert.Equal(2, restored.Children[1].RepeatCount);
+        Assert.Null(((UISequenceAnimation)restored.Children[1]).Children[0].Owner);
+        Assert.Equal(json, UIAnimationSerializer.Serialize(restored, e => ReferenceEquals(e, scene.Top) ? "top" : "bottom"));
+    }
+
+    /// <summary>The snippet of Docs/animation-architecture.md, section "Serialisation", copied as is.</summary>
+    [Fact]
+    public void Serialize_WithElementNames_TheDocumentedSnippet()
+    {
+        UIPropertyAnimation<Vector2> slide = new(UIBuiltInAnimationTargets.Paths.RenderTransformTranslation)
+        {
+            From = new Vector2(-320f, 0f),
+            To = Vector2.Zero,
+            Duration = TimeSpan.FromSeconds(0.2),
+        };
+        UISequenceAnimation intro = new UISequenceAnimation()
+            .AppendDelay(TimeSpan.FromSeconds(0.5))
+            .Append(slide);
+
+        string json = UIAnimationSerializer.Serialize(intro, new Dictionary<UIAnimation, string> { [slide] = "logo" });
+
+        AnimationTestScene scene = AnimationTestScene.Build();
+        var restored = (UISequenceAnimation)UIAnimationSerializer.Deserialize(json, name => name == "logo" ? scene.Top : null);
+        Assert.Same(scene.Top, restored.Children[1].Owner);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void Serialize_WithElementNames_RejectsABlankName_NamingTheNode(string name)
+    {
+        var (tree, _, blink) = BuildUnboundTree();
+
+        var ex = Assert.Throws<InvalidOperationException>(
+            () => UIAnimationSerializer.Serialize(tree, new Dictionary<UIAnimation, string> { [blink] = name }));
+        Assert.StartsWith("root/1: ", ex.Message);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Serialize_WithElementNames_RejectsAPresetOwner_NamedOrNot(bool named)
+    {
+        var (tree, slide, _) = BuildUnboundTree();
+        slide.PresetOwner(AnimationTestScene.Build().Top);
+        Dictionary<UIAnimation, string> names = new();
+        if (named)
+        {
+            names[slide] = "top";
+        }
+
+        var ex = Assert.Throws<InvalidOperationException>(() => UIAnimationSerializer.Serialize(tree, names));
+        Assert.StartsWith("root/0: ", ex.Message);
+    }
+
+    [Fact]
+    public void Serialize_WithElementNames_RejectsAKeyOutsideTheTree()
+    {
+        var (tree, _, _) = BuildUnboundTree();
+        UIDelayAnimation stranger = new(TimeSpan.FromMilliseconds(10));
+
+        var ex = Assert.Throws<InvalidOperationException>(
+            () => UIAnimationSerializer.Serialize(tree, new Dictionary<UIAnimation, string> { [stranger] = "logo" }));
+        Assert.Contains("'logo'", ex.Message);
+        Assert.Contains("not a node", ex.Message);
+    }
+
+    [Fact]
+    public void Serialize_WithElementNames_RejectsAnUnknownTarget_NamingTheNode()
+    {
+        UIPropertyAnimation<float> unknown = new("Nope.Unregistered") { To = 1f };
+        UISequenceAnimation tree = new UISequenceAnimation().Append(unknown);
+
+        var ex = Assert.Throws<InvalidOperationException>(
+            () => UIAnimationSerializer.Serialize(tree, new Dictionary<UIAnimation, string> { [unknown] = "logo" }));
+        Assert.StartsWith("root/0: ", ex.Message);
+        Assert.Contains("Nope.Unregistered", ex.Message);
+    }
+
+    [Fact]
+    public void Serialize_WithElementNames_Null_Throws()
+    {
+        Dictionary<UIAnimation, string> none = new();
+        Assert.Throws<ArgumentNullException>(() => UIAnimationSerializer.Serialize(null, none));
+        none = null;
+        Assert.Throws<ArgumentNullException>(() => UIAnimationSerializer.Serialize(new UIStoryboard(), none));
     }
 
     // ---- Deserialize refusals --------------------------------------------------------------------------------------

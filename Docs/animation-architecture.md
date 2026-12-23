@@ -157,7 +157,26 @@ Valeurs en chaines invariantes : `Single` / `Double` / `Int32` en nombre, `Vecto
 
 `Kind` vaut `Storyboard`, `Sequence`, `Delay`, `Property` ou `KeyFrames` ; chaque noeud porte les reglages communs (`duration`, `delay`, `repeatCount`, `repeatForever`, `autoReverse`, `fillBehavior`, `cancelBehavior`, `name`) ; `duration` n'est ecrite et relue que pour `Delay`, `Property` et `KeyFrames` (celle d'un groupe est recalculee a chaque demarrage). `element` (optionnel, sur n'importe quel noeud, racine incluse) nomme l'element sur lequel `PresetOwner` prereglera le noeud ; `Serialize(animation, nameOf)` appelle `nameOf` pour un noeud dont `Owner` est deja pose, `Deserialize(json, resolveElement)` appelle `resolveElement` pour chaque `element` renseigne. `From` / `To` (noeud `Property`) sont les chaines invariantes de `UIKeyFrameSerializer` ; `From` absent signifie `HasFrom` faux. `Easing` est soit le litteral canonique d'un `UICubicBezierEasing`, soit le nom sous lequel `UIEasing.TryGet` resout exactement cette instance ; une fonction applicative jamais enregistree par nom est refusee. Un groupe vide est accepte.
 
-`Serialize` refuse : un noeud actif, un type de noeud non serialisable, un chemin absent ou inconnu, une piste vide, un type de valeur sans format, un easing non nommable, un enfant preregle sur un element sans nom. `Deserialize` refuse : version inconnue, `kind` absent ou inconnu, `path` inconnu (liste les chemins connus), `valueType` incoherent ou non supporte (nomme `RegisterValueFormat`), piste absente, vide ou invalide, valeur de cadre invalide, `element` non resolu, `easing` non resolu (liste `UIEasing.Names`). Chaque message nomme le noeud fautif par son chemin (`root`, `root/0`, `root/0/1`...). Les membres JSON inconnus sont ignores ; un `repeatCount` negatif est refuse par le setter de `UIAnimation` (sans chemin de noeud).
+Deux surcharges de `Serialize` ecrivent le meme document (ADR-0048) :
+
+- `Serialize(animation, nameOf)` part d'elements vivants : un ecran ouvert, un apercu d'editeur. Le nom vient de l'`Owner` du noeud.
+- `Serialize(animation, elementNames)` part d'un arbre construit sans aucun element : un outil, un convertisseur. L'appelant donne le nom de l'element vise par chaque noeud ; un noeud absent du dictionnaire vise l'element de son parent.
+
+```csharp
+UIPropertyAnimation<Vector2> slide = new(UIBuiltInAnimationTargets.Paths.RenderTransformTranslation)
+{
+    From = new Vector2(-320f, 0f),
+    To = Vector2.Zero,
+    Duration = TimeSpan.FromSeconds(0.2),
+};
+UISequenceAnimation intro = new UISequenceAnimation()
+    .AppendDelay(TimeSpan.FromSeconds(0.5))
+    .Append(slide);
+
+string json = UIAnimationSerializer.Serialize(intro, new Dictionary<UIAnimation, string> { [slide] = "logo" });
+```
+
+`Serialize` refuse : un noeud actif, un type de noeud non serialisable, un chemin absent ou inconnu, une piste vide, un type de valeur sans format, un easing non nommable, un enfant preregle sur un element sans nom. La surcharge par noms refuse aussi un nom vide, un noeud preregle (`Owner` pose) et une cle absente de l'arbre. `Deserialize` refuse : version inconnue, `kind` absent ou inconnu, `path` inconnu (liste les chemins connus), `valueType` incoherent ou non supporte (nomme `RegisterValueFormat`), piste absente, vide ou invalide, valeur de cadre invalide, `element` non resolu, `easing` non resolu (liste `UIEasing.Names`). Chaque message nomme le noeud fautif par son chemin (`root`, `root/0`, `root/0/1`...). Les membres JSON inconnus sont ignores ; un `repeatCount` negatif est refuse par le setter de `UIAnimation` (sans chemin de noeud).
 
 ## Cibles
 
