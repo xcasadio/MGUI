@@ -166,17 +166,16 @@ public class MGXAMLDesigner : MGElement
                 (AvailableBounds, ComponentSize) => AvailableBounds);
             AddComponent(MainContent);
 
-            SelfOrParentWindow.OnWindowPositionChanged += (sender, e) =>
-            {
-                if (MarkupPresenter.Content is MGWindow XAMLWindow)
-                {
-                    var PreviousLayoutBounds = LayoutBounds;
-                    Point Offset = new(e.NewValue.Left - e.PreviousValue.Left, e.NewValue.Top - e.PreviousValue.Top);
-                    XAMLWindow.TopLeft += Offset;
-                }
-            };
-
             RefreshParsedContent();
+        }
+    }
+
+    internal override void OnWindowMoved(MGWindow Source, Point Offset)
+    {
+        base.OnWindowMoved(Source, Offset);
+        if (MarkupPresenter.Content is MGWindow XAMLWindow)
+        {
+            XAMLWindow.TopLeft += Offset;
         }
     }
 

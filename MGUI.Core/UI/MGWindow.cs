@@ -307,7 +307,15 @@ public class MGWindow : MGSingleContentHost
     private int PreviousHeight;
 
     protected void InvokeWindowPositionChanged(Point PreviousPosition, Point NewPosition)
-        => OnWindowPositionChanged?.Invoke(this, new((PreviousPosition.X, PreviousPosition.Y), (NewPosition.X, NewPosition.Y)));
+    {
+        var Offset = NewPosition - PreviousPosition;
+        foreach (var Element in _FollowingElements)
+        {
+            Element.OnWindowMoved(this, Offset);
+        }
+
+        OnWindowPositionChanged?.Invoke(this, new((PreviousPosition.X, PreviousPosition.Y), (NewPosition.X, NewPosition.Y)));
+    }
 
     /// <summary>Fires the <see cref="OnWindowPositionChanged"/> and/or <see cref="OnWindowSizeChanged"/> events if necessary.<para/>
     /// This method is automatically invoked at the beginning of <see cref="MGElement.Update(ElementUpdateArgs)"/>,<br/>
@@ -457,6 +465,11 @@ public class MGWindow : MGSingleContentHost
 #endif
                 NotifyPropertyChanged(nameof(Scale));
                 NotifyPropertyChanged(nameof(IsWindowScaled));
+                foreach (var Element in _FollowingElements)
+                {
+                    Element.OnWindowScaleChanged(this);
+                }
+
                 ScaleChanged?.Invoke(this, new(Previous, Scale));
             }
         }
@@ -1575,7 +1588,7 @@ public class MGWindow : MGSingleContentHost
                 NotifyPropertyChanged(nameof(WindowDataContext));
                 NotifyPropertyChanged(nameof(DataContextOverride));
                 NotifyPropertyChanged(nameof(DataContext));
-                WindowDataContextChanged?.Invoke(this, WindowDataContext);
+                InvokeWindowDataContextChanged();
                 InvokeDataContextChanged();
                 //  Changing the DataContext may have changed the sizes of elements on this window, so attempt to resize the window to its contents
                 //RevalidateSizeToContent(false);
@@ -1590,16 +1603,52 @@ public class MGWindow : MGSingleContentHost
     }
 
     public event EventHandler<object> WindowDataContextChanged;
-    /// <summary>Named handler for <see cref="MGWindow.WindowDataContextChanged"/> on <see cref="MGElement.ParentWindow"/>.
-    /// Stored as a field so it can be unsubscribed in <see cref="CleanUpParentDataContextListener"/>.</summary>
-    private EventHandler<object> _onParentWindowDataContextChanged;
-    private void CleanUpParentDataContextListener()
+
+    /// <summary>The elements created for this window, itself first, and the windows whose <see cref="MGElement.ParentWindow"/> it is. Weak, because an element may be dropped long before
+    /// its window (ADR-0050).</summary>
+    private readonly WeakElementList<MGElement> _FollowingElements = new();
+
+    /// <summary>The number of entries of the elements that follow this window, those collected but not dropped yet included.</summary>
+    internal int FollowingElementEntryCount => _FollowingElements.EntryCount;
+
+    /// <summary>Makes <paramref name="Element"/> receive the notifications of this window (see <see cref="MGElement.OnWindowDataContextChanged"/> and the next methods) for as long as it lives.</summary>
+    internal void AddFollowingElement(MGElement Element) => _FollowingElements.Add(Element);
+
+    private void InvokeWindowDataContextChanged()
     {
-        if (ParentWindow != null && _onParentWindowDataContextChanged != null)
+        foreach (var Element in _FollowingElements)
         {
-            ParentWindow.WindowDataContextChanged -= _onParentWindowDataContextChanged;
-            Debug.WriteLine($"[Dispose] {nameof(MGWindow)} '{TitleText}' unsubscribed 1 event handler from ParentWindow");
-            _onParentWindowDataContextChanged = null;
+            Element.OnWindowDataContextChanged(this);
+        }
+
+        WindowDataContextChanged?.Invoke(this, WindowDataContext);
+    }
+
+    /// <summary>True from the construction of a nested window until it closes: it then inherits the changes of its parent's <see cref="WindowDataContext"/>.</summary>
+    private bool _FollowsParentDataContext;
+
+    internal override void OnWindowDataContextChanged(MGWindow Source)
+    {
+        if (Source == this)
+        {
+            base.OnWindowDataContextChanged(Source);
+        }
+        //  Nested windows inherit their WindowDataContext from the parent if they don't have their own explicit value
+        else if (_FollowsParentDataContext && _WindowDataContext == null)
+        {
+            NotifyPropertyChanged(nameof(WindowDataContext));
+            NotifyPropertyChanged(nameof(DataContextOverride));
+            NotifyPropertyChanged(nameof(DataContext));
+            InvokeWindowDataContextChanged();
+            RevalidateSizeToContent(false);
+        }
+    }
+
+    internal override void OnWindowMoved(MGWindow Source, Point Offset)
+    {
+        if (Source == this)
+        {
+            base.OnWindowMoved(Source, Offset);
         }
     }
 
@@ -1800,23 +1849,11 @@ public class MGWindow : MGSingleContentHost
                 }
             };
 
-            //  Nested windows inherit their WindowDataContext from the parent if they don't have their own explicit value
             if (ParentWindow != null)
             {
-                _onParentWindowDataContextChanged = (sender, e) =>
-                {
-                    if (_WindowDataContext == null)
-                    {
-                        NotifyPropertyChanged(nameof(WindowDataContext));
-                        NotifyPropertyChanged(nameof(DataContextOverride));
-                        NotifyPropertyChanged(nameof(DataContext));
-                        WindowDataContextChanged?.Invoke(this, WindowDataContext);
-                        RevalidateSizeToContent(false);
-                    }
-                };
-                ParentWindow.WindowDataContextChanged += _onParentWindowDataContextChanged;
-                //  Unsubscribe when this window closes to prevent the parent holding a reference to this window
-                WindowClosed += (_, __) => CleanUpParentDataContextListener();
+                _FollowsParentDataContext = true;
+                ParentWindow.AddFollowingElement(this);
+                WindowClosed += (_, __) => _FollowsParentDataContext = false;
             }
 
             MakeDraggable();
@@ -1828,8 +1865,8 @@ public class MGWindow : MGSingleContentHost
     #region End of draw of the submenus
     //  The context menus created in this window draw their active submenu at the end of this window's draw, over its content. They used to subscribe to OnEndDraw of this window for it,
     //  which made every draw of the window build the event arguments; the window now draws them from the hook that runs just before OnEndDraw (so, as before, before the subscribers
-    //  that came after the menus). A menu is kept for as long as the window, as the subscription was.
-    private List<MGContextMenu> _EndDrawSubmenuHosts;
+    //  that came after the menus). The menus are referenced weakly: a dropped menu is not kept for as long as the window (ADR-0050).
+    private WeakElementList<MGContextMenu> _EndDrawSubmenuHosts;
 
     internal void AddEndDrawSubmenuHost(MGContextMenu menu) => (_EndDrawSubmenuHosts ??= new()).Add(menu);
 
@@ -1838,9 +1875,9 @@ public class MGWindow : MGSingleContentHost
         var hosts = _EndDrawSubmenuHosts;
         if (hosts != null)
         {
-            for (var i = 0; i < hosts.Count; i++)
+            foreach (var host in hosts)
             {
-                hosts[i].DrawActiveSubmenus(DA);
+                host.DrawActiveSubmenus(DA);
             }
         }
     }

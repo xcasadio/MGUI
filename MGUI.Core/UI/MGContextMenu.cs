@@ -912,18 +912,6 @@ public class MGContextMenu : MGWindow, IContextMenuHost
                 _DrawsSubmenusAtItsOwnEndDraw = true;
             }
 
-            //  Spaghetti logic for cases where you nest a ContextMenu directly inside of a Window,
-            //  rather than making this ContextMenu be its own root-level Window content via Element.ContextMenu
-            if (ParentWindow != null && ParentWindow.ElementType != MGElementType.ContextMenu)
-            {
-                ParentWindow.OnWindowPositionChanged += (sender, e) =>
-                {
-                    var PreviousPosition = LayoutBounds.TopLeft();
-                    Point Offset = new(e.NewValue.Left - e.PreviousValue.Left, e.NewValue.Top - e.PreviousValue.Top);
-                    InvokeWindowPositionChanged(PreviousPosition, PreviousPosition + Offset);
-                };
-            }
-
             SubmenuOpened += (sender, e) =>
             {
                 e.ItemSelected += Submenu_ItemSelected;
@@ -972,6 +960,19 @@ public class MGContextMenu : MGWindow, IContextMenuHost
     {
         base.BeginUpdateContentsInternal(UA);
         ActiveContextMenu?.Update(UA.AsZeroOffset());
+    }
+
+    internal override void OnWindowMoved(MGWindow Source, Point Offset)
+    {
+        base.OnWindowMoved(Source, Offset);
+
+        //  Spaghetti logic for cases where you nest a ContextMenu directly inside of a Window,
+        //  rather than making this ContextMenu be its own root-level Window content via Element.ContextMenu
+        if (Source != this && Source.ElementType != MGElementType.ContextMenu)
+        {
+            var PreviousPosition = LayoutBounds.TopLeft();
+            InvokeWindowPositionChanged(PreviousPosition, PreviousPosition + Offset);
+        }
     }
 
     internal override void EndDrawInternal(ElementDrawArgs DA)
