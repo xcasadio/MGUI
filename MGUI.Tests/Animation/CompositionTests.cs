@@ -297,4 +297,93 @@ public class CompositionTests
         Assert.Equal(0, after - before);
         Assert.Equal(UIAnimationState.Running, storyboard.State);
     }
+
+    [Fact]
+    public void Sequence_WithANestedSequence_LastsUntilTheNestedOneEnds_RepeatsIncluded()
+    {
+        AnimationTestScene scene = AnimationTestScene.Build();
+        UIPropertyAnimation<float> fade = Fade(0f, 1f, 160);
+        UISequenceAnimation blink = new UISequenceAnimation().Append(fade).AppendDelay(TimeSpan.FromMilliseconds(32));
+        blink.RepeatCount = 1;
+        UISequenceAnimation sequence = new UISequenceAnimation().AppendDelay(TimeSpan.FromMilliseconds(32)).Append(blink);
+        int completed = 0;
+        sequence.Completed += (_, _) => completed++;
+
+        scene.Top.Animations.Start(sequence);
+
+        // 32 ms of delay, then two passes of 192 ms.
+        Assert.Equal(TimeSpan.FromMilliseconds(416), sequence.Duration);
+
+        scene.Frames(2);
+        Assert.Equal(UIAnimationState.Running, blink.State);
+
+        scene.Frames(20);
+        Assert.Equal(UIAnimationState.Running, sequence.State);
+        Assert.Equal(0, completed);
+
+        scene.Frames(4);
+        Assert.Equal(UIAnimationState.Completed, blink.State);
+        Assert.Equal(UIAnimationState.Completed, sequence.State);
+        Assert.Equal(1, completed);
+        Assert.Equal(1f, scene.Top.Opacity, Tolerance);
+        Assert.Equal(0, scene.Desktop.Animations.ActiveCount);
+    }
+
+    [Fact]
+    public void Storyboard_WithANestedSequence_CompletesWithIt()
+    {
+        AnimationTestScene scene = AnimationTestScene.Build();
+        UIPropertyAnimation<float> fade = Fade(0f, 1f, 160);
+        UISequenceAnimation nested = new UISequenceAnimation().Append(Spin(90f, 160)).AppendDelay(TimeSpan.FromMilliseconds(160));
+        UIStoryboard storyboard = new() { fade, nested };
+
+        scene.Top.Animations.Start(storyboard);
+
+        Assert.Equal(TimeSpan.FromMilliseconds(320), storyboard.Duration);
+
+        scene.Frames(15);
+        Assert.Equal(UIAnimationState.Running, storyboard.State);
+
+        scene.Frames(5);
+        Assert.Equal(UIAnimationState.Completed, nested.State);
+        Assert.Equal(UIAnimationState.Completed, storyboard.State);
+    }
+
+    [Fact]
+    public void ANestedGroup_TwoLevelsDeep_CountsItsWholeLength()
+    {
+        AnimationTestScene scene = AnimationTestScene.Build();
+        UISequenceAnimation inner = new UISequenceAnimation().Append(Fade(0f, 1f, 64)).AppendDelay(TimeSpan.FromMilliseconds(64));
+        UIStoryboard middle = new() { inner };
+        middle.Delay = TimeSpan.FromMilliseconds(32);
+        UISequenceAnimation outer = new UISequenceAnimation().Append(middle).Append(Spin(90f, 64));
+
+        scene.Top.Animations.Start(outer);
+
+        // middle: 32 ms of delay + 128 ms of inner; then 64 ms of spin.
+        Assert.Equal(TimeSpan.FromMilliseconds(224), outer.Duration);
+        Assert.Equal(TimeSpan.FromMilliseconds(160), outer.GetStartOffset(1));
+    }
+
+    [Fact]
+    public void RestartingASequence_WhileItsNestedGroupRuns_DoesNotReplayTheNestedChildrenAtOnce()
+    {
+        AnimationTestScene scene = AnimationTestScene.Build();
+        UIPropertyAnimation<float> fade = Fade(0f, 1f, 160);
+        UISequenceAnimation nested = new UISequenceAnimation().Append(fade).AppendDelay(TimeSpan.FromMilliseconds(160));
+        UISequenceAnimation sequence = new UISequenceAnimation().AppendDelay(TimeSpan.FromMilliseconds(160)).Append(nested);
+        scene.Top.Animations.Start(sequence);
+
+        // 400 ms: the nested sequence runs its delay, its fade is over.
+        scene.Frames(25);
+        Assert.Equal(UIAnimationState.Running, nested.State);
+        Assert.Equal(UIAnimationState.Completed, fade.State);
+
+        // Measuring the nested sequence for the restart must not rewind its schedule.
+        scene.Top.Animations.Start(sequence);
+        scene.Frames(2);
+
+        Assert.NotEqual(UIAnimationState.Running, fade.State);
+        Assert.Equal(1f, scene.Top.Opacity, Tolerance);
+    }
 }
