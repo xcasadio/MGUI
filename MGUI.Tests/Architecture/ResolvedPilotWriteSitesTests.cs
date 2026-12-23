@@ -80,10 +80,10 @@ public class ResolvedPilotWriteSitesTests
     /// <summary>(relative path, 1-based line, reason) — a specific line is allowed regardless of file.</summary>
     private static readonly (string File, int Line, string Reason)[] AllowedLines =
     {
-        (@"MGUI.Core\UI\MGContextMenu.cs", 559, "local variable `var MinHeight`, not the MGElement.MinHeight pilot (Y8 inserted the exiting-submenu handling above it)"),
+        (@"MGUI.Core\UI\MGContextMenu.cs", 568, "local variable `var MinHeight`, not the MGElement.MinHeight pilot (Y8 inserted the exiting-submenu handling above it)"),
         (@"MGUI.Core\UI\MGDesktop.cs", 1007, "local variable `var MinHeight`, not the MGElement.MinHeight pilot (Y7 inserted the root window entry detection above it, Y8 the popup exiting-slot handling, Y9 shrank the ActiveToolTip setter's slot-release block, then the focus-navigation single rule deleted the duplicated private GetFocusableElements and shrank ResolveAutoFocusTarget to a delegation, then the allocation-free HasKeyboardActivity loop, then IsNavigationInputSuspended, ADR-0025)"),
-        (@"MGUI.Core\UI\MGWindow.cs", 358, "method parameter default value (`int MinHeight = 100`), not a pilot write"),
-        (@"MGUI.Core\UI\MGWindow.cs", 376, "method parameter default value (`int MinHeight = 50`), not a pilot write"),
+        (@"MGUI.Core\UI\MGWindow.cs", 366, "method parameter default value (`int MinHeight = 100`), not a pilot write"),
+        (@"MGUI.Core\UI\MGWindow.cs", 384, "method parameter default value (`int MinHeight = 50`), not a pilot write"),
         (@"MGUI.Core\UI\MGChatBox.cs", 143, "commented-out code (shifted by the content-host overrides added above it, ADR-0015 decision 6)"),
         (@"MGUI.Core\UI\MGScrollViewer.cs", 749, "commented-out code"),
         (@"MGUI.Core\UI\MGXAMLDesigner.cs", 66, "inside a verbatim string literal (sample XAML shown in the designer UI), not code (shifted by the explicit AcceptsTab opt-in added above it when text boxes became navigation targets)"),
