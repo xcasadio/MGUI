@@ -55,6 +55,7 @@ A test process that leaks USER objects can take the Windows shell down (incident
 - Run targeted tests first: `dotnet test MGUI.Tests/MGUI.Tests.csproj --filter "FullyQualifiedName~MGUI.Tests.<Folder>."`.
 - Do not run the whole of `MGUI.Tests` after every task. Run it as final validation only, and never in two working trees at once.
 - GPU tests (`[GpuFact]`, `[GpuTheory]`, category `Graphics`) run one at a time; never read `GpuDeviceHost.Instance` during test discovery.
+- A GPU test that cannot run is skipped with `GPU TEST NOT RUN` and the cause in its displayed name. On a machine with a GPU, report it: it is a defect.
 - Never loop on a failing test run: read the failure, do not retry automatically.
 - Stop the child processes you started, by process id, never by image name.
 - Report at once, and stop, when a test process exhausts a resource (`Win32Exception 1158`, USER or GDI objects near 10 000).
