@@ -1,11 +1,16 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Threading;
+using System.Threading.Tasks;
 using MGUI.Shared.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
+using Xunit.Abstractions;
+using Xunit.Sdk;
 
 namespace MGUI.Tests.Integration;
 
@@ -49,7 +54,10 @@ internal sealed class HeadlessGame : Game, IObservableUpdate
 /// The fix is architectural rather than defensive: dedicate one long-lived background thread to ALL MonoGame work (device
 /// creation, drawing, GetData, disposal) and never let any other thread touch a MonoGame type, so this thread is
 /// guaranteed to be the one MonoGame recorded as its UI thread for the lifetime of the test process - regardless of which
-/// thread xunit happens to run a given test on.</summary>
+/// thread xunit happens to run a given test on.<para/>
+/// The same thread processes the events of the SDL window it owns, after each work item and while idle, and the host turns
+/// SDL's raw-input joystick driver off: without these two barriers the USER objects of the test process grow by about 1 300
+/// per second, up to the Windows quota of 10 000 (CasaEngine ADR-0390, MGUI ADR-0049).</summary>
 internal sealed class GpuDeviceHost
 {
     public static readonly GpuDeviceHost Instance = new();
@@ -58,18 +66,37 @@ internal sealed class GpuDeviceHost
     private readonly Thread _thread;
     private readonly Lazy<(bool Available, string Reason)> _probe;
 
+    private const int IdlePumpIntervalMilliseconds = 20;
+    private const int ExitTimeoutMilliseconds = 2000;
+
     private HeadlessGame _game;
+    private Func<int> _pumpSdlEvents;
 
     private GpuDeviceHost()
     {
+        // SDL's raw-input joystick driver makes Windows queue one input handle per report of every HID game device to the
+        // thread that owns the SDL window. A test never reads a physical device, and a work item that keeps this thread busy
+        // delays PumpSdlEvents: with the driver on, the USER objects of the process still grow during a long work item.
+        // SDL reads the hint from the environment when it starts.
+        Environment.SetEnvironmentVariable("SDL_JOYSTICK_RAWINPUT", "0");
+
         _thread = new Thread(RunLoop) { IsBackground = true, Name = "MGUI-GPU-Test-Thread" };
         _thread.Start();
         _probe = new Lazy<(bool, string)>(Probe, LazyThreadSafetyMode.ExecutionAndPublication);
+        AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
+    }
+
+    /// <summary>Closes the work queue so that the GPU thread disposes the game, its device and its window, and waits for it,
+    /// but never longer than <see cref="ExitTimeoutMilliseconds"/>: the exit of the test process must not hang on it.</summary>
+    private void OnProcessExit(object sender, EventArgs e)
+    {
+        _work.CompleteAdding();
+        _thread.Join(ExitTimeoutMilliseconds);
     }
 
     /// <summary>True if a real <see cref="GraphicsDevice"/> could be created in this process. Probed exactly once, lazily,
-    /// the first time this - or <see cref="UnavailableReason"/> - is read (typically from a <see cref="GpuFactAttribute"/>
-    /// during test discovery).</summary>
+    /// the first time this - or <see cref="UnavailableReason"/> - is read: that read creates the game, its SDL window and the
+    /// device. Test discovery must never read it, or every test process would own a window, even one that runs no GPU test.</summary>
     public bool IsAvailable => _probe.Value.Available;
 
     /// <summary>Null when <see cref="IsAvailable"/>; otherwise a human-readable explanation (including the causing
@@ -88,7 +115,7 @@ internal sealed class GpuDeviceHost
     {
         try
         {
-            Invoke(() =>
+            InvokeOnGpuThread(() =>
             {
                 _game = new HeadlessGame();
                 _game.RunOneFrame();
@@ -106,10 +133,22 @@ internal sealed class GpuDeviceHost
     }
 
     /// <summary>Runs <paramref name="action"/> on the dedicated GPU thread and blocks the caller until it completes,
-    /// re-throwing any exception on the calling thread. Safe to call from any thread except the dedicated one itself.</summary>
+    /// re-throwing any exception on the calling thread. Safe to call from any thread except the dedicated one itself. The
+    /// first call creates the device; it throws when none can be created.</summary>
     public void Invoke(Action action)
     {
         ArgumentNullException.ThrowIfNull(action);
+
+        if (!IsAvailable)
+        {
+            throw new InvalidOperationException(UnavailableReason);
+        }
+
+        InvokeOnGpuThread(action);
+    }
+
+    private void InvokeOnGpuThread(Action action)
+    {
 
         ExceptionDispatchInfo capturedError = null;
         using ManualResetEventSlim done = new(false);
@@ -145,24 +184,54 @@ internal sealed class GpuDeviceHost
 
     private void RunLoop()
     {
-        foreach (Action action in _work.GetConsumingEnumerable())
+        while (!_work.IsCompleted)
         {
-            action();
+            if (_work.TryTake(out Action action, IdlePumpIntervalMilliseconds))
+            {
+                action();
+            }
+
+            PumpSdlEvents();
         }
+
+        // The queue was closed by OnProcessExit: the game is disposed on the thread that created it.
+        _game?.Dispose();
+        _game = null;
+    }
+
+    /// <summary>Processes the Windows messages of the SDL window this thread owns. <c>RunOneFrame()</c> never enters
+    /// MonoGame's run loop, so nothing else does it, and unprocessed input messages each hold a USER object of the test
+    /// process, whose quota of 10 000 takes the Windows shell down when it is reached.</summary>
+    private void PumpSdlEvents()
+    {
+        if (_game == null)
+        {
+            return;
+        }
+
+        _pumpSdlEvents ??= ResolveSdlEventPump();
+        _pumpSdlEvents();
+    }
+
+    // MonoGame 3.8.5.1 keeps SDL_PumpEvents in a static delegate field of its internal Sdl type; its delegate returns an int.
+    private static Func<int> ResolveSdlEventPump()
+    {
+        var pump = typeof(Game).Assembly
+            .GetType("Sdl", throwOnError: true)
+            .GetField("PumpEvents", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
+            ?.GetValue(null) as Delegate
+            ?? throw new InvalidOperationException("MonoGame's Sdl.PumpEvents was not found: the GPU test thread cannot process the events of its window.");
+        return (Func<int>)Delegate.CreateDelegate(typeof(Func<int>), pump, pump.GetType().GetMethod("Invoke")!);
     }
 }
 
 /// <summary>Like <see cref="FactAttribute"/>, but automatically skips (rather than fails or errors) when no real
-/// <see cref="GraphicsDevice"/> can be created in this process - e.g. a headless CI agent with no GPU/display.</summary>
+/// <see cref="GraphicsDevice"/> can be created in this process - e.g. a headless CI agent with no GPU/display. The device is
+/// probed when the test runs, not when the attribute is built: xunit builds every attribute during discovery, in every
+/// test process.</summary>
+[XunitTestCaseDiscoverer("MGUI.Tests.Integration.GpuFactDiscoverer", "MGUI.Tests")]
 public sealed class GpuFactAttribute : FactAttribute
 {
-    public GpuFactAttribute()
-    {
-        if (!GpuDeviceHost.Instance.IsAvailable)
-        {
-            Skip = GpuDeviceHost.Instance.UnavailableReason;
-        }
-    }
 }
 
 /// <summary>All real-GPU tests share one <see cref="GraphicsDevice"/> and one dedicated thread (<see cref="GpuDeviceHost"/>),
@@ -174,13 +243,125 @@ public sealed class GpuDeviceCollection
 }
 
 /// <summary>Like <see cref="GpuFactAttribute"/>, for a <see cref="TheoryAttribute"/>.</summary>
+[XunitTestCaseDiscoverer("MGUI.Tests.Integration.GpuTheoryDiscoverer", "MGUI.Tests")]
 public sealed class GpuTheoryAttribute : TheoryAttribute
 {
-    public GpuTheoryAttribute()
+}
+
+/// <summary>Builds the test case of a <see cref="GpuFactAttribute"/>.</summary>
+public sealed class GpuFactDiscoverer : IXunitTestCaseDiscoverer
+{
+    private readonly IMessageSink _diagnosticMessageSink;
+
+    public GpuFactDiscoverer(IMessageSink diagnosticMessageSink)
+    {
+        _diagnosticMessageSink = diagnosticMessageSink;
+    }
+
+    public IEnumerable<IXunitTestCase> Discover(ITestFrameworkDiscoveryOptions discoveryOptions, ITestMethod testMethod, IAttributeInfo factAttribute)
+    {
+        yield return new GpuTestCase(_diagnosticMessageSink, discoveryOptions.MethodDisplayOrDefault(), discoveryOptions.MethodDisplayOptionsOrDefault(), testMethod);
+    }
+}
+
+/// <summary>Builds the test cases of a <see cref="GpuTheoryAttribute"/>.</summary>
+public sealed class GpuTheoryDiscoverer : TheoryDiscoverer
+{
+    public GpuTheoryDiscoverer(IMessageSink diagnosticMessageSink)
+        : base(diagnosticMessageSink)
+    {
+    }
+
+    protected override IEnumerable<IXunitTestCase> CreateTestCasesForDataRow(ITestFrameworkDiscoveryOptions discoveryOptions, ITestMethod testMethod, IAttributeInfo theoryAttribute, object[] dataRow)
+    {
+        yield return new GpuTestCase(DiagnosticMessageSink, discoveryOptions.MethodDisplayOrDefault(), discoveryOptions.MethodDisplayOptionsOrDefault(), testMethod, dataRow);
+    }
+
+    protected override IEnumerable<IXunitTestCase> CreateTestCasesForTheory(ITestFrameworkDiscoveryOptions discoveryOptions, ITestMethod testMethod, IAttributeInfo theoryAttribute)
+    {
+        yield return new GpuTheoryTestCase(DiagnosticMessageSink, discoveryOptions.MethodDisplayOrDefault(), discoveryOptions.MethodDisplayOptionsOrDefault(), testMethod);
+    }
+}
+
+/// <summary>The categories every GPU test carries, so that <c>dotnet test --filter "Category!=Graphics"</c> leaves them out
+/// and <c>--filter "Category=Graphics"</c> runs them alone. Both name the same tests today: the only native window of the
+/// tests is the one of <see cref="GpuDeviceHost"/>.</summary>
+internal static class GpuTestTraits
+{
+    public const string Category = "Category";
+    public const string Graphics = "Graphics";
+    public const string NativeWindow = "NativeWindow";
+
+    public static void AddTo(Dictionary<string, List<string>> traits)
+    {
+        if (!traits.TryGetValue(Category, out List<string> values))
+        {
+            values = new List<string>();
+            traits[Category] = values;
+        }
+
+        values.Add(Graphics);
+        values.Add(NativeWindow);
+    }
+}
+
+/// <summary>A test case that creates the device when it runs and reports itself skipped when there is none.</summary>
+public sealed class GpuTestCase : XunitTestCase
+{
+    [Obsolete("Called by the de-serializer; should only be called by deriving classes for de-serialization purposes")]
+    public GpuTestCase()
+    {
+    }
+
+    public GpuTestCase(IMessageSink diagnosticMessageSink, TestMethodDisplay defaultMethodDisplay, TestMethodDisplayOptions defaultMethodDisplayOptions, ITestMethod testMethod, object[] testMethodArguments = null)
+        : base(diagnosticMessageSink, defaultMethodDisplay, defaultMethodDisplayOptions, testMethod, testMethodArguments)
+    {
+    }
+
+    protected override void Initialize()
+    {
+        base.Initialize();
+        GpuTestTraits.AddTo(Traits);
+    }
+
+    public override Task<RunSummary> RunAsync(IMessageSink diagnosticMessageSink, IMessageBus messageBus, object[] constructorArguments, ExceptionAggregator aggregator, CancellationTokenSource cancellationTokenSource)
+    {
+        if (string.IsNullOrEmpty(SkipReason) && !GpuDeviceHost.Instance.IsAvailable)
+        {
+            SkipReason = GpuDeviceHost.Instance.UnavailableReason;
+        }
+
+        return base.RunAsync(diagnosticMessageSink, messageBus, constructorArguments, aggregator, cancellationTokenSource);
+    }
+}
+
+/// <summary>Like <see cref="GpuTestCase"/>, for a theory whose data rows are enumerated when it runs.</summary>
+public sealed class GpuTheoryTestCase : XunitTheoryTestCase
+{
+    [Obsolete("Called by the de-serializer; should only be called by deriving classes for de-serialization purposes")]
+    public GpuTheoryTestCase()
+    {
+    }
+
+    public GpuTheoryTestCase(IMessageSink diagnosticMessageSink, TestMethodDisplay defaultMethodDisplay, TestMethodDisplayOptions defaultMethodDisplayOptions, ITestMethod testMethod)
+        : base(diagnosticMessageSink, defaultMethodDisplay, defaultMethodDisplayOptions, testMethod)
+    {
+    }
+
+    protected override void Initialize()
+    {
+        base.Initialize();
+        GpuTestTraits.AddTo(Traits);
+    }
+
+    public override Task<RunSummary> RunAsync(IMessageSink diagnosticMessageSink, IMessageBus messageBus, object[] constructorArguments, ExceptionAggregator aggregator, CancellationTokenSource cancellationTokenSource)
     {
         if (!GpuDeviceHost.Instance.IsAvailable)
         {
-            Skip = GpuDeviceHost.Instance.UnavailableReason;
+            // XunitTheoryTestCase has no settable skip reason: report the whole theory as one skipped test.
+            return new XunitTestCaseRunner(this, DisplayName, GpuDeviceHost.Instance.UnavailableReason, constructorArguments, TestMethodArguments, messageBus, aggregator, cancellationTokenSource).RunAsync();
         }
+
+        return base.RunAsync(diagnosticMessageSink, messageBus, constructorArguments, aggregator, cancellationTokenSource);
     }
 }
