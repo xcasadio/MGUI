@@ -101,8 +101,9 @@ public record struct MGTextRunConfig(bool IsBold, bool IsItalic = false, float O
             case FTActionType.RevertShadowing:
                 return this with { Shadow = GeneralUtils.RemoveLast(PreviousShadows, Shadow) };
 
-            //  Image
+            //  Image, and a fixed space (an image with no texture)
             case FTActionType.Image:
+            case FTActionType.Space:
                 return this;
 
             //  ToolTip
@@ -236,6 +237,10 @@ public abstract class MGTextRun
                 {
                     FTTokenizer.ParseImageValue(Action.Parameter.Substring(1));
                 }
+                else if (Action.ActionType == FTActionType.Space)
+                {
+                    FTTokenizer.ParseSpaceValue(Action.Parameter);
+                }
                 else
                 {
                     //  Interprets the value as the parsing of the runs will, on settings and lists that are thrown away
@@ -305,6 +310,11 @@ public abstract class MGTextRun
             {
                 var (SourceName, TargetWidth, TargetHeight) = FTTokenizer.ParseImageValue(CurrentAction.Parameter.Substring(1));
                 yield return new MGTextRunImage(SourceName, TargetWidth ?? 0, TargetHeight ?? 0, CurrentToolTipId, CurrentActionId);
+            }
+            else if (CurrentAction.ActionType == FTActionType.Space)
+            {
+                //  A fixed space is an image with no texture and no height (MGUI ADR-0047)
+                yield return new MGTextRunImage(null, FTTokenizer.ParseSpaceValue(CurrentAction.Parameter), 0, CurrentToolTipId, CurrentActionId);
             }
             else if (CurrentAction.ActionType == FTActionType.SetToolTip)
             {

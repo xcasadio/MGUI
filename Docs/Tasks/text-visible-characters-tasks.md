@@ -38,11 +38,13 @@ Fin : tests dans `MGUI.Tests` (texte simple et formaté) : n caractères exactem
 
 Fait : `MGUI.Tests/Text/TextBlockMaxVisibleCharactersTests.cs` (11 cas, texte simple et formaté, chemin courant et chemin historique). Build `MGUI.sln` : 0 erreur ; `MGUI.Tests` : 5390 réussis, 0 échec.
 
-### ⏳ T2. Balise `[space=n]`
+### ✅ T2. Balise `[space=n]`
 
 Scanner : type `space` suivi de `=`, valeur de 1 à 4 chiffres sans zéro initial, ajoutée comme image sans texture ni hauteur. Chaîne historique : jetons `SpaceOpenTagType` et `SpaceValue` (en fin d'énumération), action `FTActionType.Space`, run `MGTextRunImage(null, n, 0, …)`, reconnaissance dans `IsWellFormedTag`.
 
 Fin : tests : mêmes runs dans les deux chaînes pour des textes avec `[space=n]` valides et invalides ; largeur mesurée augmentée de n ; aucun caractère compté ; build et tests verts.
+
+Fait : `MGUI.Tests/Text/FormattedTextSpaceTagTests.cs` (13 cas) et 24 textes `[space=…]`, valides et invalides, ajoutés au corpus de `FormattedTextCorpus`, que la comparaison des deux chaînes parcourt. Les tests de T1 lisent désormais les textes à balises dans un bloc formaté (`FormattedTextHarness`) : le bloc de `PlainTextDifferentialTests.Fixture` n'interprète pas les balises. Build `MGUI.sln` : 0 erreur ; `MGUI.Tests` : 5402 réussis, 0 échec.
 
 ## Points ouverts
 

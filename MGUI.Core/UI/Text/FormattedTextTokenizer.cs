@@ -57,7 +57,12 @@ public enum FTTokenType
 
     StringLiteral,
 
-    LineBreak
+    LineBreak,
+
+    /// <summary>The type of a <c>[space=n]</c> tag (MGUI ADR-0047). Last of the enumeration, so no other value moves.</summary>
+    SpaceOpenTagType,
+    /// <summary>The width of a <c>[space=n]</c> tag, a whole number from 1 to 9999.</summary>
+    SpaceValue
 }
 
 /// <summary>Describes a pattern to look for when tokenizing a piece of formatted text.</summary>
@@ -152,7 +157,8 @@ public class FTTokenizer
             FTTokenType.ShadowOpenTagType,
             FTTokenType.ImageOpenTagType,
             FTTokenType.ToolTipOpenTagType,
-            FTTokenType.ActionOpenTagType
+            FTTokenType.ActionOpenTagType,
+            FTTokenType.SpaceOpenTagType
         };
 
         List<FTTokenType> CloseTagTypes = new() {
@@ -175,7 +181,8 @@ public class FTTokenizer
             FTTokenType.ShadowValue,
             FTTokenType.ImageValue,
             FTTokenType.ToolTipValue,
-            FTTokenType.ActionValue
+            FTTokenType.ActionValue,
+            FTTokenType.SpaceValue
         };
 
         var EscapedOpenTag = Regex.Escape(OpenTagChar.ToString());
@@ -270,6 +277,11 @@ public class FTTokenizer
             Enumerable.Empty<FTTokenType?>())
         );
 
+        Definitions.Add(new(FTTokenType.SpaceOpenTagType, $@"^{Word("space")}(?=\=)",
+            AsEnumerable<FTTokenType?>(FTTokenType.OpenTag),
+            Enumerable.Empty<FTTokenType?>())
+        );
+
         var ToolTipTypePattern = $@"({Word("tooltip")}|{Word("tt")})";
         Definitions.Add(new(FTTokenType.ToolTipOpenTagType, $@"^{ToolTipTypePattern}",
             AsEnumerable<FTTokenType?>(FTTokenType.OpenTag),
@@ -334,6 +346,11 @@ public class FTTokenizer
 
         Definitions.Add(new(FTTokenType.ActionValue, $@"^={ActionValuePattern}",
             AsEnumerable<FTTokenType?>(FTTokenType.ActionOpenTagType),
+            Enumerable.Empty<FTTokenType?>())
+        );
+
+        Definitions.Add(new(FTTokenType.SpaceValue, $@"^={SpaceValuePattern}(?={EscapedCloseTag})",
+            AsEnumerable<FTTokenType?>(FTTokenType.SpaceOpenTagType),
             Enumerable.Empty<FTTokenType?>())
         );
 
@@ -406,6 +423,12 @@ public class FTTokenizer
 
     //  The name to reference the texture by, followed by an optional target size X Y
     //  EX: "[img=Gold.png 32x16]" would reference a texture by name="Gold.png", and draw it with Width=32, Height=16
+    /// <summary>The width of a <c>[space=n]</c> tag: 1 to 4 ASCII digits, no leading zero (MGUI ADR-0047).</summary>
+    private const string SpaceValuePattern = "[1-9][0-9]{0,3}";
+
+    /// <summary>The width of the value of a <c>[space=n]</c> tag, the '=' included.</summary>
+    internal static int ParseSpaceValue(string Value) => int.Parse(Value.AsSpan(1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture);
+
     private static readonly string ImageValuePattern = $@"(?<SourceName>.+?)( (?<Width>[0-9]{{1,4}})( |,|x|X)(?<Height>[0-9]{{1,4}}))?{CloseTagOrEndOfStringLookahead}";
     private static readonly Regex ImageValueParser = new(ImageValuePattern);
 

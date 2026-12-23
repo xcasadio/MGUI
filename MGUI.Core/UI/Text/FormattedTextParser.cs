@@ -38,7 +38,10 @@ public enum FTActionType
 
     StringLiteral,
 
-    LineBreak
+    LineBreak,
+
+    /// <summary>A <c>[space=n]</c> tag (MGUI ADR-0047): an image run with no texture, n pixels wide. Last of the enumeration, so no other value moves.</summary>
+    Space
 
     //Could also support a tag like [size=14] (or [scale=1.5]) but could be annoying when measuring and wrapping text
     //Could also support \t as 'TabBreak'? Treat it as a set amount of spaces, such as 4
@@ -139,6 +142,10 @@ public class FTParser
         //  Image
         Definitions.Add(new(FTActionType.Image, FTTokenType.ImageValue,
             FTTokenType.OpenTag, FTTokenType.ImageOpenTagType, FTTokenType.ImageValue, FTTokenType.CloseTag));
+
+        //  Space
+        Definitions.Add(new(FTActionType.Space, FTTokenType.SpaceValue,
+            FTTokenType.OpenTag, FTTokenType.SpaceOpenTagType, FTTokenType.SpaceValue, FTTokenType.CloseTag));
 
         //  ToolTip
         Definitions.Add(new(FTActionType.SetToolTip, FTTokenType.ToolTipValue,

@@ -50,7 +50,9 @@ internal sealed class FormattedTextScanner
         Shadow,
         Image,
         ToolTip,
-        Action
+        Action,
+        /// <summary>A <c>[space=n]</c> tag (MGUI ADR-0047).</summary>
+        Space
     }
 
     private readonly struct ParsedImage
@@ -663,6 +665,19 @@ internal sealed class FormattedTextScanner
                 break;
             }
 
+            case TagKind.Space:
+            {
+                //  1 to 4 ASCII digits, no leading zero, as the legacy pattern has it; anything else is not a tag
+                if (!TryParseSpaceWidth(Value, out var Width))
+                {
+                    return TagResult.NotATag;
+                }
+
+                CloseText();
+                Output.AddImage(null, Width, 0, ToolTipId, ActionId);
+                break;
+            }
+
             case TagKind.ToolTip:
             {
                 var Name = GetName(Value);
@@ -970,10 +985,40 @@ internal sealed class FormattedTextScanner
             return true;
         }
 
+        if (!IsClose && MatchWord(At, "space", out AfterType) && AfterType < SourceLength && Source[AfterType] == '=')
+        {
+            Kind = TagKind.Space;
+            return true;
+        }
+
         //  No type: the types are spelled with ASCII letters, whatever follows (MGUI ADR-0033)
         Kind = default;
         AfterType = 0;
         return false;
+    }
+
+    /// <summary>The width of a <c>[space=n]</c> tag: 1 to 4 ASCII digits, the first not '0' (MGUI ADR-0047).</summary>
+    private static bool TryParseSpaceWidth(ReadOnlySpan<char> Value, out int Width)
+    {
+        Width = 0;
+        if (Value.Length < 1 || Value.Length > 4 || Value[0] == '0')
+        {
+            return false;
+        }
+
+        for (var i = 0; i < Value.Length; i++)
+        {
+            var c = Value[i];
+            if (c < '0' || c > '9')
+            {
+                Width = 0;
+                return false;
+            }
+
+            Width = Width * 10 + (c - '0');
+        }
+
+        return true;
     }
 
     private bool MatchWord(int At, string Word, out int AfterWord)

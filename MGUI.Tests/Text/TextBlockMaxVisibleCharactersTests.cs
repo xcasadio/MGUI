@@ -97,16 +97,30 @@ public class TextBlockMaxVisibleCharactersTests
         Assert.Equal(new[] { nameof(MGTextBlock.MaxVisibleCharacters) }, changed);
     }
 
-    private static PlainTextDifferentialTests.Fixture NewFixture(string text, bool legacy)
+    /// <summary>A text block and what drives it: <see cref="FormattedTextHarness"/> for a text with tags, <see cref="PlainTextDifferentialTests.Fixture"/> (inline formatting off) otherwise.</summary>
+    internal sealed record TestBlock(GraphTestRuntime Runtime, MGTextBlock TextBlock, Action Frame);
+
+    internal static TestBlock NewFixture(string text, bool legacy, int width = 90, bool wrap = true)
     {
-        var fixture = new PlainTextDifferentialTests.Fixture(90, true, null, 0, false, legacy);
+        TestBlock fixture;
+        if (text.Contains('['))
+        {
+            var harness = new FormattedTextHarness(width, legacy, wrap);
+            fixture = new TestBlock(harness.Runtime, harness.TextBlock, harness.Frame);
+        }
+        else
+        {
+            var plain = new PlainTextDifferentialTests.Fixture(width, wrap, null, 0, false, legacy);
+            fixture = new TestBlock(plain.Runtime, plain.TextBlock, plain.Frame);
+        }
+
         fixture.TextBlock.Text = text;
         fixture.Frame();
         fixture.Frame();
         return fixture;
     }
 
-    private static List<(string Text, Vector2 Position)> Draw(PlainTextDifferentialTests.Fixture fixture)
+    internal static List<(string Text, Vector2 Position)> Draw(TestBlock fixture)
     {
         GraphNoOpDrawTransaction transaction = new(fixture.Runtime, DrawSettings.Default);
         ElementDrawArgs drawArgs = new(new DrawBaseArgs(TimeSpan.Zero, transaction, 1f), new VisualState(PrimaryVisualState.Normal, SecondaryVisualState.None), Point.Zero);
