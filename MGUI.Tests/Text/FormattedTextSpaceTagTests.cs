@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework;
 
 namespace MGUI.Tests.Text;
 
-/// <summary>The <c>[space=n]</c> tag (MGUI ADR-0047): an image run with no texture and no height, read alike by the scanner and the legacy pipeline.</summary>
+/// <summary>The <c>[space=n]</c> tag (MGUI ADR-0050): an image run with no texture and no height, read alike by the scanner and the legacy pipeline.</summary>
 public class FormattedTextSpaceTagTests
 {
     [Theory]

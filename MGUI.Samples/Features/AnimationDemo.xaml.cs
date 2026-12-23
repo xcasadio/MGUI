@@ -316,7 +316,7 @@ namespace MGUI.Samples.Features
         }
 
         /// <summary>12. Serialisation: "Save" serialises <see cref="AnimationDemoAssets.CreateDemoStoryboard"/> (built fresh, never started,
-        /// so every node's Owner is unset) to JSON with <see cref="UIAnimationSerializer.Serialize"/> into the read-only
+        /// so every node's Owner is unset) to JSON with <see cref="UIAnimationSerializer.Serialize(UIAnimation, Func{MGElement, string})"/> into the read-only
         /// <c>SerializationJsonText</c>; "Load + play" rebuilds an independent copy from that text with
         /// <see cref="UIAnimationSerializer.Deserialize"/> and starts it on <c>SerializationTarget</c>. <c>namedElements</c> is the small
         /// name-to-element dictionary a <c>resolveElement</c> delegate needs whenever a serialised node names an element other than the one

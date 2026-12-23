@@ -45,18 +45,34 @@ public sealed class UISequenceAnimation : UIAnimationGroup, IEnumerable<UIAnimat
         var cursor = TimeSpan.Zero;
         foreach (var child in Children)
         {
-            var length = LengthOf(child);
-            if (length == TimeSpan.MaxValue)
-            {
-                throw new InvalidOperationException($"A child of a {nameof(UISequenceAnimation)} cannot repeat forever ({child}); set {nameof(RepeatForever)} on the sequence instead.");
-            }
-
             _StartOffsets.Add(cursor);
-            cursor += length;
+            cursor += LengthOfChild(child);
         }
 
         _NextChild = 0;
         return cursor;
+    }
+
+    protected override TimeSpan MeasureDuration()
+    {
+        var cursor = TimeSpan.Zero;
+        foreach (var child in Children)
+        {
+            cursor += LengthOfChild(child);
+        }
+
+        return cursor;
+    }
+
+    private static TimeSpan LengthOfChild(UIAnimation child)
+    {
+        var length = LengthOf(child);
+        if (length == TimeSpan.MaxValue)
+        {
+            throw new InvalidOperationException($"A child of a {nameof(UISequenceAnimation)} cannot repeat forever ({child}); set {nameof(RepeatForever)} on the sequence instead.");
+        }
+
+        return length;
     }
 
     protected override void StartDueChildren(float progress)

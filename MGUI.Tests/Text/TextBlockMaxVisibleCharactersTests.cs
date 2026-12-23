@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 
 namespace MGUI.Tests.Text;
 
-/// <summary><see cref="MGTextBlock.MaxVisibleCharacters"/> draws a whole number of characters and leaves the layout alone (MGUI ADR-0047).</summary>
+/// <summary><see cref="MGTextBlock.MaxVisibleCharacters"/> draws a whole number of characters and leaves the layout alone (MGUI ADR-0050).</summary>
 public class TextBlockMaxVisibleCharactersTests
 {
     private const string PlainText = "Hello world, this text wraps on several lines";

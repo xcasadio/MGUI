@@ -40,7 +40,7 @@ public enum FTActionType
 
     LineBreak,
 
-    /// <summary>A <c>[space=n]</c> tag (MGUI ADR-0047): an image run with no texture, n pixels wide. Last of the enumeration, so no other value moves.</summary>
+    /// <summary>A <c>[space=n]</c> tag (MGUI ADR-0050): an image run with no texture, n pixels wide. Last of the enumeration, so no other value moves.</summary>
     Space
 
     //Could also support a tag like [size=14] (or [scale=1.5]) but could be annoying when measuring and wrapping text

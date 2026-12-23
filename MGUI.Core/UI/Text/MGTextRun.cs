@@ -313,7 +313,7 @@ public abstract class MGTextRun
             }
             else if (CurrentAction.ActionType == FTActionType.Space)
             {
-                //  A fixed space is an image with no texture and no height (MGUI ADR-0047)
+                //  A fixed space is an image with no texture and no height (MGUI ADR-0050)
                 yield return new MGTextRunImage(null, FTTokenizer.ParseSpaceValue(CurrentAction.Parameter), 0, CurrentToolTipId, CurrentActionId);
             }
             else if (CurrentAction.ActionType == FTActionType.SetToolTip)

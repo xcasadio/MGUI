@@ -105,12 +105,65 @@ public class MGToolTip : MGWindow
     public void DrawAtDefaultPosition(ElementDrawArgs DA) => DrawAtMousePosition(DA, DrawOffset.X, DrawOffset.Y);
     public void DrawAtMousePosition(ElementDrawArgs DA, int XOffset = 5, int YOffset = 5)
     {
-        var CurrentMousePosition = InputTracker.Mouse.CurrentPosition;
-        Draw(DA with { Offset = DA.Offset + CurrentMousePosition + new Point(XOffset, YOffset) });
+        var Position = GetDrawPosition(InputTracker.Mouse.CurrentPosition, new Point(XOffset, YOffset));
+        Draw(DA with { Offset = DA.Offset + Position });
     }
 
-    /// <summary>Y8: draws this tooltip at a fixed screen <paramref name="Position"/> instead of the current mouse position -- used only for a
-    /// tooltip sitting in <see cref="MGDesktop"/>'s exiting slot, whose position was frozen (mouse position plus <see cref="DrawOffset"/>,
-    /// exactly what <see cref="DrawAtDefaultPosition"/> would compute) the instant its exit started, since it no longer follows the mouse.</summary>
-    internal void DrawAtFrozenPosition(ElementDrawArgs DA, Point Position) => Draw(DA with { Offset = DA.Offset + Position });
+    internal Point GetDrawPosition(Point MousePosition, Point Offset)
+    {
+        if (Scale <= 0 || !float.IsFinite(Scale))
+        {
+            return MousePosition + Offset;
+        }
+
+        var Bounds = Desktop.ValidScreenBounds;
+        var Width = (int)Math.Ceiling(RenderBounds.Width * Scale);
+        var Height = (int)Math.Ceiling(RenderBounds.Height * Scale);
+        var X = FitAxis(MousePosition.X, Offset.X, Width, Bounds.Left, Bounds.Right);
+        var Y = FitAxis(MousePosition.Y, Offset.Y, Height, Bounds.Top, Bounds.Bottom);
+        return new Point(
+            GetAxisDrawOffset(X, Left, RenderBounds.Left, Bounds.Left),
+            GetAxisDrawOffset(Y, Top, RenderBounds.Top, Bounds.Top));
+    }
+
+    private int GetAxisDrawOffset(int Position, int WindowOrigin, int RenderOrigin, int Min)
+    {
+        int Result = (int)Math.Floor((Position - WindowOrigin) / Scale - (RenderOrigin - WindowOrigin));
+        if (WindowOrigin + (RenderOrigin + Result - WindowOrigin) * Scale < Min)
+        {
+            Result++;
+        }
+
+        return Result;
+    }
+
+    private static int FitAxis(int Mouse, int Offset, int Size, int Min, int Max)
+    {
+        if (Size >= Max - Min)
+        {
+            return Min;
+        }
+
+        var Position = Mouse + Offset;
+        if (Position + Size > Max)
+        {
+            Position = Mouse - Offset - Size;
+        }
+
+        return Math.Clamp(Position, Min, Max - Size);
+    }
+
+    /// <summary>Draws an exiting tooltip at its frozen position, adjusted if the visible area has changed.</summary>
+    internal void DrawAtFrozenPosition(ElementDrawArgs DA, Point Position)
+    {
+        if (Scale > 0 && float.IsFinite(Scale))
+        {
+            Point Origin = new(
+                (int)(Left + (RenderBounds.Left + Position.X - Left) * Scale),
+                (int)(Top + (RenderBounds.Top + Position.Y - Top) * Scale));
+            Position = GetDrawPosition(Origin, Point.Zero);
+        }
+
+        Draw(DA with { Offset = DA.Offset + Position });
+    }
 }

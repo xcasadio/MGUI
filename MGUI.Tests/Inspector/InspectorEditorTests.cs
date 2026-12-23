@@ -217,8 +217,8 @@ public class InspectorEditorTests
         var speed = (InspectorNumberEditor<float>)harness.Editor("All/Speed");
 
         harness.Click(speed.Field.TextBox);
-        Assert.True(speed.IsEditing);
         speed.Field.TextBox.SetText("4");
+        Assert.True(speed.IsEditing);
         values.Speed = 7f;
         harness.Inspector.RefreshValues();
         Assert.Equal("4", speed.Field.TextBox.Text);

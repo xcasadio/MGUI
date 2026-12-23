@@ -26,6 +26,7 @@ public class MGInspector : MGSingleContentHost
 
     private InspectorTree _Tree = InspectorTree.Empty;
     private bool _IsReplacingRows;
+    private (string NodeId, IInspectorValueEditor Editor)? _ReservedFocusedEditor;
     private string _SearchText = string.Empty;
     private InspectorEditorRegistry _EditorRegistry = InspectorEditorRegistry.CreateDefault();
     private IInspectorExpansionStore _ExpansionStore = new InMemoryInspectorExpansionStore();
@@ -318,17 +319,25 @@ public class MGInspector : MGSingleContentHost
 
     internal IReadOnlyList<InspectorRow> VisibleRows => _VisibleRows;
 
-    /// <summary>An editor for <paramref name="property"/>: one released earlier by a row with the same factory, else a new one.
+    /// <summary>An editor for <paramref name="node"/>: one released earlier by a row with the same factory, else a new one.
     /// Editors are reused from one tree to the next, so selecting another object of the same type creates no editor.</summary>
-    internal IInspectorValueEditor CreateValueEditor(IInspectorProperty property)
+    internal IInspectorValueEditor CreateValueEditor(InspectorNode node)
     {
-        var factory = _EditorRegistry.Resolve(property);
+        var factory = _EditorRegistry.Resolve(node.Property);
+        if (_ReservedFocusedEditor is { } reservation
+            && node.Id == reservation.NodeId
+            && _EditorFactories.TryGetValue(reservation.Editor, out var reservedFactory) && reservedFactory == factory)
+        {
+            _ReservedFocusedEditor = null;
+            return reservation.Editor;
+        }
+
         if (_EditorPool.TryGetValue(factory, out var pool) && pool.Count > 0)
         {
             return pool.Pop();
         }
 
-        var editor = factory(SelfOrParentWindow) ?? throw new InvalidOperationException($"The editor factory for {property.ValueType?.Name} returned null.");
+        var editor = factory(SelfOrParentWindow) ?? throw new InvalidOperationException($"The editor factory for {node.Property.ValueType?.Name} returned null.");
         _EditorFactories[editor] = factory;
         return editor;
     }
@@ -336,6 +345,14 @@ public class MGInspector : MGSingleContentHost
     internal void ReleaseValueEditor(IInspectorValueEditor editor)
     {
         editor.Unbind();
+        if (!ReferenceEquals(editor, _ReservedFocusedEditor?.Editor))
+        {
+            ReturnValueEditorToPool(editor);
+        }
+    }
+
+    private void ReturnValueEditorToPool(IInspectorValueEditor editor)
+    {
         if (_EditorFactories.TryGetValue(editor, out var factory))
         {
             if (!_EditorPool.TryGetValue(factory, out var pool))
@@ -417,11 +434,25 @@ public class MGInspector : MGSingleContentHost
     private void ReplaceRows(Action change)
     {
         _IsReplacingRows = true;
+        var desktop = GetDesktop();
+        MGElement reservedFocus = null;
         try
         {
             for (var index = 0; index < _VisibleRows.Count; index++)
             {
                 _VisibleRows[index].Editor?.CommitPendingEdit();
+            }
+
+            if (desktop.IsFocusedInspectorPropertyFieldIdle)
+            {
+                var focused = desktop.FocusedKeyboardHandler;
+                var row = FindFocusedPropertyRow(focused);
+                if (row != null)
+                {
+                    // A pooled editor must not carry live keyboard focus to a different property.
+                    reservedFocus = focused;
+                    _ReservedFocusedEditor = (row.Node.Id, row.Editor);
+                }
             }
 
             ReleaseRows();
@@ -430,8 +461,35 @@ public class MGInspector : MGSingleContentHost
         }
         finally
         {
+            if (_ReservedFocusedEditor is { } unmatched)
+            {
+                _ReservedFocusedEditor = null;
+                if (ReferenceEquals(desktop.FocusedKeyboardHandler, reservedFocus))
+                {
+                    desktop.ClearFocusedKeyboardHandler();
+                }
+
+                ReturnValueEditorToPool(unmatched.Editor);
+            }
+
             _IsReplacingRows = false;
         }
+    }
+
+    private InspectorRow FindFocusedPropertyRow(MGElement focused)
+    {
+        for (var element = focused; element != null && !ReferenceEquals(element, this); element = element.Parent)
+        {
+            foreach (var row in _VisibleRows)
+            {
+                if (ReferenceEquals(row.Editor?.Element, element))
+                {
+                    return row;
+                }
+            }
+        }
+
+        return null;
     }
 
     private void ReleaseRows()

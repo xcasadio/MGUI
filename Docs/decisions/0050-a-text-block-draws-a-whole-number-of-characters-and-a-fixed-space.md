@@ -1,4 +1,4 @@
-# ADR-0047: A text block draws a whole number of characters, and a fixed space
+# ADR-0050: A text block draws a whole number of characters, and a fixed space
 
 - **Status**: Proposed
 - **Date**: 2026-12-23

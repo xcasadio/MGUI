@@ -15,9 +15,8 @@ public class UIViewState
     /// <see cref="MGWindow.IsClosing"/> window close). Only one tooltip sits here at a time: a new occupant ends whatever was here at once.</summary>
     internal MGToolTip ExitingToolTip { get; set; }
 
-    /// <summary>Y8: the screen position <see cref="ExitingToolTip"/> is drawn at -- the mouse position plus <see cref="MGToolTip.DrawOffset"/>
-    /// captured the instant its exit started, exactly what <see cref="MGToolTip.DrawAtDefaultPosition"/> would have used that frame. Frozen
-    /// for the rest of the run: the tooltip no longer follows the mouse once it is exiting.</summary>
+    /// <summary>Y8: the fitted draw offset of <see cref="ExitingToolTip"/>, captured when its exit started.
+    /// The tooltip no longer follows the mouse; drawing can adjust this offset if the visible area changes.</summary>
     internal Point ExitingToolTipDrawPosition { get; set; }
 
     internal MGContextMenu ActiveContextMenu { get; set; }

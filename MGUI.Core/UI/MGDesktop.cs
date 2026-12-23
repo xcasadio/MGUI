@@ -637,6 +637,12 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
            || ActiveContextMenu != null
            || FocusedKeyboardHandler is ITextEntryHost focusedTextEntryHost && !focusedTextEntryHost.IsReadonly;
 
+    /// <summary>Whether an editable inspector property text field has focus but no open text draft.
+    /// Does not override modal input, menus, or <see cref="ShouldCaptureGameplayInput"/>.</summary>
+    public bool IsFocusedInspectorPropertyFieldIdle
+        => FocusedKeyboardHandler is MGTextBox
+            { IsInspectorPropertyField: true, IsEnabled: true, IsReadonly: false, HasInspectorTextDraft: false };
+
     public bool TryHandleInputAction(InputActionEvent actionEvent)
     {
         if (!actionEvent.Action.IsUIAction() || !TryMapNavigationAction(actionEvent.Action, out var navigationAction))
@@ -816,9 +822,9 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
             State.ExitingToolTip = null;
         }
 
-        //  Frozen now, exactly what DrawAtDefaultPosition would use this frame (MGToolTip.DrawAtDefaultPosition/DrawAtMousePosition):
-        //  the tooltip no longer follows the mouse once it is exiting.
-        var FrozenPosition = InputTracker.Mouse.CurrentPosition + Outgoing.DrawOffset;
+        //  Freeze the same fitted draw offset used by the active tooltip.
+        //  The tooltip no longer follows the mouse once it is exiting.
+        var FrozenPosition = Outgoing.GetDrawPosition(InputTracker.Mouse.CurrentPosition, Outgoing.DrawOffset);
 
         if (!Outgoing.TryPlayEnterExitExitForWindow(() =>
             {

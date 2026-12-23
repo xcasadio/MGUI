@@ -51,7 +51,7 @@ internal sealed class FormattedTextScanner
         Image,
         ToolTip,
         Action,
-        /// <summary>A <c>[space=n]</c> tag (MGUI ADR-0047).</summary>
+        /// <summary>A <c>[space=n]</c> tag (MGUI ADR-0050).</summary>
         Space
     }
 
@@ -997,7 +997,7 @@ internal sealed class FormattedTextScanner
         return false;
     }
 
-    /// <summary>The width of a <c>[space=n]</c> tag: 1 to 4 ASCII digits, the first not '0' (MGUI ADR-0047).</summary>
+    /// <summary>The width of a <c>[space=n]</c> tag: 1 to 4 ASCII digits, the first not '0' (MGUI ADR-0050).</summary>
     private static bool TryParseSpaceWidth(ReadOnlySpan<char> Value, out int Width)
     {
         Width = 0;
