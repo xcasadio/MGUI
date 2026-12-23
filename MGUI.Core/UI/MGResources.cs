@@ -129,7 +129,7 @@ public class MGResources
     /// silently break propagation to re-shown windows. The weak link keeps propagation working exactly as long as the child scope is
     /// otherwise reachable, and lets a dropped window subtree be garbage-collected.<para/>
     /// This is a deliberately narrow weak-event (these two subscription points only — see the "pas de weak events generalises" philosophy in
-    /// Docs/input-architecture.md, section "Un seul weak event sanctionne", and Docs/decisions/0001-dynamic-resource-subscription-lifecycle.md).
+    /// Docs/input-architecture.md, section "Deux weak events sanctionnes", and Docs/decisions/0001-dynamic-resource-subscription-lifecycle.md).
     /// Pinned by MGUI.Tests/Input/InputLifetimeRegressionTests.cs and MGUI.Tests/Input/ResourceReferenceLifetimeRegressionTests.cs.</summary>
     private sealed class WeakParentScopeForwarder
     {

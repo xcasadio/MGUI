@@ -3525,14 +3525,9 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
             //  Update-driven re-evaluation cannot.
             OnParentChanged += (sender, e) => SyncBorderHighlightRun();
 
-            SelfOrParentWindow.WindowDataContextChanged += (sender, e) =>
-            {
-                if (DataContextOverride == null)
-                {
-                    NotifyPropertyChanged(nameof(DataContext));
-                    InvokeDataContextChanged();
-                }
-            };
+            var WindowSubscription = new WindowSubscription(this);
+            SelfOrParentWindow.PrepareElementSubscription();
+            SelfOrParentWindow.WindowDataContextChanged += WindowSubscription.OnWindowDataContextChanged;
 
             //  The parent window's effective (scope) theme, not only its explicit Theme field: popups such as context menus and combo box
             //  dropdowns keep no explicit theme and inherit their owner's scope, so the elements built inside them must follow that theme too.
@@ -3557,11 +3552,40 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
             ClipToBounds = true;
             Opacity = 1.0f;
 
-            SelfOrParentWindow.OnWindowPositionChanged += (sender, e) =>
+            SelfOrParentWindow.OnWindowPositionChanged += WindowSubscription.OnWindowPositionChanged;
+        }
+    }
+
+    /// <summary>Listens to the two events every element follows on its <see cref="SelfOrParentWindow"/>, while referencing the element only weakly:
+    /// an element removed from a window that stays open can be collected, together with the data it shows.<para/>
+    /// Once its element is collected a subscription does nothing; <see cref="MGWindow.PrepareElementSubscription"/> removes it from the events.<para/>
+    /// This is a deliberately narrow weak event, see Docs/input-architecture.md and Docs/decisions/0051-elements-and-xaml-do-not-retain-unloaded-code.md.</summary>
+    internal sealed class WindowSubscription
+    {
+        private readonly WeakReference<MGElement> Element;
+
+        public WindowSubscription(MGElement Element)
+        {
+            this.Element = new(Element);
+        }
+
+        public bool IsAlive => Element.TryGetTarget(out _);
+
+        public void OnWindowDataContextChanged(object sender, object e)
+        {
+            if (Element.TryGetTarget(out var Target) && Target.DataContextOverride == null)
             {
-                Point Offset = new(e.NewValue.Left - e.PreviousValue.Left, e.NewValue.Top - e.PreviousValue.Top);
-                TranslateAllBounds(Offset);
-            };
+                Target.NotifyPropertyChanged(nameof(DataContext));
+                Target.InvokeDataContextChanged();
+            }
+        }
+
+        public void OnWindowPositionChanged(object sender, EventArgs<(int Left, int Top)> e)
+        {
+            if (Element.TryGetTarget(out var Target))
+            {
+                Target.TranslateAllBounds(new Point(e.NewValue.Left - e.PreviousValue.Left, e.NewValue.Top - e.PreviousValue.Top));
+            }
         }
     }
 

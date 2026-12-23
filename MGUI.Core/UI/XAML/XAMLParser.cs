@@ -346,7 +346,7 @@ public class XAMLParser
         List<Element> Instances = new();
 
         using var StringReader = new StringReader(XAMLString);
-        var Reader = new XamlXmlReader(StringReader, new XamlXmlReaderSettings { ProvideLineInfo = true });
+        var Reader = new XamlXmlReader(StringReader, new UnloadSafeXamlSchemaContext(), new XamlXmlReaderSettings { ProvideLineInfo = true });
         var WriterSettings = new XamlObjectWriterSettings
         {
             BeforePropertiesHandler = (sender, args) =>
@@ -421,7 +421,8 @@ public class XAMLParser
         {
             var XAMLString = PrepareMarkup(Source, SanitizeXAMLString, ReplaceLinebreakLiterals);
             XamlLoaderDiagnostics.ValidateKnownElementNames(XAMLString, Source, $"{typeof(TDefinition).Name} object definition", Mode);
-            return (TDefinition)XamlServices.Parse(XAMLString);
+            using var StringReader = new StringReader(XAMLString);
+            return (TDefinition)XamlServices.Load(new XamlXmlReader(StringReader, new UnloadSafeXamlSchemaContext()));
         });
     }
 

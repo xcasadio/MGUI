@@ -62,3 +62,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0047 | Inspector property fields keep undo and redo within a text draft | Proposed | 2026-12-19 |
 | ADR-0048 | An animation document is written from element names, with no live element | Accepted | 2026-12-23 |
 | ADR-0049 | The GPU test host leaks no USER object and creates no window at discovery | Accepted | 2026-12-23 |
+| ADR-0051 | A window does not keep its removed elements, and reading XAML does not keep the loaded assemblies | Proposed | 2026-12-23 |

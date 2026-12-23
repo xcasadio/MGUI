@@ -1603,6 +1603,55 @@ public class MGWindow : MGSingleContentHost
         }
     }
 
+    #region Element Subscriptions
+    /// <summary>Below this many element subscriptions, the subscriptions of collected elements are left in place.</summary>
+    private const int MinElementSubscriptionsBeforeSweep = 256;
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
+    private int ElementSubscriptionCount;
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
+    private int ElementSubscriptionSweepThreshold = MinElementSubscriptionsBeforeSweep;
+
+    /// <summary>Called by each new element just before it subscribes to this window through its <see cref="MGElement.WindowSubscription"/>.<para/>
+    /// Each time the number of subscriptions has doubled since the last sweep, the subscriptions of collected elements are removed: a window that often
+    /// recreates its content keeps a bounded number of them, for a constant amortized cost per element.</summary>
+    internal void PrepareElementSubscription()
+    {
+        if (ElementSubscriptionCount >= ElementSubscriptionSweepThreshold)
+        {
+            WindowDataContextChanged = WithoutCollectedElements(WindowDataContextChanged, out _);
+            OnWindowPositionChanged = WithoutCollectedElements(OnWindowPositionChanged, out ElementSubscriptionCount);
+            ElementSubscriptionSweepThreshold = Math.Max(MinElementSubscriptionsBeforeSweep, ElementSubscriptionCount * 2);
+        }
+
+        ElementSubscriptionCount++;
+    }
+
+    /// <summary>Returns the same handlers, in the same order, without those of collected elements.</summary>
+    /// <param name="ElementCount">How many of the returned handlers belong to an element.</param>
+    private static THandler WithoutCollectedElements<THandler>(THandler Handlers, out int ElementCount)
+        where THandler : Delegate
+    {
+        ElementCount = 0;
+        List<Delegate> Kept = new();
+        foreach (var Handler in Handlers?.GetInvocationList() ?? Array.Empty<Delegate>())
+        {
+            if (Handler.Target is WindowSubscription Subscription)
+            {
+                if (!Subscription.IsAlive)
+                {
+                    continue;
+                }
+
+                ElementCount++;
+            }
+
+            Kept.Add(Handler);
+        }
+
+        return (THandler)Delegate.Combine(Kept.ToArray());
+    }
+    #endregion Element Subscriptions
+
     private void RevalidateSizeToContent(bool UpdateImmediately)
     {
         if (RecentSizeToContentSettings.HasValue)
