@@ -29,6 +29,16 @@ MGUI n'est pas une replique WPF : pas de `FlowDocument`, pas de document objet. 
 
 Invariant : la logique clavier partageable est extraite dans `MGUI.Core/UI/TextEditing/MGTextEditingInputHelpers.cs` (`ShouldPreserveTextEntryKey`, `ShouldProcessRepeatedKey`, `IsControlShortcutKey`, `NormalizeEditableCaretIndex`) et la pile undo generique dans `MGTextUndoStack<T>`. `MGTextBox` les consomme via des forwards statiques ; ne pas re-inliner ces helpers dans le controle.
 
+## Coupure des lignes (MGTextBlock)
+
+Trois mises en page coupent le texte et donnent les memes lignes : `MGTextLine.ParseLines` (la reference des tests differentiels), `PlainTextLayout` (texte sans balise) et `FormattedTextLayout` (texte a balises). Les delimiteurs de mots sont l'espace et le tiret, chacun un mot a lui seul ; la tabulation n'est pas un delimiteur.
+
+- Un espace qui ne tient plus a la fin d'une ligne qui contient deja autre chose que des espaces (un caractere ou une image) pend : il reste le dernier caractere de cette ligne, ne compte pas dans sa largeur (alignement, mesure du bloc), et le mot, l'image ou le `[space=n]` suivant ouvre la ligne suivante. Une ligne coupee ne commence donc jamais par un espace (ADR-0051).
+- L'espace qui pend reste un caractere de sa ligne : la table des index d'origine garde une entree par caractere, `MaxVisibleCharacters` et `TextProgress` le comptent a sa place, et le curseur d'un `MGTextBox` se place apres lui en fin de ligne, au-dela de la largeur de la ligne d'au plus la largeur des espaces.
+- Inchanges : les sauts de ligne explicites ; les espaces d'une ligne faite seulement d'espaces (les espaces de tete d'un paragraphe, qui l'indentent et se coupent comme avant, et dont une ligne d'un seul espace est encore retiree avec `IgnoreEmptySpaceLines`) ; les espaces internes et un espace qui tient, compte dans la largeur ; `[space=n]`, qui est une image.
+- Limite : un fond ou un soulignement pose sur un espace qui pend est dessine sur la largeur de cet espace, au-dela de la fin de la ligne.
+- Tests : `MGUI.Tests/Text/WrappedSpaceTests.cs` ; geometrie du curseur figee dans `TextBoxCaretGeometryFrozen`.
+
 ## Geometrie du curseur (TextRenderInfo)
 
 `MGUI.Core/UI/Text/TextRenderInfo.cs` calcule la geometrie que le curseur, la selection et les clics lisent : une `LineRenderInfo` par ligne, une `CharRenderInfo` par caractere (position, largeur, index dans le texte d'origine, index dans le texte analyse). Elle est refaite a chaque changement de texte ou de bornes du bloc interne (ADR-0037).

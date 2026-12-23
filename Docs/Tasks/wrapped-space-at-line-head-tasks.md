@@ -47,9 +47,11 @@ Journal figé `TextBoxCaretGeometryFrozen` recapturé (D3) : 50 des 376 entrées
 
 Scénarios ajoutés (D4) : `textbox-sweep-leading-spaces-{44..132}` (24 entrées), un paragraphe de 67 espaces suivi d'un mot plus large qu'une ligne. Ses lignes ne sont faites que d'espaces, donc rien n'y pend ; une ligne d'un seul espace ignorée est constatée dans la capture aux largeurs 44, 68 et 116 (moteur fractionnaire, celui que lit `TheCorpus_CoversTheCasesThatTheGeometryHasQuirksFor`, qui compte 3 lignes ignorées).
 
-### ⏳ T2. Documentation et validation complète
+### ✅ T2. Documentation et validation complète
 
 Fin : `Docs/text-architecture.md` décrit la coupure sur un espace ; build `MGUI.sln` ; `MGUI.Tests` complet vert, selon les règles de test (ADR-0049).
+
+Fait : section « Coupure des lignes (MGTextBlock) » dans `Docs/text-architecture.md`. Build `MGUI.sln` : 0 erreur. `MGUI.Tests` complet, par groupes de namespace sous le watchdog, un à la fois, sous le verrou de test partagé : 5462 réussis, 0 échec, aucun testhost arrêté.
 
 ## Points ouverts
 
