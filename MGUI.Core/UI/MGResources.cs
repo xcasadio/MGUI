@@ -189,6 +189,7 @@ public class MGResources
         //  TryResolveTextureFromProvider itself marks a name host-resolved AFTER calling this method, so this
         //  never undoes its own bookkeeping.
         _HostResolvedNames?.Remove(Name);
+        NotifyFollowingImages(Name);
         OnTextureAdded?.Invoke(this, (Name, Data));
     }
 
@@ -197,6 +198,7 @@ public class MGResources
         if (_Textures.TryGetValue(Name, out var Data))
         {
             _Textures.Remove(Name);
+            NotifyFollowingImages(Name);
             OnTextureRemoved?.Invoke(this, (Name, Data));
             return true;
         }
@@ -360,6 +362,20 @@ public class MGResources
         else
         {
             return false;
+        }
+    }
+
+    /// <summary>The images that resolve their <see cref="MGImage.SourceName"/> from this scope. Weak, because a scope outlives most of its images (ADR-0050).</summary>
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
+    private readonly WeakElementList<MGImage> _FollowingImages = new();
+
+    internal void AddFollowingImage(MGImage Image) => _FollowingImages.Add(Image);
+
+    private void NotifyFollowingImages(string Name)
+    {
+        foreach (var Image in _FollowingImages)
+        {
+            Image.OnNamedTextureChanged(Name);
         }
     }
 

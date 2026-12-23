@@ -51,7 +51,7 @@ public class MGImage : MGElement
                 NotifyPropertyChanged(nameof(SourceName));
                 if (SourceName != null)
                 {
-                    SubscribeToTextureEventsOnce();
+                    FollowNamedTexturesOnce();
                 }
                 UpdateActualSource();
             }
@@ -59,17 +59,17 @@ public class MGImage : MGElement
     }
 
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
-    private MGResources _SubscribedTextureResources;
+    private bool _FollowsNamedTextures;
 
-    /// <summary>Subscribes to <see cref="MGResources.OnTextureAdded"/>/<see cref="MGResources.OnTextureRemoved"/> at most once
-    /// for this element's lifetime, instead of on every change of <see cref="SourceName"/> (ADR-0016, "SourceName without event churn").</summary>
-    private void SubscribeToTextureEventsOnce()
+    /// <summary>Asks the resource scope of this element to report the named textures it adds and removes (<see cref="OnNamedTextureChanged"/>), at most once
+    /// for this element's lifetime, instead of on every change of <see cref="SourceName"/> (ADR-0016, "SourceName without event churn").
+    /// The scope references this element weakly (ADR-0050).</summary>
+    private void FollowNamedTexturesOnce()
     {
-        if (_SubscribedTextureResources == null && ResolvesTextureNames)
+        if (!_FollowsNamedTextures && ResolvesTextureNames)
         {
-            _SubscribedTextureResources = GetResources();
-            _SubscribedTextureResources.OnTextureAdded += Resources_OnTextureAddedRemoved;
-            _SubscribedTextureResources.OnTextureRemoved += Resources_OnTextureAddedRemoved;
+            _FollowsNamedTextures = true;
+            GetResources().AddFollowingImage(this);
         }
     }
 
@@ -80,9 +80,10 @@ public class MGImage : MGElement
     /// <summary>Whether <see cref="Source"/> feeds <see cref="ActualSource"/> (true), or is ignored by a derived element that supplies its own image (<see cref="MGVideo"/>).</summary>
     protected virtual bool UsesSource => true;
 
-    private void Resources_OnTextureAddedRemoved(object sender, (string Name, MGTextureData Data) e)
+    /// <summary>Called by the resource scope this element follows when it added or removed the texture named <paramref name="Name"/>.</summary>
+    internal void OnNamedTextureChanged(string Name)
     {
-        if (e.Name == SourceName)
+        if (Name == SourceName)
         {
             UpdateActualSource();
         }

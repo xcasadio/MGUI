@@ -69,6 +69,7 @@ public class WindowElementLifetimeTests
                 grid.AddColumn(GridLength.CreateWeightedLength(1));
                 grid.TryAddChild(0, 0, new MGTextBlock(window, "cell"));
                 return grid;
+            case "NamedImage": return new MGImage(window, "NoSuchTexture");
             case "TextBox": return new MGTextBox(window) { Text = "text" };
             case "CheckBox": return new MGCheckBox(window);
             case "Slider": return new MGSlider(window, 0, 10, 5);
@@ -116,7 +117,7 @@ public class WindowElementLifetimeTests
 
     public static TheoryData<string> Kinds => new()
     {
-        "TextBlock", "Subtree", "Grid", "TextBox", "CheckBox", "Slider", "NumericUpDown", "ScrollViewer", "Expander", "TabControl", "ListBox", "ListView",
+        "TextBlock", "Subtree", "Grid", "NamedImage", "TextBox", "CheckBox", "Slider", "NumericUpDown", "ScrollViewer", "Expander", "TabControl", "ListBox", "ListView",
         "TreeView", "ComboBox", "ToolTipHost", "ContextMenuHost", "PropertyGrid", "ColorPicker", "ColorField", "XamlDesigner"
     };
 
