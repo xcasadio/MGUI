@@ -283,9 +283,26 @@ public class WindowNotificationTests
         Assert.Equal(30, HeaderOf(item).PreferredWidth);
         Assert.Equal(31, HeaderOf(item).PreferredHeight);
         Assert.NotSame(wrapper, item.ContentWrapper);
+        Assert.Equal(2, computed);
         Assert.True(menu.TryCloseContextMenu());
         Assert.True(desktop.TryOpenContextMenu(menu, new Point(10, 10)));
-        Assert.Equal(2, computed);
+        Assert.Equal(3, computed);
+    }
+
+    [Fact]
+    public void AnItemRemovedFromAContextMenu_ThenAddedAgainWhileTheMenuOpens_ComputesItsVisibilityForThatOpening()
+    {
+        var (_, desktop, window) = NewWindow();
+        MGContextMenu menu = new(window);
+        menu.AddButton("other", _ => { });
+        MGContextMenuButton item = menu.AddButton("item", _ => { });
+        item.ComputeIsVisible = () => false;
+        Assert.True(menu.Items.Remove(item));
+        menu.ContextMenuOpening += (_, _) => menu.Items.Add(item);
+
+        Assert.True(desktop.TryOpenContextMenu(menu, new Point(10, 10)));
+
+        Assert.Equal(Visibility.Collapsed, item.Visibility);
     }
 
     /// <summary>The file watcher of the designer raises its events on a thread of the pool, where no element may be created: the window lists its elements without a lock.</summary>

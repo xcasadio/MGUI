@@ -122,7 +122,7 @@ public abstract class MGContextMenuItem : MGSingleContentHost
     private int _HeaderSizeVersion;
     private int _ButtonWrapperVersion;
 
-    /// <summary>Subscribes to the events of <see cref="Menu"/>, and applies the changes missed since <see cref="UnfollowMenu"/>. Does nothing if already subscribed.</summary>
+    /// <summary>Subscribes to the events of <see cref="Menu"/>, applies the changes missed since <see cref="UnfollowMenu"/> and evaluates <see cref="ComputeIsVisible"/>. Does nothing if already subscribed.</summary>
     internal void FollowMenu()
     {
         if (_FollowsMenu)
@@ -144,6 +144,9 @@ public abstract class MGContextMenuItem : MGSingleContentHost
         {
             OnMenuButtonWrapperTemplateChanged();
         }
+
+        //  An item added back by a handler of ContextMenuOpening does not receive the opening in progress.
+        RefreshComputedVisibility();
     }
 
     internal void UnfollowMenu()
@@ -161,7 +164,9 @@ public abstract class MGContextMenuItem : MGSingleContentHost
         _ButtonWrapperVersion = Menu.ButtonWrapperVersion;
     }
 
-    private void Menu_ContextMenuOpening(object sender, System.ComponentModel.CancelEventArgs e)
+    private void Menu_ContextMenuOpening(object sender, System.ComponentModel.CancelEventArgs e) => RefreshComputedVisibility();
+
+    private void RefreshComputedVisibility()
     {
         if (ComputeIsVisible != null)
         {
