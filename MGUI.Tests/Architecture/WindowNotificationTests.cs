@@ -287,4 +287,53 @@ public class WindowNotificationTests
         Assert.True(desktop.TryOpenContextMenu(menu, new Point(10, 10)));
         Assert.Equal(2, computed);
     }
+
+    /// <summary>The file watcher of the designer raises its events on a thread of the pool, where no element may be created: the window lists its elements without a lock.</summary>
+    [Fact]
+    public void AChangeOfTheFileOfAXamlDesigner_IsAppliedByItsNextUpdate_NotByTheThreadOfTheWatcher()
+    {
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"mgui-designer-{Guid.NewGuid():N}.xaml");
+        System.IO.File.WriteAllText(path, "<TextBlock Text=\"from file\" />");
+        try
+        {
+            var (runtime, desktop, window) = NewWindow();
+            MGXAMLDesigner designer = new(window);
+            window.SetContent(designer);
+            designer.FromFilePath = path;
+            Assert.True(designer.TabControlComponent.TrySelectTabAtIndex(1));
+            Assert.True(designer.IsReadingInputFromFile);
+            Update(runtime, desktop);
+            MGElement before = designer.MarkupPresenter.Content;
+            int entries = window.FollowingElementEntryCount;
+
+            RaiseChangedFromAnotherThread(designer, path);
+            Assert.Same(before, designer.MarkupPresenter.Content);
+            Assert.Equal(entries, window.FollowingElementEntryCount);
+
+            Update(runtime, desktop);
+            MGElement after = designer.MarkupPresenter.Content;
+            Assert.NotSame(before, after);
+            Update(runtime, desktop);
+            Assert.Same(after, designer.MarkupPresenter.Content);
+
+            designer.FromFileAutoRefreshCheckBox.IsChecked = false;
+            RaiseChangedFromAnotherThread(designer, path);
+            Update(runtime, desktop);
+            Assert.Same(after, designer.MarkupPresenter.Content);
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
+    }
+
+    private static void RaiseChangedFromAnotherThread(MGXAMLDesigner designer, string path)
+    {
+        const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        object watcher = typeof(MGXAMLDesigner).GetProperty("FileWatcher", Flags)!.GetValue(designer)!;
+        System.IO.FileSystemEventArgs args = new(System.IO.WatcherChangeTypes.Changed, System.IO.Path.GetDirectoryName(path)!, System.IO.Path.GetFileName(path));
+        Thread thread = new(() => typeof(System.IO.FileSystemWatcher).GetMethod("OnChanged", Flags)!.Invoke(watcher, new object[] { args }));
+        thread.Start();
+        thread.Join();
+    }
 }
