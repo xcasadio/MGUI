@@ -111,6 +111,10 @@ internal sealed class FormattedTextLayout
     private bool PreviousLineEndsInLinebreak;
     private bool IsTerminated;
 
+    //  The spaces that did not fit at the end of the line being built (ADR-0051): they stay its last characters, do not count in its width, and the next word, image or
+    //  [space=n] opens the next line.
+    private int HangingSpaceCount;
+
     //  The index in the text of the next character that a piece or a line break takes: what the counter of ParseLines (CurrentIndexInOriginalText) is, whether the characters end up in
     //  a line or in a line that is ignored.
     private int OriginalIndex;
@@ -152,6 +156,7 @@ internal sealed class FormattedTextLayout
         HasPreviousLine = false;
         PreviousLineEndsInLinebreak = false;
         IsTerminated = false;
+        HangingSpaceCount = 0;
         OriginalIndex = 0;
 
         if (KeepSource)
@@ -200,7 +205,7 @@ internal sealed class FormattedTextLayout
                 else
                 {
                     var ImgWidth = Run.ImageWidth;
-                    if (CurrentPieceCount > 0 && CommittedRunsWidth + ImgWidth > MaxLineWidth)
+                    if (CurrentPieceCount > 0 && (HangingSpaceCount > 0 || CommittedRunsWidth + ImgWidth > MaxLineWidth))
                     {
                         FlushLine(false);
                     }
@@ -318,9 +323,15 @@ internal sealed class FormattedTextLayout
                 }
             }
 
-            if (ProjectedWidth <= MaxLineWidth)
+            if (HangingSpaceCount == 0 && ProjectedWidth <= MaxLineWidth)
             {
                 CurrentX += CurrentWidth;
+                Position += WordLength;
+            }
+            else if (Text[Position] == ' ' && (HangingSpaceCount > 0 || LineHasContent(Text.Slice(UnwrappedStart, Position - UnwrappedStart))))
+            {
+                //  A space at a soft wrap hangs at the end of the line (ADR-0051)
+                HangingSpaceCount++;
                 Position += WordLength;
             }
             else
@@ -513,6 +524,40 @@ internal sealed class FormattedTextLayout
 
     private static bool IsDelimiter(char Value) => Value == ' ' || Value == '-';
 
+    /// <summary>True when the line being built (its pieces, then <paramref name="Unwrapped"/>, the text of the run not in a piece yet) holds something other than spaces, an image
+    /// included: a space that does not fit on it hangs, while the spaces of a line made only of spaces (the leading spaces of a paragraph) keep wrapping as they always did.</summary>
+    private bool LineHasContent(ReadOnlySpan<char> Unwrapped)
+    {
+        if (ContainsNonSpace(Unwrapped))
+        {
+            return true;
+        }
+
+        for (var i = 0; i < CurrentPieceCount; i++)
+        {
+            var Piece = Pieces[CurrentFirstPiece + i];
+            if ((Piece.RunIndex >= 0 && Runs[Piece.RunIndex].Kind == ScannedRunKind.Image) || ContainsNonSpace(GetPieceText(Piece)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsNonSpace(ReadOnlySpan<char> Text)
+    {
+        for (var i = 0; i < Text.Length; i++)
+        {
+            if (Text[i] != ' ')
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private Vector2 Measure(ReadOnlySpan<char> Text, bool IsBold, bool IsItalic) => Owner.MeasureText(Text, IsBold, IsItalic);
 
     private void EnsureChars(int Length)
@@ -567,6 +612,16 @@ internal sealed class FormattedTextLayout
         float ImageHeight = 0;
         var HasText = false;
         var HasImage = false;
+        //  The hanging spaces are the last characters of the last pieces, all text pieces: their width is taken out, their height kept.
+        var HangingFrom = CurrentPieceCount;
+        var HangingInFirst = 0;
+        for (var Left = HangingSpaceCount; Left > 0 && HangingFrom > 0;)
+        {
+            HangingFrom--;
+            HangingInFirst = Math.Min(Left, Pieces[CurrentFirstPiece + HangingFrom].Length);
+            Left -= HangingInFirst;
+        }
+
         for (var i = 0; i < CurrentPieceCount; i++)
         {
             var Piece = Pieces[CurrentFirstPiece + i];
@@ -589,6 +644,11 @@ internal sealed class FormattedTextLayout
                 {
                     ref var Run = ref Runs[Piece.RunIndex];
                     Size = Measure(GetPieceText(Piece), Run.Settings.IsBold, Run.Settings.IsItalic);
+                    if (HangingSpaceCount > 0 && i >= HangingFrom)
+                    {
+                        var Hanging = i == HangingFrom ? HangingInFirst : Piece.Length;
+                        Size.X = Measure(GetPieceText(Piece).Slice(0, Piece.Length - Hanging), Run.Settings.IsBold, Run.Settings.IsItalic).X;
+                    }
                 }
 
                 TextWidthSum += Size.X;
@@ -621,6 +681,7 @@ internal sealed class FormattedTextLayout
         CurrentCharStart = CharCount;
         CurrentX = 0;
         CommittedRunsWidth = 0;
+        HangingSpaceCount = 0;
     }
 
     /// <summary>Appends to <paramref name="Destination"/> what <see cref="MGTextLine.OriginalCharacterIndices"/> holds for the line at <paramref name="LineIndex"/>: for each character of the line, the index of the

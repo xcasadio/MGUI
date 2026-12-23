@@ -10,6 +10,8 @@ Décision : ADR-0051 (`Proposed`).
 
 - D1. Correction approuvée et lancée par l'auteur (« recommandation OK. corrige MGUI »).
 - D2. Branche `fix/wrapped-space-at-line-head` depuis `develop` (`284a466b`). Ni push, ni merge sur `develop`.
+- D3. Journal figé `TextBoxCaretGeometryFrozen` recapturé (« recommandations OK », point ouvert 1).
+- D4. L'exigence d'une ligne d'un seul espace ignorée dans le corpus du curseur est gardée ; un scénario fait seulement d'espaces est ajouté pour la couvrir (« recommandations OK », point ouvert 2).
 
 ## État des lieux (`284a466b`)
 
@@ -28,7 +30,7 @@ Une tâche à la fois, un commit par tâche, plan mis à jour dans le même comm
 
 Fin : ADR-0051 écrite et indexée, ce plan écrit.
 
-### ⏳ T1. Tests et correction des trois mises en page
+### ✅ T1. Tests et correction des trois mises en page
 
 Tests d'abord, constatés en échec avant la correction : texte coupé sur un espace, deuxième ligne qui commence à x = 0 ; largeur de ligne sans l'espace qui pend ; plusieurs espaces à la coupure ; tabulation ; saut de ligne explicite et espaces de tête d'un paragraphe ; espaces internes ; `MaxVisibleCharacters` à travers la coupure ; `[space=n]` ; les trois mises en page.
 
@@ -36,10 +38,19 @@ Correction : à une coupure automatique, un espace qui ne tient plus sur une lig
 
 Fin : tests verts ; tests différentiels verts ; chaque changement d'un journal figé expliqué (arrêt et rapport avant de le modifier) ; build `MGUI.sln`.
 
+Fait : `MGUI.Tests/Text/WrappedSpaceTests.cs` (24 cas, 22 en échec avant la correction, 24 verts après) ; correction dans `MGTextLine.cs`, `PlainTextLayout.cs` et `FormattedTextLayout.cs` ; tests différentiels et table des index d'origine verts (les trois mises en page donnent les mêmes lignes). Attente écrite de `TextBlockRenderingCorpusTests.WrappedSentence` mise à jour : la deuxième ligne attendue, « ` jumps over the ` », était le défaut ; les lignes sont maintenant « `The quick brown fox ` », « `jumps over the lazy ` », « `dog while the ` », « `sleepy cat watches.` » (largeur et hauteur mesurées inchangées).
+
+Journal figé `TextBoxCaretGeometryFrozen` recapturé (D3) : 50 des 376 entrées changent, en deux groupes.
+
+- 45 entrées dont une ligne coupée commençait par un espace (ou dont une ligne d'un seul espace était ignorée) : l'espace pend maintenant en fin de ligne précédente, aucune ligne coupée ne commence par un espace, et les lignes suivantes se réorganisent (parfois une de moins). `plainblock-sweep-spaces-108` (default, fractional) ; `plainblock-sweep-spaces-44` (default, fractional) ; `plainblock-sweep-spaces-76` (default, fractional) ; `plainblock-wrap-hyphens-60` (fractional) ; `plainblock-wrap-sentence-60` (default) ; `plainblock-wrap-spaces-140` (default) ; `richtextbox-highlighter-sentence-wrap-95` (default, fractional) ; `richtextbox-selection-sentence-wrap-95` (default, fractional) ; `richtextbox-styled-right-sentence-95` (default, fractional) ; `richtextbox-styled-selection-sentence-wrap-95` (default, fractional) ; `richtextbox-styled-sentence-wrap-95` (default, fractional) ; `textbox-selection-sentence-95` (default, fractional) ; `textbox-sweep-sentence-116` (fractional) ; `textbox-sweep-sentence-124` (default) ; `textbox-sweep-sentence-44` (fractional) ; `textbox-sweep-sentence-68` (default) ; `textbox-sweep-sentence-76` (fractional) ; `textbox-sweep-sentence-92` (fractional) ; `textbox-sweep-spaces-100` (default) ; `textbox-sweep-spaces-108` (default, fractional) ; `textbox-sweep-spaces-44` (default, fractional) ; `textbox-sweep-spaces-52` (default, fractional) ; `textbox-sweep-spaces-68` (default) ; `textbox-sweep-spaces-76` (default, fractional) ; `textbox-sweep-spaces-84` (fractional) ; `textbox-wrap-escapes-60` (default, fractional) ; `textbox-wrap-hyphens-60` (fractional) ; `textbox-wrap-sentence-60` (default) ; `textbox-wrap-sentence-95` (default, fractional) ; `textbox-wrap-spaces-140` (default).
+- 5 entrées où seule la hauteur du bloc change, donc sa position verticale : mêmes lignes, mêmes caractères, mêmes positions horizontales. La hauteur vient d'une mesure à une autre largeur (environ 60 px, déduit en simulant la coupure), où un espace ouvrait une ligne. `textbox-wrap-spaces-60`, `textbox-sweep-spaces-60`, `plainblock-wrap-spaces-60`, `plainblock-sweep-spaces-60` (default) ; `textbox-sweep-sentence-84` (fractional).
+
+Scénarios ajoutés (D4) : `textbox-sweep-leading-spaces-{44..132}` (24 entrées), un paragraphe de 67 espaces suivi d'un mot plus large qu'une ligne. Ses lignes ne sont faites que d'espaces, donc rien n'y pend ; une ligne d'un seul espace ignorée est constatée dans la capture aux largeurs 44, 68 et 116 (moteur fractionnaire, celui que lit `TheCorpus_CoversTheCasesThatTheGeometryHasQuirksFor`, qui compte 3 lignes ignorées).
+
 ### ⏳ T2. Documentation et validation complète
 
 Fin : `Docs/text-architecture.md` décrit la coupure sur un espace ; build `MGUI.sln` ; `MGUI.Tests` complet vert, selon les règles de test (ADR-0049).
 
 ## Points ouverts
 
-Aucun.
+Aucun. Les deux points de T1 (journal figé, couverture d'une ligne d'un seul espace ignorée) ont été tranchés par l'auteur le 2026-12-23 (D3, D4).

@@ -166,17 +166,17 @@ public class TextBlockRenderingCorpusTests
             runs: new[] { new ExpectedRun("The quick brown fox jumps over the lazy dog while the sleepy cat watches.") },
             lines: new[]
             {
-                new ExpectedLine("The quick brown fox", 114),
-                new ExpectedLine(" jumps over the ", 96),
-                new ExpectedLine("lazy dog while the ", 114),
+                new ExpectedLine("The quick brown fox ", 114),
+                new ExpectedLine("jumps over the lazy ", 114),
+                new ExpectedLine("dog while the ", 84),
                 new ExpectedLine("sleepy cat watches.", 114)
             },
             measuredWidth: 114, measuredHeight: 54,
             draws: new[]
             {
-                new ExpectedDraw("The quick brown fox", 1, 73),
-                new ExpectedDraw(" jumps over the ", 1, 87),
-                new ExpectedDraw("lazy dog while the ", 1, 101),
+                new ExpectedDraw("The quick brown fox ", 1, 73),
+                new ExpectedDraw("jumps over the lazy ", 1, 87),
+                new ExpectedDraw("dog while the ", 1, 101),
                 new ExpectedDraw("sleepy cat watches.", 1, 115)
             });
     }

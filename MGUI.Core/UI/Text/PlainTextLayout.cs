@@ -91,6 +91,9 @@ internal sealed class PlainTextLayout
     private bool PreviousLineEndsInLinebreak;
     private bool IsTerminated;
 
+    //  The spaces that did not fit at the end of the line being built (ADR-0051): they stay its last characters, do not count in its width, and the next word opens the next line.
+    private int HangingSpaceCount;
+
     //  The index in the text of the next character that a piece or a line break takes: what the counter of ParseLines (CurrentIndexInOriginalText) is, whether the characters end up in
     //  a line or in a line that is ignored.
     private int OriginalIndex;
@@ -137,6 +140,7 @@ internal sealed class PlainTextLayout
         HasPreviousLine = false;
         PreviousLineEndsInLinebreak = false;
         IsTerminated = false;
+        HangingSpaceCount = 0;
         OriginalIndex = 0;
 
         if (KeepSource)
@@ -227,9 +231,15 @@ internal sealed class PlainTextLayout
             var Candidate = Run.Slice(UnwrappedStart, Position + WordLength - UnwrappedStart);
             float ProjectedWidth = CommittedRunsWidth + Measure(Candidate).X;
 
-            if (ProjectedWidth <= MaxLineWidth)
+            if (HangingSpaceCount == 0 && ProjectedWidth <= MaxLineWidth)
             {
                 CurrentX += CurrentWidth;
+                Position += WordLength;
+            }
+            else if (Word[0] == ' ' && (HangingSpaceCount > 0 || LineHasContent(Run.Slice(UnwrappedStart, Position - UnwrappedStart))))
+            {
+                //  A space at a soft wrap hangs at the end of the line (ADR-0051)
+                HangingSpaceCount++;
                 Position += WordLength;
             }
             else
@@ -347,6 +357,39 @@ internal sealed class PlainTextLayout
 
     private static bool IsDelimiter(char Value) => Value == ' ' || Value == '-';
 
+    /// <summary>True when the line being built (its pieces, then <paramref name="Unwrapped"/>, the text of the run not in a piece yet) holds something other than spaces: a space that
+    /// does not fit on it hangs, while the spaces of a line made only of spaces (the leading spaces of a paragraph) keep wrapping as they always did.</summary>
+    private bool LineHasContent(ReadOnlySpan<char> Unwrapped)
+    {
+        if (ContainsNonSpace(Unwrapped))
+        {
+            return true;
+        }
+
+        for (var i = 0; i < CurrentPieceCount; i++)
+        {
+            if (ContainsNonSpace(GetPieceText(Pieces[CurrentFirstPiece + i])))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsNonSpace(ReadOnlySpan<char> Text)
+    {
+        for (var i = 0; i < Text.Length; i++)
+        {
+            if (Text[i] != ' ')
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private Vector2 Measure(ReadOnlySpan<char> Text) => Owner.MeasureText(Text, IsBold, IsItalic);
 
     private void AddPiece(ReadOnlySpan<char> Text, bool WithSuffix)
@@ -379,11 +422,27 @@ internal sealed class PlainTextLayout
 
         double WidthSum = 0;
         float TextHeight = 0;
+        //  The hanging spaces are the last characters of the last pieces: their width is taken out, their height kept.
+        var HangingFrom = CurrentPieceCount;
+        var HangingInFirst = 0;
+        for (var Left = HangingSpaceCount; Left > 0 && HangingFrom > 0;)
+        {
+            HangingFrom--;
+            HangingInFirst = Math.Min(Left, Pieces[CurrentFirstPiece + HangingFrom].Length);
+            Left -= HangingInFirst;
+        }
+
         for (var i = 0; i < CurrentPieceCount; i++)
         {
             var Piece = Pieces[CurrentFirstPiece + i];
             //  An empty piece belongs to the empty run of an empty line, whose settings are not those of the text.
             var Size = Piece.Length == 0 ? Vector2.Zero : Measure(GetPieceText(Piece));
+            if (HangingSpaceCount > 0 && i >= HangingFrom && Piece.Length > 0)
+            {
+                var Hanging = i == HangingFrom ? HangingInFirst : Piece.Length;
+                Size.X = Measure(GetPieceText(Piece).Slice(0, Piece.Length - Hanging)).X;
+            }
+
             WidthSum += Size.X;
             TextHeight = i == 0 ? Size.Y : Math.Max(TextHeight, Size.Y);
         }
@@ -411,6 +470,7 @@ internal sealed class PlainTextLayout
         CurrentCharStart = CharCount;
         CurrentX = 0;
         CommittedRunsWidth = 0;
+        HangingSpaceCount = 0;
     }
 
     /// <summary>Appends to <paramref name="Destination"/> what <see cref="MGTextLine.OriginalCharacterIndices"/> holds for the line at <paramref name="LineIndex"/>: for each character of the line, the index of the

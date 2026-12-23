@@ -289,8 +289,26 @@ public record class MGTextLine
         float CommittedRunsWidth = 0;
         List<int> CurrentIndicesMap = new();
         var CurrentIndexInOriginalText = 0;
+        // The spaces that did not fit at the end of CurrentLine (ADR-0051): they stay its last characters, do not count in its width, and the next word, image
+        // or [space=n] opens the next line.
+        var HangingSpaceCount = 0;
 
         MGTextLine PreviousLine = null;
+
+        // True when the line being built holds something other than spaces: a space that does not fit on it hangs, while the spaces of a line made only
+        // of spaces (the leading spaces of a paragraph) keep wrapping as they always did.
+        bool LineHasContent(StringBuilder Unwrapped)
+        {
+            for (var i = 0; i < Unwrapped.Length; i++)
+            {
+                if (Unwrapped[i] != ' ')
+                {
+                    return true;
+                }
+            }
+
+            return CurrentLine.Any(x => x.RunType == TextRunType.Image || (x is MGTextRunText Text && Text.Text.Any(c => c != ' ')));
+        }
 
         bool FlushLine(out MGTextLine Line, bool EndsInLinebreakCharacter, int LineBreakCharacterCount = 1)
         {
@@ -318,6 +336,16 @@ public record class MGTextLine
             // measurement after kerning adjustments.
             var TextRunSizes = CurrentLine.Where(x => x.RunType == TextRunType.Text).Cast<MGTextRunText>()
                 .Select(x => Measurer.MeasureText(x.Text, x.Settings.IsBold, x.Settings.IsItalic)).ToList();
+
+            // The hanging spaces are the last characters of the line's last text runs: their width is taken out, their height kept.
+            var HangingLeft = HangingSpaceCount;
+            for (var i = TextRunSizes.Count - 1; i >= 0 && HangingLeft > 0; i--)
+            {
+                var HangingRun = CurrentLine.Where(x => x.RunType == TextRunType.Text).Cast<MGTextRunText>().ElementAt(i);
+                var Trimmed = Math.Min(HangingLeft, HangingRun.Text.Length);
+                TextRunSizes[i] = new Vector2(Measurer.MeasureText(HangingRun.Text.Substring(0, HangingRun.Text.Length - Trimmed), HangingRun.Settings.IsBold, HangingRun.Settings.IsItalic).X, TextRunSizes[i].Y);
+                HangingLeft -= Trimmed;
+            }
             var ImageRunSizes = CurrentLine.Where(x => x.RunType == TextRunType.Image).Cast<MGTextRunImage>()
                 .Select(x => new Vector2(x.TargetWidth, x.TargetHeight)).ToList();
 
@@ -332,6 +360,7 @@ public record class MGTextLine
             CurrentIndicesMap.Clear();
             CurrentX = 0;
             CommittedRunsWidth = 0;
+            HangingSpaceCount = 0;
 
             var IsIgnoreable = IgnoreEmptySpaceLines && PreviousLine != null && !PreviousLine.EndsInLinebreakCharacter &&
                                Line.Runs.Count == 1 && Line.Runs.First() is MGTextRunText TextRun && TextRun.Text == " ";
@@ -368,7 +397,7 @@ public record class MGTextLine
                 else
                 {
                     var ImgWidth = ImageRun.TargetWidth;
-                    if (CurrentLine.Any() && CommittedRunsWidth + ImgWidth > MaxLineWidth && FlushLine(out Line, false))
+                    if (CurrentLine.Any() && (HangingSpaceCount > 0 || CommittedRunsWidth + ImgWidth > MaxLineWidth) && FlushLine(out Line, false))
                     {
                         yield return Line;
                     }
@@ -441,7 +470,7 @@ public record class MGTextLine
                             }
                         }
 
-                        if (ProjectedWidth <= MaxLineWidth)
+                        if (HangingSpaceCount == 0 && ProjectedWidth <= MaxLineWidth)
                         {
                             UnwrappedText.Append(Current.Text);
                             foreach (char c in Current.Text)
@@ -450,6 +479,16 @@ public record class MGTextLine
                                 CurrentIndexInOriginalText++;
                             }
                             CurrentX += CurrentWidth;
+
+                            Run.RemainingWords.RemoveAt(0);
+                        }
+                        else if (Current.Text == " " && (HangingSpaceCount > 0 || LineHasContent(UnwrappedText)))
+                        {
+                            // A space at a soft wrap hangs at the end of the line (ADR-0051)
+                            UnwrappedText.Append(Current.Text);
+                            CurrentIndicesMap.Add(CurrentIndexInOriginalText);
+                            CurrentIndexInOriginalText++;
+                            HangingSpaceCount++;
 
                             Run.RemainingWords.RemoveAt(0);
                         }

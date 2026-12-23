@@ -194,6 +194,7 @@ public class TextBoxCaretGeometryTests
     private const string CarriageReturns = "a\r\nb\r\n\r\nc";
     private const string Escapes = "a[b]c \\d [e] \\\\ [[x";
     private const string Hyphens = "well-known multi-part-word list-";
+    private static readonly string LeadingSpaces = new string(' ', 67) + "supercalifragilisticexpialidocious";
 
     internal static List<Scenario> BuildScenarios()
     {
@@ -218,6 +219,13 @@ public class TextBoxCaretGeometryTests
         {
             result.Add(new Scenario($"textbox-sweep-spaces-{width}", BoxKind.TextBox, Spaces, width, true));
             result.Add(new Scenario($"textbox-sweep-sentence-{width}", BoxKind.TextBox, "aaaa bbbb cccc dddd eeee ffff gggg", width, true));
+        }
+
+        //  A paragraph that starts with more spaces than a line holds, then a word wider than a line: its lines are made only of spaces, so the spaces do not hang (ADR-0051), and at some width a line holds exactly
+        //  one space, the whitespace line that wrapping ignores.
+        for (int width = 44; width <= 132; width += 8)
+        {
+            result.Add(new Scenario($"textbox-sweep-leading-spaces-{width}", BoxKind.TextBox, LeadingSpaces, width, true));
         }
 
         foreach (var (label, text) in new[] { ("one-line", OneLine), ("multi", Multi), ("sentence", Sentence), ("empty-lines", EmptyLines), ("escapes", Escapes), ("empty", "") })
