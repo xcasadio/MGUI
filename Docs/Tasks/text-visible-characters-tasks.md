@@ -30,11 +30,13 @@ Une tâche à la fois, un commit par tâche, plan mis à jour dans le même comm
 
 Fin : ADR-0047 écrite et indexée, ce plan écrit.
 
-### ⏳ T1. `MGTextBlock.MaxVisibleCharacters`
+### ✅ T1. `MGTextBlock.MaxVisibleCharacters`
 
 Propriété `int?` (null par défaut) ; `DrawSelf` prend le plus petit des deux comptes et passe aux trois chemins de dessin un booléen « dessin limité » à la place de `TextProgress.HasValue`. Notification de propriété, aucune invalidation de mise en page.
 
 Fin : tests dans `MGUI.Tests` (texte simple et formaté) : n caractères exactement, positions des caractères dessinés identiques pour toute limite, `null` = tout, limite négative = rien, plus petit des deux avec `TextProgress`, aucune remise en page ; build de `MGUI.sln` et tests verts.
+
+Fait : `MGUI.Tests/Text/TextBlockMaxVisibleCharactersTests.cs` (11 cas, texte simple et formaté, chemin courant et chemin historique). Build `MGUI.sln` : 0 erreur ; `MGUI.Tests` : 5390 réussis, 0 échec.
 
 ### ⏳ T2. Balise `[space=n]`
 

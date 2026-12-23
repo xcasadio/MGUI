@@ -745,6 +745,30 @@ public class MGTextBlock : MGElement, ITextMeasurer
     }
 
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
+    private int? _MaxVisibleCharacters;
+    /// <summary>The largest number of characters drawn, a whole number (MGUI ADR-0047), the model of <c>TMP_Text.maxVisibleCharacters</c>.<br/>
+    /// If <see langword="null"/>, it sets no limit. A negative value draws no character.<para/>
+    /// The characters are those <see cref="TextProgress"/> counts: the characters of the text runs, neither the tags, nor the line breaks, nor the images.
+    /// With <see cref="TextProgress"/> set too, the smaller count is drawn. Only the drawing changes: the text keeps the layout of its whole content,
+    /// so a character drawn stays where it is whatever the limit, and setting it invalidates no layout.<para/>
+    /// Default value: <see langword="null"/></summary>
+    public int? MaxVisibleCharacters
+    {
+        get => _MaxVisibleCharacters;
+        set
+        {
+            if (_MaxVisibleCharacters != value)
+            {
+                _MaxVisibleCharacters = value;
+                NotifyPropertyChanged(nameof(MaxVisibleCharacters));
+            }
+        }
+    }
+
+    /// <summary>True when <see cref="DrawSelf"/> may stop before the end of the text: <see cref="TextProgress"/> or <see cref="MaxVisibleCharacters"/> is set.</summary>
+    private bool IsDrawLimited => TextProgress.HasValue || _MaxVisibleCharacters.HasValue;
+
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     private TextRevealRun _TextRevealAnimation;
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     private bool _IsApplyingAnimatedTextProgress;
@@ -2044,6 +2068,10 @@ public class MGTextBlock : MGElement, ITextMeasurer
         ToolTipBounds.Clear();
 
         var RemainingCharacters = TextProgress.HasValue ? (int)(TextProgress.Value * NumCharacters) : NumCharacters;
+        if (MaxVisibleCharacters is int MaxVisible)
+        {
+            RemainingCharacters = Math.Min(RemainingCharacters, Math.Max(0, MaxVisible));
+        }
 
         var padding = ResolvedPadding;
         var paddedBounds = GetPaddedLayoutBounds(LayoutBounds);
@@ -2097,7 +2125,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
                     var Foreground = (TextRun.Settings.Foreground ?? DefaultForeground) * ActualOpacity;
 
                     var ActualText = TextRun.Text;
-                    if (TextProgress.HasValue && RemainingCharacters < TextRun.Text.Length)
+                    if (IsDrawLimited && RemainingCharacters < TextRun.Text.Length)
                     {
                         ActualText = TextRun.Text.Substring(0, RemainingCharacters);
                     }
@@ -2148,7 +2176,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
                     CurrentX += TextSize.X;
 
                     RemainingCharacters -= ActualText.Length;
-                    if (TextProgress.HasValue && RemainingCharacters <= 0)
+                    if (IsDrawLimited && RemainingCharacters <= 0)
                     {
                         break;
                     }
@@ -2177,7 +2205,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
 
             CurrentY += Line.LineTotalHeight + EffectiveLinePadding;
 
-            if (TextProgress.HasValue && RemainingCharacters <= 0)
+            if (IsDrawLimited && RemainingCharacters <= 0)
             {
                 break;
             }
@@ -2267,7 +2295,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
                     var Foreground = (RunSettings.Foreground ?? DefaultForeground) * ActualOpacity;
 
                     var ActualText = Layout.GetPieceText(Piece);
-                    if (TextProgress.HasValue && RemainingCharacters < Piece.Length)
+                    if (IsDrawLimited && RemainingCharacters < Piece.Length)
                     {
                         ActualText = ActualText.Slice(0, RemainingCharacters);
                     }
@@ -2317,7 +2345,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
                     CurrentX += TextSize.X;
 
                     RemainingCharacters -= ActualText.Length;
-                    if (TextProgress.HasValue && RemainingCharacters <= 0)
+                    if (IsDrawLimited && RemainingCharacters <= 0)
                     {
                         break;
                     }
@@ -2342,7 +2370,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
 
             CurrentY += Line.TotalHeight + EffectiveLinePadding;
 
-            if (TextProgress.HasValue && RemainingCharacters <= 0)
+            if (IsDrawLimited && RemainingCharacters <= 0)
             {
                 break;
             }
@@ -2384,7 +2412,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
                 var Foreground = (RunSettings.Foreground ?? DefaultForeground) * ActualOpacity;
 
                 var ActualText = PlainLines.GetPieceText(Piece);
-                if (TextProgress.HasValue && RemainingCharacters < Piece.Length)
+                if (IsDrawLimited && RemainingCharacters < Piece.Length)
                 {
                     ActualText = ActualText.Slice(0, RemainingCharacters);
                 }
@@ -2421,7 +2449,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
                 CurrentX += TextSize.X;
 
                 RemainingCharacters -= ActualText.Length;
-                if (TextProgress.HasValue && RemainingCharacters <= 0)
+                if (IsDrawLimited && RemainingCharacters <= 0)
                 {
                     break;
                 }
@@ -2429,7 +2457,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
 
             CurrentY += Line.TotalHeight + EffectiveLinePadding;
 
-            if (TextProgress.HasValue && RemainingCharacters <= 0)
+            if (IsDrawLimited && RemainingCharacters <= 0)
             {
                 break;
             }
