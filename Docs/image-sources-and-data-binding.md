@@ -21,8 +21,10 @@ An `MGImage` (`MGUI.Core/UI/MGImage.cs`) resolves its picture in this order, the
    "Two known limits" below for the practical consequence).
 
 Step 2's fallback, when no scope already has the name, asks the desktop-root `MGResources.AssetProvider.TryResolveImage`
-once, caches the result at the root scope, and never asks again for a name it could not resolve. `SourceName`
-subscribes to `MGResources.OnTextureAdded`/`OnTextureRemoved` once per image, not on every `SourceName` change.
+once, caches the result at the root scope, and never asks again for a name it could not resolve. An image registers
+once with its nearest scope, not on every `SourceName` change; the scope reports to it the named textures it adds and
+removes, just before it raises `OnTextureAdded`/`OnTextureRemoved`, and references it weakly: an image dropped by the
+application is collected even though its scope lives on (ADR-0050).
 
 ```xml
 <Image SourceName="sprite:hero" Width="64" Height="64" Stretch="Uniform" />
