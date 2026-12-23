@@ -375,6 +375,60 @@ public class AnimationSerializerTests
         Assert.Contains("Nope.Unregistered", ex.Message);
     }
 
+    public static TheoryData<UIAnimation, string> UnreadableLeaves => new()
+    {
+        { new UIPropertyAnimation<float>(UIBuiltInAnimationTargets.Paths.RenderTransformTranslation) { To = 1f }, "expects 'Vector2'" },
+        { new UIPropertyAnimation<DateTime>(UIBuiltInAnimationTargets.Paths.Opacity), "DateTime" },
+        { new UIKeyFrameAnimation<float>(UIBuiltInAnimationTargets.Paths.Opacity) { Track = { { 0f, 0f }, { 0.5f, 1f } } }, "offset 1" },
+    };
+
+    [Theory]
+    [MemberData(nameof(UnreadableLeaves), DisableDiscoveryEnumeration = true)]
+    public void Serialize_WithElementNames_RejectsALeafTheReadRefuses_NamingTheNode(UIAnimation leaf, string reason)
+    {
+        UISequenceAnimation tree = new UISequenceAnimation()
+            .AppendDelay(TimeSpan.FromMilliseconds(10))
+            .Append(new UISequenceAnimation().Append(leaf));
+
+        var ex = Assert.Throws<InvalidOperationException>(
+            () => UIAnimationSerializer.Serialize(tree, new Dictionary<UIAnimation, string> { [leaf] = "logo" }));
+        Assert.StartsWith("root/1/0", ex.Message);
+        Assert.Contains(reason, ex.Message);
+    }
+
+    [Fact]
+    public void Serialize_WithElementNames_RejectsAnActiveNode()
+    {
+        AnimationTestScene scene = AnimationTestScene.Build();
+        UIPropertyAnimation<float> live = new(UIBuiltInAnimationTargets.Paths.Opacity) { To = 1f, Duration = TimeSpan.FromMilliseconds(100) };
+        scene.Top.Animations.Start(live);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => UIAnimationSerializer.Serialize(live, new Dictionary<UIAnimation, string>()));
+        Assert.StartsWith("root: ", ex.Message);
+        Assert.Contains("active", ex.Message);
+    }
+
+    private sealed class SameNameComparer : IEqualityComparer<UIAnimation>
+    {
+        public bool Equals(UIAnimation x, UIAnimation y) => x?.Name == y?.Name;
+        public int GetHashCode(UIAnimation obj) => obj.Name?.GetHashCode() ?? 0;
+    }
+
+    [Fact]
+    public void Serialize_WithElementNames_ComparesNodesByReference_WhateverTheComparer()
+    {
+        UIPropertyAnimation<float> named = new(UIBuiltInAnimationTargets.Paths.Opacity) { To = 1f, Name = "fade" };
+        UIPropertyAnimation<float> other = new(UIBuiltInAnimationTargets.Paths.Opacity) { To = 0f, Name = "fade" };
+        UISequenceAnimation tree = new UISequenceAnimation().Append(new UISequenceAnimation().Append(named).Append(other));
+
+        string json = UIAnimationSerializer.Serialize(tree, new Dictionary<UIAnimation, string>(new SameNameComparer()) { [named] = "logo" });
+
+        AnimationTestScene scene = AnimationTestScene.Build();
+        var group = (UISequenceAnimation)((UISequenceAnimation)UIAnimationSerializer.Deserialize(json, _ => scene.Top)).Children[0];
+        Assert.Same(scene.Top, group.Children[0].Owner);
+        Assert.Null(group.Children[1].Owner);
+    }
+
     [Fact]
     public void Serialize_WithElementNames_Null_Throws()
     {

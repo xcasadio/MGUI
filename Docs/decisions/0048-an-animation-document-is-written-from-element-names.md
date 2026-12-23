@@ -14,8 +14,10 @@
 
 - `UIAnimationSerializer.Serialize(UIAnimation, IReadOnlyDictionary<UIAnimation, string>)` writes the same document, the caller naming the
   element of each node. A node that is not in the dictionary has no `element`, so it targets the element of its parent.
-- Both overloads share one private traversal, so the checks and the JSON are the same.
-- The overload refuses a blank name, a node with a preset owner, and a key that is not a node of the tree.
+- Both overloads share one private traversal, so the JSON and the checks of the first overload are the same.
+- The overload refuses a blank name, a node with a preset owner, and a key that is not a node of the tree. It also reads
+  each leaf back with the code of `Deserialize`, so a value type the target does not hold or an invalid track is refused when written.
+  The first overload keeps its behaviour: it writes such a leaf, and the read refuses it.
 - Rejected:
   - a public write of the DTOs: the caller would format the values and the easing names itself, without the checks;
   - a public `UIAnimation.ElementName`: a second source of truth, next to `Owner`, for the element a node targets;

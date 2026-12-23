@@ -73,7 +73,7 @@ public static class UIAnimationSerializer
             throw new ArgumentNullException(nameof(nameOf));
         }
 
-        return SerializeDocument(animation, (node, path) =>
+        return ToJson(BuildDocument(animation, (node, path) =>
         {
             if (node.Owner == null)
             {
@@ -88,19 +88,20 @@ public static class UIAnimationSerializer
             }
 
             return name;
-        });
+        }));
     }
 
     /// <summary>Serializes <paramref name="animation"/> and every descendant to JSON with no live element: a tool builds the tree with the
     /// public animation types and names the element each node targets (ADR-0048). The document is the one
     /// <see cref="Serialize(UIAnimation, Func{MGElement, string})"/> writes for the same tree preset on elements of those names.</summary>
     /// <param name="animation">The root of the tree. Must be <see cref="UIAnimationState.Stopped"/>, like every descendant.</param>
-    /// <param name="elementNames">The name of the element a node targets, by node (compared by reference); a node that is not in it
-    /// targets the element of its parent.</param>
+    /// <param name="elementNames">The name of the element a node targets, by node (compared by reference, whatever the comparer of the
+    /// dictionary); a node that is not in it targets the element of its parent.</param>
     /// <exception cref="ArgumentNullException"><paramref name="animation"/> or <paramref name="elementNames"/> is null.</exception>
     /// <exception cref="InvalidOperationException">A node is refused for a reason listed on
     /// <see cref="Serialize(UIAnimation, Func{MGElement, string})"/>; has a blank name; or has a preset owner (<see cref="UIAnimation.Owner"/>),
-    /// which this overload cannot name. The message names the offending node by its path in the tree. Or a key of
+    /// which this overload cannot name; or is a leaf <see cref="Deserialize"/> would refuse (a value type its target does not hold or that has
+    /// no format, an invalid track). The message names the offending node by its path in the tree. Or a key of
     /// <paramref name="elementNames"/> is not a node of the tree.</exception>
     public static string Serialize(UIAnimation animation, IReadOnlyDictionary<UIAnimation, string> elementNames)
     {
@@ -114,10 +115,19 @@ public static class UIAnimationSerializer
             throw new ArgumentNullException(nameof(elementNames));
         }
 
+        Dictionary<UIAnimation, string> names = new(ReferenceEqualityComparer.Instance);
+        foreach (var (node, name) in elementNames)
+        {
+            names[node] = name;
+        }
+
         HashSet<UIAnimation> visited = new(ReferenceEqualityComparer.Instance);
-        var json = SerializeDocument(animation, (node, path) =>
+        var currentPath = "root";
+
+        string ElementNameOf(UIAnimation node, string path)
         {
             visited.Add(node);
+            currentPath = path;
             if (node.Owner != null)
             {
                 throw new InvalidOperationException(
@@ -125,7 +135,7 @@ public static class UIAnimationSerializer
                     "or serialize a preset tree with nameOf.");
             }
 
-            if (!elementNames.TryGetValue(node, out var name))
+            if (!names.TryGetValue(node, out var name))
             {
                 return null;
             }
@@ -136,9 +146,20 @@ public static class UIAnimationSerializer
             }
 
             return name;
-        });
+        }
 
-        foreach (var (node, name) in elementNames)
+        UIAnimationDocumentDto document;
+        try
+        {
+            document = BuildDocument(animation, ElementNameOf);
+        }
+        catch (NotSupportedException ex)
+        {
+            // A value type with no format: a leaf is written right after its name is asked for, so currentPath is its path.
+            throw new InvalidOperationException($"{currentPath}: {ex.Message}", ex);
+        }
+
+        foreach (var (node, name) in names)
         {
             if (!visited.Contains(node))
             {
@@ -147,7 +168,8 @@ public static class UIAnimationSerializer
             }
         }
 
-        return json;
+        RequireReadable(document.Root, "root");
+        return ToJson(document);
     }
 
     /// <summary>Deserializes a document: the root of the tree it describes, unbound unless its own <c>element</c> resolves (then preset
@@ -195,14 +217,32 @@ public static class UIAnimationSerializer
 
     /// <summary>The traversal both overloads share.</summary>
     /// <param name="elementNameOf">The element name of a node, given the node and its path in the tree; null when it names none.</param>
-    private static string SerializeDocument(UIAnimation animation, Func<UIAnimation, string, string> elementNameOf)
-    {
-        UIAnimationDocumentDto dto = new()
+    private static UIAnimationDocumentDto BuildDocument(UIAnimation animation, Func<UIAnimation, string, string> elementNameOf)
+        => new()
         {
             Version = CurrentVersion,
             Root = SerializeNode(animation, elementNameOf, "root"),
         };
-        return JsonSerializer.Serialize(dto, UIKeyFrameSerializer.JsonOptions);
+
+    private static string ToJson(UIAnimationDocumentDto document) => JsonSerializer.Serialize(document, UIKeyFrameSerializer.JsonOptions);
+
+    /// <summary>Reads every leaf back with the code of <see cref="Deserialize"/>, so a document it would refuse is refused when written.</summary>
+    private static void RequireReadable(UIAnimationNodeDto node, string path)
+    {
+        switch (node.Kind)
+        {
+            case "Property":
+                DeserializeProperty(node, path);
+                break;
+            case "KeyFrames":
+                DeserializeKeyFrames(node, path);
+                break;
+        }
+
+        for (var i = 0; i < (node.Children?.Count ?? 0); i++)
+        {
+            RequireReadable(node.Children[i], $"{path}/{i}");
+        }
     }
 
     private static UIAnimationNodeDto SerializeNode(UIAnimation node, Func<UIAnimation, string, string> elementNameOf, string path)
