@@ -14,7 +14,7 @@ How modern engines do it: Unity TextMeshPro has `TMP_Text.maxVisibleCharacters` 
 
 ## Decision
 
-- `MGTextBlock.MaxVisibleCharacters` (`int?`, null by default): when set, at most that many characters are drawn, through the same truncation as `TextProgress`; with both set, the smaller count wins. A negative value draws none. It changes only the drawing: no layout, no measure is invalidated.
+- `MGTextBlock.MaxVisibleCharacters` (`int?`, null by default): when set, at most that many characters are drawn, through the same truncation as `TextProgress`; with both set, the smaller count wins. A negative value draws none. It changes only the drawing: no layout, no measure is invalidated. A limit of 0 or less on a text that has characters draws nothing at all, not even an image before the first character; a limit that covers every character draws the whole text, images after the last character included, exactly as no limit does. A run that the limit cuts is drawn from a slice of its text, never a new string, on every drawing path (the legacy loop over `Lines` included). `TextProgress` keeps its own behaviour.
 - `[space=n]`, n a whole number from 1 to 9999, adds a horizontal space of n layout pixels, the unit of an image width. It is an image run with no texture and no height, so it is measured, wrapped and drawn (as nothing) like an image, counts no character, and carries the tooltip and the action in force. It has no closing tag. Any other value (0, a sign, a decimal, more than four digits) is not a tag and is read as text, as every malformed tag is (ADR-0030). Both pipelines read it.
 
 ## Consequences
