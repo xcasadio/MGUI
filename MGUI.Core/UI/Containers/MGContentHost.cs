@@ -615,11 +615,19 @@ public abstract partial class MGContentHost
     //  Whether a host type draws its children without going through GetChildren(), by runtime type: true when the type does not override
     //  GetChildren() below the base host that implements it (MGSingleContentHost or MGMultiContentHost), so that the children that GetChildren() would
     //  enumerate are exactly the ones the base host holds. The answer is looked up once per host instance (at its first draw) and read from a field after.
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, bool> DrawsChildrenDirectlyByType = new();
+    //  The type is held weakly: a host type that a plugin declares does not keep the plugin loaded.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Type, object> DrawsChildrenDirectlyByType = new();
 
     internal static bool DrawsChildrenDirectly(Type hostType, Type baseHostType)
-        => DrawsChildrenDirectlyByType.GetOrAdd(hostType, static (type, baseType) =>
-            type.GetMethod(nameof(GetChildren), Type.EmptyTypes)?.DeclaringType == baseType, baseHostType);
+    {
+        if (!DrawsChildrenDirectlyByType.TryGetValue(hostType, out var drawsDirectly))
+        {
+            drawsDirectly = hostType.GetMethod(nameof(GetChildren), Type.EmptyTypes)?.DeclaringType == baseHostType;
+            DrawsChildrenDirectlyByType.TryAdd(hostType, drawsDirectly);
+        }
+
+        return (bool)drawsDirectly;
+    }
 }
 
 public abstract partial class MGSingleContentHost
