@@ -366,9 +366,11 @@ public class MGInspector : MGSingleContentHost
     }
 
     /// <summary>Forgets the pooled editors whose type belongs to an unloadable assembly, or is generic over a type of one: the new rows did not
-    /// reuse them, and keeping them would keep a plugin loaded for as long as the inspector lives.</summary>
+    /// reuse them, and keeping them would keep a plugin loaded for as long as the inspector lives. The desktop lets go of them too: their popup is
+    /// closed and the keyboard focus they hold is cleared. The editors that stay in the pool keep the focus.</summary>
     private void DropUnloadableEditorsFromPool()
     {
+        List<IInspectorValueEditor> dropped = null;
         foreach (var (factory, pool) in _EditorPool)
         {
             if (pool.Count > 0 && pool.Peek().GetType().IsCollectible)
@@ -378,8 +380,16 @@ public class MGInspector : MGSingleContentHost
                     _EditorFactories.Remove(editor);
                 }
 
+                (dropped ??= new()).AddRange(pool);
                 _EditorPool.Remove(factory);
             }
+        }
+
+        // After the loop: closing a popup or clearing the focus calls handlers of the host.
+        for (var index = 0; index < dropped?.Count; index++)
+        {
+            (dropped[index] as IInspectorPopupOwner)?.ClosePopup();
+            GetDesktop().ForgetKeyboardFocusWithin(dropped[index].Element);
         }
     }
 

@@ -39,3 +39,9 @@ internal interface IInspectorInputErrorSource
 {
     Action InputErrorChanged { set; }
 }
+
+/// <summary>An editor that may have a popup open in the window when the inspector drops it.</summary>
+internal interface IInspectorPopupOwner
+{
+    void ClosePopup();
+}

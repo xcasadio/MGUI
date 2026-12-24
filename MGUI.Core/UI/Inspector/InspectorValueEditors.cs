@@ -509,7 +509,7 @@ public sealed class InspectorStringEditor : InspectorValueEditor<string>
 }
 
 /// <summary>A drop-down list of the values of an enumeration, in declaration order; a name that repeats the value of an earlier one is left out.</summary>
-public sealed class InspectorEnumEditor<T> : InspectorValueEditor<T>
+public sealed class InspectorEnumEditor<T> : InspectorValueEditor<T>, IInspectorPopupOwner
     where T : struct, Enum
 {
     private static readonly T[] Values = GetDeclaredValues();
@@ -557,6 +557,8 @@ public sealed class InspectorEnumEditor<T> : InspectorValueEditor<T>
 
     public override MGElement Element => _ComboBox;
     public MGComboBox<T> ComboBox => _ComboBox;
+
+    void IInspectorPopupOwner.ClosePopup() => _ComboBox.IsDropdownOpen = false;
 
     protected override void Show(T value) => Select(IndexOf(value));
     protected override void ShowMixed() => Select(-1);
