@@ -434,9 +434,19 @@ public class MGInspector : MGSingleContentHost
                 if (!_Rows.TryGetValue(node, out var row))
                 {
                     row = new InspectorRow(this, node);
-                    row.ApplyTheme(GetTheme().PropertyGrid);
-                    row.ApplyLabelColumnWidth(_EffectiveLabelColumnWidth, _IndentWidth);
-                    row.Refresh(true);
+                    try
+                    {
+                        row.ApplyTheme(GetTheme().PropertyGrid);
+                        row.ApplyLabelColumnWidth(_EffectiveLabelColumnWidth, _IndentWidth);
+                        row.Refresh(true);
+                    }
+                    catch
+                    {
+                        // A getter of the host threw: no row list knows this row yet, so nothing else would release its editor.
+                        row.Release();
+                        throw;
+                    }
+
                     _Rows.Add(node, row);
                 }
 
