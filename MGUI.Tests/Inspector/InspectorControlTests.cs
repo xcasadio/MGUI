@@ -178,6 +178,42 @@ public class InspectorControlTests
     }
 
     [Fact]
+    public void Labels_Draw_Their_Name_As_Written_And_Are_Bold_Through_The_Text_Block()
+    {
+        OverridableProperty property = new();
+        InspectorBuilder builder = new();
+        var category = builder.Category("Surface", "Surface [2]");
+        category.Property("Albedo", property, "Albedo [b]");
+        category.Header("Note", "[color=Red]Note");
+        var harness = Create(builder.Build());
+
+        void AssertLabel(string id, string text, bool isBold)
+        {
+            harness.Frame();
+            var label = harness.Row(id).Label;
+            GraphNoOpDrawTransaction transaction = new(harness.Runtime, DrawSettings.Default);
+            label.DrawSelf(new ElementDrawArgs(new DrawBaseArgs(TimeSpan.Zero, transaction, 1f),
+                new VisualState(PrimaryVisualState.Normal, SecondaryVisualState.None), Point.Zero), label.LayoutBounds);
+
+            //  The drawn pieces put back together: the whole name, and nothing else (no tag).
+            Assert.Equal(text, string.Concat(transaction.DrawTextCalls.Select(x => x.Text)));
+            Assert.Equal(isBold, label.IsBold);
+        }
+
+        AssertLabel("Surface/Albedo", "Albedo [b]", false);
+
+        property.TrySetValue("Red");
+        harness.Inspector.RefreshValues();
+        AssertLabel("Surface/Albedo", "Albedo [b]", true);
+
+        property.ResetToDefault();
+        harness.Inspector.RefreshValues();
+        AssertLabel("Surface/Albedo", "Albedo [b]", false);
+        AssertLabel("Surface", "Surface [2]", true);
+        AssertLabel("Surface/Note", "[color=Red]Note", true);
+    }
+
+    [Fact]
     public void Themes_Without_Inspector_Settings_Keep_The_Cell_Borders()
     {
         var harness = Create(BuildTree(new Values()), MGTheme.BuiltInTheme.Dark_Blue);

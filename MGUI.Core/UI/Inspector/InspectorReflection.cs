@@ -19,7 +19,8 @@ public sealed class InspectorReflectionOptions
 {
     public static readonly InspectorReflectionOptions Default = new();
 
-    private readonly Dictionary<Type, InspectorReflection.ReflectedMember[]> _Cache = new();
+    // Weak keys: reading a type of a plugin does not keep the plugin loaded.
+    private readonly ConditionalWeakTable<Type, InspectorReflection.ReflectedMember[]> _Cache = new();
 
     /// <summary>Category of a property without <see cref="CategoryAttribute"/>.</summary>
     public string DefaultCategory { get; init; } = "Misc";

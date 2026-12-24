@@ -62,5 +62,6 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0047 | Inspector property fields keep undo and redo within a text draft | Proposed | 2026-12-19 |
 | ADR-0048 | An animation document is written from element names, with no live element | Accepted | 2026-12-23 |
 | ADR-0049 | The GPU test host leaks no USER object and creates no window at discovery | Accepted | 2026-12-23 |
-| ADR-0050 | A text block draws a whole number of characters, and a fixed space | Proposed | 2026-12-23 |
+| ADR-0050 | A window notifies its elements through weak references | Proposed | 2026-12-23 |
 | ADR-0051 | A space at a soft wrap hangs at the end of the line | Proposed | 2026-12-23 |
+| ADR-0052 | A text block draws a whole number of characters, and a fixed space | Proposed | 2026-12-23 |

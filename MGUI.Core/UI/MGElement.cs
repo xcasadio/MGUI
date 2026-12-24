@@ -3525,14 +3525,9 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
             //  Update-driven re-evaluation cannot.
             OnParentChanged += (sender, e) => SyncBorderHighlightRun();
 
-            SelfOrParentWindow.WindowDataContextChanged += (sender, e) =>
-            {
-                if (DataContextOverride == null)
-                {
-                    NotifyPropertyChanged(nameof(DataContext));
-                    InvokeDataContextChanged();
-                }
-            };
+            //  ADR-0050: the window notifies its elements itself and references them weakly. A subscription to its events here would keep every
+            //  element ever created for it, and all that the element references, alive for as long as the window.
+            SelfOrParentWindow.AddFollowingElement(this);
 
             //  The parent window's effective (scope) theme, not only its explicit Theme field: popups such as context menus and combo box
             //  dropdowns keep no explicit theme and inherit their owner's scope, so the elements built inside them must follow that theme too.
@@ -3556,14 +3551,29 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
             IsHitTestVisible = true;
             ClipToBounds = true;
             Opacity = 1.0f;
-
-            SelfOrParentWindow.OnWindowPositionChanged += (sender, e) =>
-            {
-                Point Offset = new(e.NewValue.Left - e.PreviousValue.Left, e.NewValue.Top - e.PreviousValue.Top);
-                TranslateAllBounds(Offset);
-            };
         }
     }
+
+    #region Window notifications
+    //  Called by a window on every living element created for it, attached to its tree or not, in the order they were created, just before the matching public event of the
+    //  window (ADR-0050). A window also follows its parent window: Source tells which of the two changed.
+
+    /// <summary>Called when the <see cref="MGWindow.WindowDataContext"/> of <paramref name="Source"/> changed.</summary>
+    internal virtual void OnWindowDataContextChanged(MGWindow Source)
+    {
+        if (DataContextOverride == null)
+        {
+            NotifyPropertyChanged(nameof(DataContext));
+            InvokeDataContextChanged();
+        }
+    }
+
+    /// <summary>Called when <paramref name="Source"/> moved by <paramref name="Offset"/>.</summary>
+    internal virtual void OnWindowMoved(MGWindow Source, Point Offset) => TranslateAllBounds(Offset);
+
+    /// <summary>Called when the <see cref="MGWindow.Scale"/> of <paramref name="Source"/> changed.</summary>
+    internal virtual void OnWindowScaleChanged(MGWindow Source) { }
+    #endregion Window notifications
 
     public override string ToString() => string.IsNullOrEmpty(Name) ?
         $"{ElementType}: {GetType().Name} ({RenderBounds})" :

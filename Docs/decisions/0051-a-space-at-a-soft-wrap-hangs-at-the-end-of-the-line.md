@@ -8,7 +8,7 @@
 
 - Three layouts wrap text and must give the same lines: `MGTextLine.ParseLines` (the reference of the differential tests), `PlainTextLayout` and `FormattedTextLayout`. A space and a hyphen are each a word of their own; a tab is not a delimiter, it belongs to the word around it.
 - When a space no longer fits at the end of a line, the line is closed before it, and the space, which fits on a line alone, opens the next line (`MGTextLine.cs:444-473`, `PlainTextLayout.cs:230-253`, `FormattedTextLayout.cs:321-344`). When the next word fits with it, that line is drawn one space to the right. Only a line made of a single space is removed, and only with `IgnoreEmptySpaceLines`.
-- The lines feed the drawing (aligned by the line width), the caret and selection geometry of `MGTextBox` (`TextRenderInfo`, one entry of the original index table per character, ADR-0037), and `MaxVisibleCharacters` and `TextProgress`, which count the characters of the drawn pieces (ADR-0050).
+- The lines feed the drawing (aligned by the line width), the caret and selection geometry of `MGTextBox` (`TextRenderInfo`, one entry of the original index table per character, ADR-0037), and `MaxVisibleCharacters` and `TextProgress`, which count the characters of the drawn pieces (ADR-0052).
 
 How modern engines do it: Unity TextMeshPro hangs or drops the whitespace at a soft wrap; Godot's text server trims it at the break. Neither draws it at the head of the next line.
 

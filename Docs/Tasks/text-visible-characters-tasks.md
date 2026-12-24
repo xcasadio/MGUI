@@ -7,7 +7,7 @@ Un hôte (la boîte de dialogue de CasaEngine) révèle un texte caractère par 
 - une limite **entière** de caractères dessinés par `MGTextBlock`, sans changer la mise en page (le modèle de `TMP_Text.maxVisibleCharacters` et de `RichTextLabel.visible_characters`) ;
 - une balise `[space=n]` d'espace horizontal fixe (le modèle de `<space>` de TextMeshPro).
 
-Décision : ADR-0050 (`Proposed`).
+Décision : ADR-0052 (`Proposed`).
 
 ## Décisions de l'auteur (2026-12-23)
 
@@ -26,9 +26,9 @@ Décision : ADR-0050 (`Proposed`).
 
 Une tâche à la fois, un commit par tâche, plan mis à jour dans le même commit.
 
-### ✅ T0. ADR-0050 et ce plan
+### ✅ T0. ADR-0052 et ce plan
 
-Fin : ADR-0050 écrite et indexée, ce plan écrit.
+Fin : ADR-0052 écrite et indexée, ce plan écrit.
 
 ### ✅ T1. `MGTextBlock.MaxVisibleCharacters`
 
@@ -50,7 +50,7 @@ Fait : `MGUI.Tests/Text/FormattedTextSpaceTagTests.cs` (13 cas) et 24 textes `[s
 
 Constats de la revue indépendante du changement CasaEngine : avec `MaxVisibleCharacters = 0`, une image avant le premier caractère était dessinée ; une limite égale au nombre de caractères ne dessinait pas l'image après le dernier, contrairement à `null` ; le chemin historique (boucle sur `Lines`) construisait une sous-chaîne à chaque dessin d'un run coupé.
 
-Fait : `DrawSelf` ne dessine rien quand `MaxVisibleCharacters` vaut 0 ou moins sur un texte qui a des caractères ; une limite qui couvre tous les caractères ne limite plus le dessin ; le run coupé du chemin historique est mesuré et dessiné depuis une tranche (`ReadOnlySpan<char>`), un run entier garde les surcharges `string`. `TextProgress` garde son comportement (journal figé de `TextRevealDifferentialTests` inchangé). Tests : `TextBlockMaxVisibleCharactersTests` (5 cas ajoutés, en échec avant, verts après). Build `MGUI.sln` et `MGUI.Tests` verts. ADR-0050 précisée.
+Fait : `DrawSelf` ne dessine rien quand `MaxVisibleCharacters` vaut 0 ou moins sur un texte qui a des caractères ; une limite qui couvre tous les caractères ne limite plus le dessin ; le run coupé du chemin historique est mesuré et dessiné depuis une tranche (`ReadOnlySpan<char>`), un run entier garde les surcharges `string`. `TextProgress` garde son comportement (journal figé de `TextRevealDifferentialTests` inchangé). Tests : `TextBlockMaxVisibleCharactersTests` (5 cas ajoutés, en échec avant, verts après). Build `MGUI.sln` et `MGUI.Tests` verts. ADR-0052 précisée.
 
 ## Points ouverts
 

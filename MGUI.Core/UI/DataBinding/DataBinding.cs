@@ -762,26 +762,8 @@ public sealed class DataBinding : IDisposable, ITypeDescriptorContext
         }
     }
 
-    private static readonly ConcurrentDictionary<Type, Dictionary<Type, bool>> CachedIsAssignable = new();
-    private static bool IsAssignable(Type From, Type To)
-    {
-        if (From == null || To == null)
-        {
-            return false;
-        }
-
-        var CanAssignByType = CachedIsAssignable.GetOrAdd(From, _ => new Dictionary<Type, bool>());
-
-        lock (CanAssignByType)
-        {
-            if (!CanAssignByType.TryGetValue(To, out var CanAssign))
-            {
-                CanAssign = From.IsAssignableTo(To);
-                CanAssignByType.Add(To, CanAssign);
-            }
-            return CanAssign;
-        }
-    }
+    //  Not cached here: the runtime has its own cast cache, faster than a dictionary lookup, and it does not keep a type of a plugin loaded.
+    private static bool IsAssignable(Type From, Type To) => From != null && To != null && From.IsAssignableTo(To);
 
     static DataBinding()
     {

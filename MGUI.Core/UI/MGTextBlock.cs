@@ -746,7 +746,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
 
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     private int? _MaxVisibleCharacters;
-    /// <summary>The largest number of characters drawn, a whole number (MGUI ADR-0050), the model of <c>TMP_Text.maxVisibleCharacters</c>.<br/>
+    /// <summary>The largest number of characters drawn, a whole number (MGUI ADR-0052), the model of <c>TMP_Text.maxVisibleCharacters</c>.<br/>
     /// If <see langword="null"/>, it sets no limit. A negative value draws no character.<para/>
     /// The characters are those <see cref="TextProgress"/> counts: the characters of the text runs, neither the tags, nor the line breaks, nor the images.
     /// With <see cref="TextProgress"/> set too, the smaller count is drawn. Only the drawing changes: the text keeps the layout of its whole content,

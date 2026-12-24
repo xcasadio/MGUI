@@ -24,7 +24,7 @@ internal static class FormattedTextCorpus
         "[bg=Red]x[/bg] y", "[background=Red 1,2,3,4]x[/background]", "[bg=Red 2]x[/bg]", "[bg=Red|Blue]x[/bg]", "[bg=Red|Blue|Green|Yellow]x[/bg]", "[bg=Blue -2,4]word[/bg]",
         "[shadow=Black]x[/shadow] y", "[s=Red 1 2]x[/s]", "[shadow=Red 1,2]x[/shadow]", "[shadow=Red -1 -2]x[/shadow]", "[shadow=#00000080 2 2]x[/shadow]",
         "[img=Icon]", "[img=Icon 5x0]", "[img=Icon 0x7]", "[img=Icon 16x16]", "[image=Icon 8,12]", "[img=Icon 0x0]", "[img=Missing]", "[img=Icon 5 6]x", "text [img=Icon 16x16] text", "[IMG=Icon 7X9]",
-        //  Fixed spaces (MGUI ADR-0050): valid, then not tags
+        //  Fixed spaces (MGUI ADR-0052): valid, then not tags
         "a[space=12]b", "[space=1]x", "x[SPACE=9999]", "[tt=T]a[space=8]b[/tt]", "[action=A][space=4][/action]x", "a [space=30] b that wraps around [space=200] the line",
         "[space=0]x", "[space=05]x", "[space=12345]x", "[space=-3]x", "[space=1.5]x", "[space=]x", "[space]x", "[/space]x", "[space=12 ]x", "[space=Ù£]x", "[spaces=3]x", "[space=3",
         "[tt=Info]tip[/tt] text", "[tooltip=Name with spaces]x[/tooltip]", "[TT=Upper]x[/TT]", "[action=Click]act[/action]", "[command=Go]x[/command]", "[ACTION=Up]x[/ACTION]",

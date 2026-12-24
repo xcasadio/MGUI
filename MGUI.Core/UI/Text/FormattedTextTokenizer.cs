@@ -59,7 +59,7 @@ public enum FTTokenType
 
     LineBreak,
 
-    /// <summary>The type of a <c>[space=n]</c> tag (MGUI ADR-0050). Last of the enumeration, so no other value moves.</summary>
+    /// <summary>The type of a <c>[space=n]</c> tag (MGUI ADR-0052). Last of the enumeration, so no other value moves.</summary>
     SpaceOpenTagType,
     /// <summary>The width of a <c>[space=n]</c> tag, a whole number from 1 to 9999.</summary>
     SpaceValue
@@ -423,7 +423,7 @@ public class FTTokenizer
 
     //  The name to reference the texture by, followed by an optional target size X Y
     //  EX: "[img=Gold.png 32x16]" would reference a texture by name="Gold.png", and draw it with Width=32, Height=16
-    /// <summary>The width of a <c>[space=n]</c> tag: 1 to 4 ASCII digits, no leading zero (MGUI ADR-0050).</summary>
+    /// <summary>The width of a <c>[space=n]</c> tag: 1 to 4 ASCII digits, no leading zero (MGUI ADR-0052).</summary>
     private const string SpaceValuePattern = "[1-9][0-9]{0,3}";
 
     /// <summary>The width of the value of a <c>[space=n]</c> tag, the '=' included.</summary>

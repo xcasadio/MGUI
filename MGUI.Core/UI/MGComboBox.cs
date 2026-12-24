@@ -849,11 +849,6 @@ public class MGComboBox<TItemType> : MGSingleContentHost, INavigationTargetVisib
             CanChangeContent = false;
             DefaultControlTemplateName = MGControlTemplateCatalog.ComboBoxTemplateName;
 
-            SelfOrParentWindow.ScaleChanged += (sender, e) =>
-            {
-                Dropdown.Scale = e.NewValue;
-            };
-
             DropdownItemTemplate = item => MGControlTemplateCatalog.CreateDefaultComboBoxDropdownItem(this, item);
             SelectedItemTemplate = item => MGControlTemplateCatalog.CreateDefaultComboBoxSelectedItemContent(Window, item);
 
@@ -894,6 +889,12 @@ public class MGComboBox<TItemType> : MGSingleContentHost, INavigationTargetVisib
                 item.Element.IsSelected = ReferenceEquals(item.Element, highlighted);
             }
         }
+    }
+
+    internal override void OnWindowScaleChanged(MGWindow Source)
+    {
+        base.OnWindowScaleChanged(Source);
+        Dropdown.Scale = Source.Scale;
     }
 
     void INavigationTargetVisibilityHandler.EnsureNavigationTargetVisible()

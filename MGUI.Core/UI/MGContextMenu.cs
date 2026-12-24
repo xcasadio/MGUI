@@ -268,6 +268,7 @@ public class MGContextMenu : MGWindow, IContextMenuHost
             {
                 _ButtonWrapperTemplate = value;
                 NotifyPropertyChanged(nameof(ButtonWrapperTemplate));
+                ButtonWrapperVersion++;
                 ButtonWrapperTemplateChanged?.Invoke(this, EventArgs.Empty);
             }
         }
@@ -275,12 +276,16 @@ public class MGContextMenu : MGWindow, IContextMenuHost
 
     public event EventHandler<EventArgs> ButtonWrapperTemplateChanged;
 
+    /// <summary>Incremented before each <see cref="ButtonWrapperTemplateChanged"/>, so that an item added back knows whether it missed one.</summary>
+    internal int ButtonWrapperVersion { get; private set; }
+
     protected internal override void OnThemeChanged(MGTheme PreviousTheme, MGTheme CurrentTheme)
     {
         base.OnThemeChanged(PreviousTheme, CurrentTheme);
 
         if (CurrentTheme != null && ButtonWrapperTemplate == CreateDefaultDropdownButton)
         {
+            ButtonWrapperVersion++;
             ButtonWrapperTemplateChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -447,12 +452,16 @@ public class MGContextMenu : MGWindow, IContextMenuHost
                 var Previous = HeaderSize;
                 _HeaderSize = value;
                 NotifyPropertyChanged(nameof(HeaderSize));
+                HeaderSizeVersion++;
                 HeaderSizeChanged?.Invoke(this, new(Previous, HeaderSize));
             }
         }
     }
 
     public event EventHandler<EventArgs<Size>> HeaderSizeChanged;
+
+    /// <summary>Incremented before each <see cref="HeaderSizeChanged"/>, so that an item added back knows whether it missed one.</summary>
+    internal int HeaderSizeVersion { get; private set; }
 
     #region Nested Menu
 
@@ -794,6 +803,7 @@ public class MGContextMenu : MGWindow, IContextMenuHost
                                     RadioButton.OnToggled += MenuItem_ItemRadioSelected;
                                 }
 
+                                Item.FollowMenu();
                                 ItemsPanel.TryInsertChild(Index, Item);
                                 Index++;
                             }
@@ -819,6 +829,7 @@ public class MGContextMenu : MGWindow, IContextMenuHost
                                     RadioButton.OnToggled -= MenuItem_ItemRadioSelected;
                                     UnregisterRadioItem(RadioButton);
                                 }
+                                Item.UnfollowMenu();
                                 ItemsPanel.TryRemoveChild(Item);
                             }
                         }
@@ -844,6 +855,7 @@ public class MGContextMenu : MGWindow, IContextMenuHost
                                     RadioButton.OnToggled -= MenuItem_ItemRadioSelected;
                                     UnregisterRadioItem(RadioButton);
                                 }
+                                Item.UnfollowMenu();
                                 ItemsPanel.TryRemoveChild(Item);
                             }
                         }
@@ -866,6 +878,7 @@ public class MGContextMenu : MGWindow, IContextMenuHost
                                     RadioButton.OnToggled += MenuItem_ItemRadioSelected;
                                 }
 
+                                Item.FollowMenu();
                                 ItemsPanel.TryInsertChild(Index, Item);
                                 Index++;
                             }
@@ -910,18 +923,6 @@ public class MGContextMenu : MGWindow, IContextMenuHost
                 //  If the ContextMenu is its own root-level window, draw the submenu immediately after we're done drawing this ContextMenu
                 //  (from the end-of-draw hook below, for the same reason).
                 _DrawsSubmenusAtItsOwnEndDraw = true;
-            }
-
-            //  Spaghetti logic for cases where you nest a ContextMenu directly inside of a Window,
-            //  rather than making this ContextMenu be its own root-level Window content via Element.ContextMenu
-            if (ParentWindow != null && ParentWindow.ElementType != MGElementType.ContextMenu)
-            {
-                ParentWindow.OnWindowPositionChanged += (sender, e) =>
-                {
-                    var PreviousPosition = LayoutBounds.TopLeft();
-                    Point Offset = new(e.NewValue.Left - e.PreviousValue.Left, e.NewValue.Top - e.PreviousValue.Top);
-                    InvokeWindowPositionChanged(PreviousPosition, PreviousPosition + Offset);
-                };
             }
 
             SubmenuOpened += (sender, e) =>
@@ -972,6 +973,19 @@ public class MGContextMenu : MGWindow, IContextMenuHost
     {
         base.BeginUpdateContentsInternal(UA);
         ActiveContextMenu?.Update(UA.AsZeroOffset());
+    }
+
+    internal override void OnWindowMoved(MGWindow Source, Point Offset)
+    {
+        base.OnWindowMoved(Source, Offset);
+
+        //  Spaghetti logic for cases where you nest a ContextMenu directly inside of a Window,
+        //  rather than making this ContextMenu be its own root-level Window content via Element.ContextMenu
+        if (Source != this && Source.ElementType != MGElementType.ContextMenu)
+        {
+            var PreviousPosition = LayoutBounds.TopLeft();
+            InvokeWindowPositionChanged(PreviousPosition, PreviousPosition + Offset);
+        }
     }
 
     internal override void EndDrawInternal(ElementDrawArgs DA)

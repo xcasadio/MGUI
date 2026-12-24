@@ -365,6 +365,34 @@ public class MGInspector : MGSingleContentHost
         }
     }
 
+    /// <summary>Forgets the pooled editors whose type belongs to an unloadable assembly, or is generic over a type of one: the new rows did not
+    /// reuse them, and keeping them would keep a plugin loaded for as long as the inspector lives. The desktop lets go of them too: their popup is
+    /// closed and the keyboard focus they hold is cleared. The editors that stay in the pool keep the focus.</summary>
+    private void DropUnloadableEditorsFromPool()
+    {
+        List<IInspectorValueEditor> dropped = null;
+        foreach (var (factory, pool) in _EditorPool)
+        {
+            if (pool.Count > 0 && pool.Peek().GetType().IsCollectible)
+            {
+                foreach (var editor in pool)
+                {
+                    _EditorFactories.Remove(editor);
+                }
+
+                (dropped ??= new()).AddRange(pool);
+                _EditorPool.Remove(factory);
+            }
+        }
+
+        // After the loop: closing a popup or clearing the focus calls handlers of the host.
+        for (var index = 0; index < dropped?.Count; index++)
+        {
+            (dropped[index] as IInspectorPopupOwner)?.ClosePopup();
+            GetDesktop().ForgetKeyboardFocusWithin(dropped[index].Element);
+        }
+    }
+
     /// <summary>Number of editors kept for reuse. For tests.</summary>
     internal int PooledEditorCount
     {
@@ -416,9 +444,25 @@ public class MGInspector : MGSingleContentHost
                 if (!_Rows.TryGetValue(node, out var row))
                 {
                     row = new InspectorRow(this, node);
-                    row.ApplyTheme(GetTheme().PropertyGrid);
-                    row.ApplyLabelColumnWidth(_EffectiveLabelColumnWidth, _IndentWidth);
-                    row.Refresh(true);
+                    try
+                    {
+                        row.ApplyTheme(GetTheme().PropertyGrid);
+                        row.ApplyLabelColumnWidth(_EffectiveLabelColumnWidth, _IndentWidth);
+                        row.Refresh(true);
+                    }
+                    catch
+                    {
+                        // A getter of the host threw: no row list knows this row yet, so nothing else would release its editor.
+                        if (row.Editor != null)
+                        {
+                            // It may be the reserved editor: in the pool, it must not carry the focus to another property.
+                            GetDesktop().ForgetKeyboardFocusWithin(row.Editor.Element);
+                        }
+
+                        row.Release();
+                        throw;
+                    }
+
                     _Rows.Add(node, row);
                 }
 
@@ -456,6 +500,7 @@ public class MGInspector : MGSingleContentHost
             }
 
             ReleaseRows();
+            _RowsPanel.ForgetVisibleChildren();
             change();
             RebuildVisibleRows();
         }
@@ -472,6 +517,7 @@ public class MGInspector : MGSingleContentHost
                 ReturnValueEditorToPool(unmatched.Editor);
             }
 
+            DropUnloadableEditorsFromPool();
             _IsReplacingRows = false;
         }
     }
@@ -566,13 +612,17 @@ public class MGInspector : MGSingleContentHost
     private sealed class InspectorRowsPanel : MGStackPanel
     {
         private readonly MGInspector _Owner;
-        private readonly List<MGElement> _VisibleChildren = new();
+        private List<MGElement> _VisibleChildren = new();
 
         public InspectorRowsPanel(MGInspector owner, MGWindow window)
             : base(window, Orientation.Vertical)
         {
             _Owner = owner;
         }
+
+        /// <summary>Lets go of the rows of the previous tree, which the list would keep for as long as the viewport stays empty. A new list: an update
+        /// that replaces the tree may still be enumerating the old one.</summary>
+        public void ForgetVisibleChildren() => _VisibleChildren = new();
 
         public override IReadOnlyList<MGElement> GetVisualTreeChildren(bool IncludeInactive, bool IncludeActive)
         {

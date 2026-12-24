@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using MGUI.Core.UI;
 using MGUI.Core.UI.DataBinding;
 using MGUI.Core.UI.Styling;
@@ -384,9 +385,10 @@ public class DataBindingAllocationTests
             => (TCache)typeof(TypedAccessorCache).GetField(FieldName, BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
 
         static Dictionary<(Type, string), TValue> OwnEntries<TValue>(string FieldName)
-            => GetCache<ConcurrentDictionary<(Type, string), TValue>>(FieldName)
-                .Where(Entry => Entry.Key.Item1 == typeof(AllocationViewModel) || Entry.Key.Item1 == typeof(PlainTarget))
-                .ToDictionary(Entry => Entry.Key, Entry => Entry.Value);
+            => GetCache<ConditionalWeakTable<Type, ConcurrentDictionary<string, TValue>>>(FieldName)
+                .Where(Entry => Entry.Key == typeof(AllocationViewModel) || Entry.Key == typeof(PlainTarget))
+                .SelectMany(Entry => Entry.Value, (Entry, Accessor) => (Type: Entry.Key, Accessor))
+                .ToDictionary(Entry => (Entry.Type, Entry.Accessor.Key), Entry => Entry.Accessor.Value);
 
         //  CopyCache is keyed by (getter, setter): its own entries are those built from one of this test's own
         //  getters or setters.

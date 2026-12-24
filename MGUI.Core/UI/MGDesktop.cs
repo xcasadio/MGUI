@@ -1168,6 +1168,29 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
     internal void ClearQueuedFocusedKeyboardHandler() => _QueuedFocusedKeyboardHandler = null;
     internal void ClearFocusedKeyboardHandler() => FocusedKeyboardHandler = null;
 
+    /// <summary>Clears the focus, the queued focus and the focus history entries that point at <paramref name="root"/> or inside it, for a subtree
+    /// that left its window for good.</summary>
+    internal void ForgetKeyboardFocusWithin(MGElement root)
+    {
+        if (QueuedFocusedKeyboardHandler != null && root.IsSelfOrAncestorOf(QueuedFocusedKeyboardHandler))
+        {
+            ClearQueuedFocusedKeyboardHandler();
+        }
+
+        foreach (var (window, element) in State.WindowFocusHistory)
+        {
+            if (root.IsSelfOrAncestorOf(element))
+            {
+                State.WindowFocusHistory.Remove(window);
+            }
+        }
+
+        if (FocusedKeyboardHandler != null && root.IsSelfOrAncestorOf(FocusedKeyboardHandler))
+        {
+            ClearFocusedKeyboardHandler();
+        }
+    }
+
     private void SanitizeKeyboardFocusState()
     {
         if (QueuedFocusedKeyboardHandler != null && !CanElementReceiveKeyboardInput(QueuedFocusedKeyboardHandler))

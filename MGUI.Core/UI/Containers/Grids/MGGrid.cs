@@ -1099,25 +1099,26 @@ public class MGGrid : MGMultiContentHost
 
             SelectionMode = GridSelectionMode.None;
             CurrentSelection = null;
+        }
+    }
 
-            Window.OnWindowPositionChanged += (sender, e) =>
-            {
-                Point Offset = new(e.NewValue.Left - e.PreviousValue.Left, e.NewValue.Top - e.PreviousValue.Top);
-                foreach (var Column in Columns)
-                {
-                    Column.Left += Offset.X;
-                }
+    internal override void OnWindowMoved(MGWindow Source, Point Offset)
+    {
+        base.OnWindowMoved(Source, Offset);
 
-                foreach (var Row in Rows)
-                {
-                    Row.Top += Offset.Y;
-                }
+        foreach (var Column in Columns)
+        {
+            Column.Left += Offset.X;
+        }
 
-                foreach (var KVP in _CellBounds.ToList())
-                {
-                    _CellBounds[KVP.Key] = KVP.Value.GetTranslated(Offset);
-                }
-            };
+        foreach (var Row in Rows)
+        {
+            Row.Top += Offset.Y;
+        }
+
+        foreach (var KVP in _CellBounds.ToList())
+        {
+            _CellBounds[KVP.Key] = KVP.Value.GetTranslated(Offset);
         }
     }
 

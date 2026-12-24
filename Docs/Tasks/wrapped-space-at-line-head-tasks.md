@@ -19,7 +19,7 @@ Décision : ADR-0051 (`Proposed`).
 - Les délimiteurs de mots sont l'espace et le tiret, chacun un mot à lui seul (`SplitAndKeepDelimiters`, `MGTextLine.cs:139` ; `GetWordLength` des deux mises en page). La tabulation n'est pas un délimiteur : elle fait partie du mot qui la contient.
 - Cause : quand la largeur projetée de la ligne avec l'espace dépasse la largeur disponible (`MGTextLine.cs:444`), la ligne est fermée avant l'espace (`:464`), puis l'espace, qui tient seul sur une ligne (`:471`), est mis en tête de la ligne suivante (`:473`). Si le mot suivant tient avec lui, la ligne suivante commence par cet espace. Même code dans `PlainTextLayout.cs:230-253` et `FormattedTextLayout.cs:321-344`.
 - Seule une ligne faite d'un seul espace est retirée, et seulement avec `IgnoreEmptySpaceLines` (`MGTextLine.cs:336`, `PlainTextLayout.cs:394`, `FormattedTextLayout.cs:603`) ; son index reste consommé.
-- Consommateurs des lignes : le dessin de `MGTextBlock` (trois chemins, alignement par la largeur de ligne), `TextRenderInfo` (géométrie du curseur et de la sélection de `MGTextBox`, table des index d'origine, ADR-0037), `MaxVisibleCharacters` et `TextProgress` (comptent les caractères des morceaux dessinés, ADR-0050). `[space=n]` est un run image, pas un espace.
+- Consommateurs des lignes : le dessin de `MGTextBlock` (trois chemins, alignement par la largeur de ligne), `TextRenderInfo` (géométrie du curseur et de la sélection de `MGTextBox`, table des index d'origine, ADR-0037), `MaxVisibleCharacters` et `TextProgress` (comptent les caractères des morceaux dessinés, ADR-0052). `[space=n]` est un run image, pas un espace.
 - Journal figé : `TextBoxCaretGeometryFrozen` contient des scénarios de texte à espaces coupé à plusieurs largeurs.
 
 ## Tâches

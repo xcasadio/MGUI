@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace MGUI.Core.UI.DataBinding;
 
@@ -15,12 +16,13 @@ namespace MGUI.Core.UI.DataBinding;
 /// through <see cref="object"/>. <see cref="GetOrBuildCopy"/> additionally combines a getter and a setter of the
 /// same exact CLR property type into a single non-generic <c>Action&lt;object,object&gt;</c> push delegate,
 /// cached per delegate pair so the same (source type, source property) -&gt; (target type, target property)
-/// combination is only combined once, no matter how many bindings share it.</summary>
+/// combination is only combined once, no matter how many bindings share it.<para/>
+/// The owner types are held weakly: binding to a type of a plugin does not keep the plugin loaded.</summary>
 internal static class TypedAccessorCache
 {
     //  Replaces DataBinding's former instance-keyed PropertyInfo cache (ADR-0016): keyed by Type, so it is bounded
     //  by the number of distinct CLR types seen, never by the number of bound object instances.
-    private static readonly ConcurrentDictionary<(Type Type, string Name), PropertyInfo> PropertyCache = new();
+    private static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, PropertyInfo>> PropertyCache = new();
 
     public static PropertyInfo GetProperty(Type type, string propertyName)
     {
@@ -29,11 +31,11 @@ internal static class TypedAccessorCache
             return null;
         }
 
-        return PropertyCache.GetOrAdd((type, propertyName), static key => key.Type.GetProperty(key.Name));
+        return PropertyCache.GetOrCreateValue(type).GetOrAdd(propertyName, static (name, owner) => owner.GetProperty(name), type);
     }
 
-    private static readonly ConcurrentDictionary<(Type Type, string Name), Delegate> GetterCache = new();
-    private static readonly ConcurrentDictionary<(Type Type, string Name), Delegate> SetterCache = new();
+    private static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, Delegate>> GetterCache = new();
+    private static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, Delegate>> SetterCache = new();
 
     private static readonly MethodInfo BuildGetterMethod =
         typeof(TypedAccessorCache).GetMethod(nameof(BuildGetter), BindingFlags.NonPublic | BindingFlags.Static);
@@ -54,7 +56,7 @@ internal static class TypedAccessorCache
             return null;
         }
 
-        return GetterCache.GetOrAdd((ownerType, property.Name), _ =>
+        return GetterCache.GetOrCreateValue(ownerType).GetOrAdd(property.Name, _ =>
         {
             var method = BuildGetterMethod.MakeGenericMethod(property.PropertyType);
             return (Delegate)method.Invoke(null, new object[] { ownerType, property });
@@ -69,7 +71,7 @@ internal static class TypedAccessorCache
             return null;
         }
 
-        return SetterCache.GetOrAdd((ownerType, property.Name), _ =>
+        return SetterCache.GetOrCreateValue(ownerType).GetOrAdd(property.Name, _ =>
         {
             var method = BuildSetterMethod.MakeGenericMethod(property.PropertyType);
             return (Delegate)method.Invoke(null, new object[] { ownerType, property });
@@ -116,12 +118,18 @@ internal static class TypedAccessorCache
             return null;
         }
 
-        return CopyCache.GetOrAdd((getter, setter), key =>
+        //  A copy references both owner types, so an entry whose key is one of them would keep the other: with a type of an unloadable
+        //  plugin on either side, the copy belongs to its binding alone.
+        if (sourceOwnerType.IsCollectible || targetOwnerType.IsCollectible)
         {
-            var method = CombineMethod.MakeGenericMethod(sourceProperty.PropertyType);
-            return (Action<object, object>)method.Invoke(null, new object[] { key.Getter, key.Setter });
-        });
+            return BuildCopy(sourceProperty.PropertyType, getter, setter);
+        }
+
+        return CopyCache.GetOrAdd((getter, setter), key => BuildCopy(sourceProperty.PropertyType, key.Getter, key.Setter));
     }
+
+    private static Action<object, object> BuildCopy(Type propertyType, Delegate getter, Delegate setter)
+        => (Action<object, object>)CombineMethod.MakeGenericMethod(propertyType).Invoke(null, new object[] { getter, setter });
 
     private static Action<object, object> Combine<T>(Delegate getterObj, Delegate setterObj)
     {

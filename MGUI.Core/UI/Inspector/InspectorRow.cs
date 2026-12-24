@@ -27,7 +27,6 @@ internal sealed class InspectorRow
     private bool _IsEnabled = true;
     private bool _CanReset;
     private bool _IsOverridden;
-    private string _OverriddenLabelText;
     private readonly MGTextBlock _ErrorText;
     private string _ErrorMessage;
     private string _PropertyErrorMessage;
@@ -75,22 +74,14 @@ internal sealed class InspectorRow
             _ArrowSlot.MouseHandler.LMBPressedInside += ArrowSlot_Pressed;
         }
 
-        var labelText = node.Kind == InspectorNodeKind.Decorator ? string.Concat("[b]", node.DisplayName, "[/b]") : node.DisplayName;
-        _Label = new MGTextBlock(window, labelText, null, null, node.Kind == InspectorNodeKind.Decorator || _IsHeader && node.Kind == InspectorNodeKind.Category)
+        //  A display name is shown as written, brackets included: no inline formatting, bold is a property of the text block.
+        _Label = new MGTextBlock(window, node.DisplayName, null, null, false)
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
             WrapText = false,
         };
-        if (node.Kind == InspectorNodeKind.Category)
-        {
-            _Label.Text = string.Concat("[b]", node.DisplayName, "[/b]");
-        }
-
-        if (node.Kind == InspectorNodeKind.Property)
-        {
-            _OverriddenLabelText = string.Concat("[b]", node.DisplayName, "[/b]");
-        }
+        _Label.IsBold = node.Kind is InspectorNodeKind.Category or InspectorNodeKind.Decorator;
 
         if (!string.IsNullOrEmpty(node.ToolTip))
         {
@@ -177,7 +168,18 @@ internal sealed class InspectorRow
                 if (node.Kind == InspectorNodeKind.Property)
                 {
                     Editor = owner.CreateValueEditor(node);
-                    Editor.Bind(node.Property);
+                    try
+                    {
+                        Editor.Bind(node.Property);
+                    }
+                    catch
+                    {
+                        // The property of the host threw: the inspector never gets this row, so its editor goes back here, without the focus.
+                        owner.GetDesktop().ForgetKeyboardFocusWithin(Editor.Element);
+                        owner.ReleaseValueEditor(Editor);
+                        throw;
+                    }
+
                     if (Editor is IInspectorInputErrorSource inputErrorSource)
                     {
                         inputErrorSource.InputErrorChanged = RefreshInputErrorMessage;
@@ -269,6 +271,7 @@ internal sealed class InspectorRow
     internal MGBorder ResetSlot => _ResetSlot;
     public bool IsRowEnabled => _IsEnabled;
     public MGElement LabelArea => _LabelArea;
+    internal MGTextBlock Label => _Label;
 
     public void SyncExpandedState()
     {
@@ -369,7 +372,7 @@ internal sealed class InspectorRow
         if (force || isOverridden != _IsOverridden)
         {
             _IsOverridden = isOverridden;
-            _Label.Text = isOverridden ? _OverriddenLabelText : Node.DisplayName;
+            _Label.IsBold = isOverridden;
         }
 
         var errorMessage = property.ErrorMessage;

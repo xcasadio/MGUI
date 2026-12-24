@@ -48,9 +48,9 @@ public class MGXAMLDesigner : MGElement
             FileWatcher.NotifyFilter = NotifyFilters.LastWrite;
             FileWatcher.Changed += (sender, e) =>
             {
-                if (IsAutoRefreshing && IsReadingInputFromFile && e.FullPath.Equals(FromFilePath, StringComparison.InvariantCultureIgnoreCase))
+                if (e.FullPath.Equals(FromFilePath, StringComparison.InvariantCultureIgnoreCase))
                 {
-                    RefreshParsedContent();
+                    _HasFileChanged = true;
                 }
             };
             FileWatcher.Filter = "*.xaml";
@@ -166,21 +166,38 @@ public class MGXAMLDesigner : MGElement
                 (AvailableBounds, ComponentSize) => AvailableBounds);
             AddComponent(MainContent);
 
-            SelfOrParentWindow.OnWindowPositionChanged += (sender, e) =>
-            {
-                if (MarkupPresenter.Content is MGWindow XAMLWindow)
-                {
-                    var PreviousLayoutBounds = LayoutBounds;
-                    Point Offset = new(e.NewValue.Left - e.PreviousValue.Left, e.NewValue.Top - e.PreviousValue.Top);
-                    XAMLWindow.TopLeft += Offset;
-                }
-            };
-
             RefreshParsedContent();
         }
     }
 
+    internal override void OnWindowMoved(MGWindow Source, Point Offset)
+    {
+        base.OnWindowMoved(Source, Offset);
+        if (MarkupPresenter.Content is MGWindow XAMLWindow)
+        {
+            XAMLWindow.TopLeft += Offset;
+        }
+    }
+
     private FileSystemWatcher FileWatcher { get; }
+
+    /// <summary>Set by <see cref="FileWatcher"/>, which raises its events on a thread of the pool, and consumed by the next update: elements and bindings are only created on the
+    /// UI thread (ADR-0019, ADR-0050).</summary>
+    private volatile bool _HasFileChanged;
+
+    internal override void BeginUpdateInternal(ElementUpdateArgs UA)
+    {
+        base.BeginUpdateInternal(UA);
+        if (_HasFileChanged)
+        {
+            //  Lowered before the file is read, so that a change made meanwhile is applied by the next update.
+            _HasFileChanged = false;
+            if (IsAutoRefreshing && IsReadingInputFromFile)
+            {
+                RefreshParsedContent();
+            }
+        }
+    }
 
     private string _FromFilePath;
     public string FromFilePath

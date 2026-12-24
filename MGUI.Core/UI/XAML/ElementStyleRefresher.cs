@@ -5,6 +5,7 @@ using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace MGUI.Core.UI.XAML;
 
@@ -88,8 +89,9 @@ internal static class ElementStyleRefresher
         OnExpanderButton(nameof(Expander.ExpanderButtonCollapsedBackgroundBrush), UIValueSlot.Normal),
     }.ToDictionary(x => x.Name, StringComparer.Ordinal);
 
-    private static readonly ConcurrentDictionary<Type, bool> BorderSetterDefinitions = new();
-    private static readonly ConcurrentDictionary<(Type DefinitionType, string PropertyName), PropertyInfo> DefinitionProperties = new();
+    //  Weak keys: a definition type that a plugin declares does not keep the plugin loaded.
+    private static readonly ConditionalWeakTable<Type, object> BorderSetterDefinitions = new();
+    private static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, PropertyInfo>> DefinitionProperties = new();
 
     private static RefreshableProperty OnElement(string Name, UIInvalidationKind Invalidation, UIPilotProperty Property, UIValueSlot Slot,
         Action<MGElement, object, UIValueResolutionSource> Write)
@@ -110,7 +112,7 @@ internal static class ElementStyleRefresher
     /// <c>OuterBorder</c> for the property grid and the tree view), null for any other definition.</summary>
     private static MGBorder GetBorderTarget(ElementStyleScope Scope, MGElement Element)
     {
-        if (!BorderSetterDefinitions.GetOrAdd(Scope.DefinitionType, HasBorderSetters))
+        if (!(bool)BorderSetterDefinitions.GetValue(Scope.DefinitionType, static type => HasBorderSetters(type)))
         {
             return null;
         }
@@ -128,7 +130,8 @@ internal static class ElementStyleRefresher
                                                            || DefinitionType.GetProperty("Border", BindingFlags.Public | BindingFlags.Instance)?.PropertyType == typeof(Border);
 
     private static PropertyInfo GetDefinitionProperty(Type DefinitionType, string PropertyName)
-        => DefinitionProperties.GetOrAdd((DefinitionType, PropertyName), key => key.DefinitionType.GetProperty(key.PropertyName, BindingFlags.Public | BindingFlags.Instance));
+        => DefinitionProperties.GetOrCreateValue(DefinitionType).GetOrAdd(PropertyName,
+            static (name, type) => type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance), DefinitionType);
 
     /// <summary>Ordinal-ignore-case, like <see cref="Animation.UITransitionCollection"/> and <see cref="Animation.States.UIVisualStateCollection"/>: the
     /// default for an element with no style-owned transition or visual state.</summary>
