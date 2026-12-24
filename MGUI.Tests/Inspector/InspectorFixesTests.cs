@@ -440,6 +440,67 @@ public class InspectorFixesTests
         Assert.Null(harness.Desktop.FocusedKeyboardHandler);
     }
 
+    /// <summary>A property whose host throws, while the editor is bound or when the value is read.</summary>
+    private sealed class ThrowingProperty : IInspectorProperty<float>
+    {
+        public bool ThrowsOnBind;
+        public InvalidOperationException Exception { get; } = new("host");
+
+        public Type ValueType => typeof(float);
+        public string EditorKey => null;
+        public bool IsReadOnly => ThrowsOnBind ? throw Exception : false;
+        public bool IsEnabled => true;
+        public bool HasMixedValues => false;
+        public bool CanResetToDefault => false;
+        public void ResetToDefault() { }
+        public InspectorPropertyMetadata Metadata => InspectorPropertyMetadata.None;
+        public object GetBoxedValue() => GetValue();
+        public float GetValue() => throw Exception;
+        public bool TrySetValue(float value) => throw Exception;
+    }
+
+    private static InspectorTree BuildSingle(string name, IInspectorProperty property)
+    {
+        InspectorBuilder builder = new();
+        builder.Category("All").Property(name, property);
+        return builder.Build();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_Focused_Editor_Whose_Property_Throws_While_Rebound_Never_Types_Into_Another_Property(bool throwsOnBind)
+    {
+        var values = new Values();
+        var harness = Create(BuildSingle("Free", Writable(() => values.Free, value => values.Free = value)));
+        var field = ((InspectorNumberEditor<float>)harness.Editor("All/Free")).Field.TextBox;
+        harness.Click(field);
+        Assert.True(harness.Desktop.IsFocusedInspectorPropertyFieldIdle);
+
+        ThrowingProperty throwing = new() { ThrowsOnBind = throwsOnBind };
+        var throwingTree = BuildSingle("Free", throwing);
+        Assert.Same(throwing.Exception, Assert.Throws<InvalidOperationException>(() => harness.Inspector.Tree = throwingTree));
+        Assert.Equal(1, harness.Inspector.PooledEditorCount);
+
+        // The check box takes the automatic focus that a key press gives when nothing is focused.
+        var flag = false;
+        InspectorBuilder other = new();
+        var all = other.Category("All");
+        all.Property("Flag", Writable(() => flag, value => flag = value));
+        all.Property("Ratio", Writable(() => values.Ratio, value => values.Ratio = value));
+        harness.Inspector.Tree = other.Build();
+        harness.Frame();
+        Assert.Same(field, ((InspectorNumberEditor<float>)harness.Editor("All/Ratio")).Field.TextBox);
+        Assert.Null(harness.Desktop.FocusedKeyboardHandler);
+        harness.Press(Keys.LeftControl, Keys.A);
+        harness.Press(Keys.D5);
+        harness.Press(Keys.Enter);
+
+        Assert.Equal(0.5f, values.Ratio);
+        Assert.Equal(3f, values.Free);
+        Assert.NotSame(field, harness.Desktop.FocusedKeyboardHandler);
+    }
+
     [Fact]
     public void Search_Keeps_Its_Own_Shift_Z_Behavior()
     {

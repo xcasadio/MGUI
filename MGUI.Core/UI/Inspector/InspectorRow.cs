@@ -168,7 +168,18 @@ internal sealed class InspectorRow
                 if (node.Kind == InspectorNodeKind.Property)
                 {
                     Editor = owner.CreateValueEditor(node);
-                    Editor.Bind(node.Property);
+                    try
+                    {
+                        Editor.Bind(node.Property);
+                    }
+                    catch
+                    {
+                        // The property of the host threw: the inspector never gets this row, so its editor goes back here, without the focus.
+                        owner.GetDesktop().ForgetKeyboardFocusWithin(Editor.Element);
+                        owner.ReleaseValueEditor(Editor);
+                        throw;
+                    }
+
                     if (Editor is IInspectorInputErrorSource inputErrorSource)
                     {
                         inputErrorSource.InputErrorChanged = RefreshInputErrorMessage;

@@ -453,6 +453,12 @@ public class MGInspector : MGSingleContentHost
                     catch
                     {
                         // A getter of the host threw: no row list knows this row yet, so nothing else would release its editor.
+                        if (row.Editor != null)
+                        {
+                            // It may be the reserved editor: in the pool, it must not carry the focus to another property.
+                            GetDesktop().ForgetKeyboardFocusWithin(row.Editor.Element);
+                        }
+
                         row.Release();
                         throw;
                     }
