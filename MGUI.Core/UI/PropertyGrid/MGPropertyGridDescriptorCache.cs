@@ -1,11 +1,13 @@
 using System.ComponentModel;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace MGUI.Core.UI;
 
 internal static class MGPropertyGridDescriptorCache
 {
-    private static readonly Dictionary<Type, IReadOnlyList<MGPropertyGridDescriptor>> Cache = new();
+    // Weak keys: showing a type of a plugin does not keep the plugin loaded.
+    private static readonly ConditionalWeakTable<Type, IReadOnlyList<MGPropertyGridDescriptor>> Cache = new();
 
     internal static void Clear()
     {
@@ -22,7 +24,7 @@ internal static class MGPropertyGridDescriptorCache
         if (!Cache.TryGetValue(type, out var descriptors))
         {
             descriptors = BuildDescriptors(type);
-            Cache[type] = descriptors;
+            Cache.AddOrUpdate(type, descriptors);
         }
 
         return descriptors;

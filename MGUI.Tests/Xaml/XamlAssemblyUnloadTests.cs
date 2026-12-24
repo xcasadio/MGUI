@@ -7,7 +7,7 @@ using MGUI.Core.UI.XAML;
 
 namespace MGUI.Tests.Xaml;
 
-/// <summary>ADR-0051: reading XAML while a collectible assembly is loaded (the scripts of a host, a plugin) does not prevent its unloading.
+/// <summary>ADR-0053: reading XAML while a collectible assembly is loaded (the scripts of a host, a plugin) does not prevent its unloading.
 /// The default schema context of <c>System.Xaml</c> does: it keeps every loaded assembly in a static cache at the first lookup of an
 /// <c>assembly=</c> name.<para/>
 /// In the collection that never runs in parallel: another test reading XAML with the default context at the same time would hold the assembly.</summary>

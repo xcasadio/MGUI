@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
@@ -7,7 +6,7 @@ using Microsoft.Xna.Framework;
 
 namespace MGUI.Tests.Architecture;
 
-/// <summary>ADR-0051: an element follows the data context and the moves of its window without being kept alive by it.</summary>
+/// <summary>ADR-0050: an element follows the data context and the moves of its window without being kept alive by it.</summary>
 public class ElementWindowSubscriptionTests
 {
     [Fact]
@@ -60,67 +59,6 @@ public class ElementWindowSubscriptionTests
 
         Assert.Equal(0, received);
         Assert.Equal("own", row.DataContext);
-    }
-
-    /// <summary>More elements than the sweep threshold, some of them collected, with a handler of the application in the middle.</summary>
-    [Fact]
-    public void Handlers_AreCalledInTheOrderTheySubscribed_AcrossSweeps()
-    {
-        var (_, window, _) = CreateWindow();
-        List<int> calls = [];
-        List<MGElement> kept = [];
-        const int count = 1000;
-        for (var i = 0; i < count; i++)
-        {
-            var index = i;
-            MGSpacer element = new(window, 1, 1);
-            element.DataContextChanged += (_, _) => calls.Add(index);
-            kept.Add(element);
-            CreateDroppedElements(window, 1);
-            if (i == count / 2)
-            {
-                window.WindowDataContextChanged += (_, _) => calls.Add(-1);
-            }
-
-            if (i % 250 == 0)
-            {
-                CollectGarbage();
-            }
-        }
-
-        window.WindowDataContext = "context";
-
-        var expected = Enumerable.Range(0, count).ToList();
-        expected.Insert(count / 2 + 1, -1);
-        Assert.Equal(expected, calls);
-        GC.KeepAlive(kept);
-    }
-
-    [Fact]
-    public void AWindowThatNeverMoves_KeepsABoundedNumberOfSubscriptions()
-    {
-        var (_, window, _) = CreateWindow();
-        for (var i = 0; i < 40; i++)
-        {
-            CreateDroppedElements(window, 250);
-            CollectGarbage();
-        }
-
-        //  10,000 elements were created and none is kept: at most one threshold's worth of subscriptions, plus those created since the last collection.
-        Assert.InRange(CountHandlers(window, nameof(MGWindow.OnWindowPositionChanged)), 1, 600);
-        Assert.InRange(CountHandlers(window, nameof(MGWindow.WindowDataContextChanged)), 1, 600);
-    }
-
-    private static int CountHandlers(MGWindow window, string eventName)
-        => ((Delegate)typeof(MGWindow).GetField(eventName, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window))?.GetInvocationList().Length ?? 0;
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void CreateDroppedElements(MGWindow window, int count)
-    {
-        for (var i = 0; i < count; i++)
-        {
-            _ = new MGSpacer(window, 1, 1);
-        }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

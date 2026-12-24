@@ -3525,9 +3525,9 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
             //  Update-driven re-evaluation cannot.
             OnParentChanged += (sender, e) => SyncBorderHighlightRun();
 
-            var WindowSubscription = new WindowSubscription(this);
-            SelfOrParentWindow.PrepareElementSubscription();
-            SelfOrParentWindow.WindowDataContextChanged += WindowSubscription.OnWindowDataContextChanged;
+            //  ADR-0050: the window notifies its elements itself and references them weakly. A subscription to its events here would keep every
+            //  element ever created for it, and all that the element references, alive for as long as the window.
+            SelfOrParentWindow.AddFollowingElement(this);
 
             //  The parent window's effective (scope) theme, not only its explicit Theme field: popups such as context menus and combo box
             //  dropdowns keep no explicit theme and inherit their owner's scope, so the elements built inside them must follow that theme too.
@@ -3551,43 +3551,29 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
             IsHitTestVisible = true;
             ClipToBounds = true;
             Opacity = 1.0f;
-
-            SelfOrParentWindow.OnWindowPositionChanged += WindowSubscription.OnWindowPositionChanged;
         }
     }
 
-    /// <summary>Listens to the two events every element follows on its <see cref="SelfOrParentWindow"/>, while referencing the element only weakly:
-    /// an element removed from a window that stays open can be collected, together with the data it shows.<para/>
-    /// Once its element is collected a subscription does nothing; <see cref="MGWindow.PrepareElementSubscription"/> removes it from the events.<para/>
-    /// This is a deliberately narrow weak event, see Docs/input-architecture.md and Docs/decisions/0051-elements-and-xaml-do-not-retain-unloaded-code.md.</summary>
-    internal sealed class WindowSubscription
+    #region Window notifications
+    //  Called by a window on every living element created for it, attached to its tree or not, in the order they were created, just before the matching public event of the
+    //  window (ADR-0050). A window also follows its parent window: Source tells which of the two changed.
+
+    /// <summary>Called when the <see cref="MGWindow.WindowDataContext"/> of <paramref name="Source"/> changed.</summary>
+    internal virtual void OnWindowDataContextChanged(MGWindow Source)
     {
-        private readonly WeakReference<MGElement> Element;
-
-        public WindowSubscription(MGElement Element)
+        if (DataContextOverride == null)
         {
-            this.Element = new(Element);
-        }
-
-        public bool IsAlive => Element.TryGetTarget(out _);
-
-        public void OnWindowDataContextChanged(object sender, object e)
-        {
-            if (Element.TryGetTarget(out var Target) && Target.DataContextOverride == null)
-            {
-                Target.NotifyPropertyChanged(nameof(DataContext));
-                Target.InvokeDataContextChanged();
-            }
-        }
-
-        public void OnWindowPositionChanged(object sender, EventArgs<(int Left, int Top)> e)
-        {
-            if (Element.TryGetTarget(out var Target))
-            {
-                Target.TranslateAllBounds(new Point(e.NewValue.Left - e.PreviousValue.Left, e.NewValue.Top - e.PreviousValue.Top));
-            }
+            NotifyPropertyChanged(nameof(DataContext));
+            InvokeDataContextChanged();
         }
     }
+
+    /// <summary>Called when <paramref name="Source"/> moved by <paramref name="Offset"/>.</summary>
+    internal virtual void OnWindowMoved(MGWindow Source, Point Offset) => TranslateAllBounds(Offset);
+
+    /// <summary>Called when the <see cref="MGWindow.Scale"/> of <paramref name="Source"/> changed.</summary>
+    internal virtual void OnWindowScaleChanged(MGWindow Source) { }
+    #endregion Window notifications
 
     public override string ToString() => string.IsNullOrEmpty(Name) ?
         $"{ElementType}: {GetType().Name} ({RenderBounds})" :

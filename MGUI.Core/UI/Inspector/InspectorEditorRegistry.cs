@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using XnaColor = Microsoft.Xna.Framework.Color;
 using XnaVector2 = Microsoft.Xna.Framework.Vector2;
 using XnaVector3 = Microsoft.Xna.Framework.Vector3;
@@ -25,7 +26,8 @@ public sealed class InspectorEditorRegistry
         typeof(InspectorEditorRegistry).GetMethod(nameof(CreateReadOnlyTextEditor), BindingFlags.NonPublic | BindingFlags.Static);
 
     private readonly Dictionary<(string Key, Type Type), InspectorValueEditorFactory> _Factories = new();
-    private readonly Dictionary<Type, InspectorValueEditorFactory> _GeneratedFactories = new();
+    // Weak keys: showing a type of a plugin does not keep the plugin loaded.
+    private readonly ConditionalWeakTable<Type, InspectorValueEditorFactory> _GeneratedFactories = new();
 
     /// <summary>A registry with the default editors: <see cref="bool"/>, the integer and floating point types, <see cref="string"/>,
     /// enumerations, XNA <see cref="XnaColor"/>, XNA and System.Numerics vectors (and the same vectors as colors with <see cref="ColorEditorKey"/>).</summary>
