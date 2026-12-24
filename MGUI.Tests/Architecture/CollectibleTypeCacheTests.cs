@@ -9,6 +9,7 @@ using MGUI.Core.UI.Inspector;
 using MGUI.Shared.Rendering;
 using MGUI.Tests.Graph;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using MonoGame.Extended;
 using Thickness = MonoGame.Extended.Thickness;
 using XamlBorder = MGUI.Core.UI.XAML.Border;
@@ -39,6 +40,11 @@ public class CollectibleTypeCacheTests
         public PluginValue Value { get; } = new();
         public int Number { get; set; }
         public object DataContext { get; set; }
+    }
+
+    public sealed class PluginThrowingModel
+    {
+        public PluginMode Mode => throw new InvalidOperationException("getter");
     }
 
     public sealed class PluginHost : MGBorder
@@ -73,9 +79,22 @@ public class CollectibleTypeCacheTests
             Desktop.Windows.Add(Window);
         }
 
-        public void Frame()
+        public void Click(MGElement element)
+            => Click(element.Parent.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.UnscaledScreen, element.LayoutBounds).Center);
+
+        public void Click(Point position)
         {
-            Runtime.ApplyFrame(new UpdateBaseArgs(TimeSpan.FromMilliseconds(16), TimeSpan.FromMilliseconds(16), default, default));
+            Frame(MouseAt(position, ButtonState.Released));
+            Frame(MouseAt(position, ButtonState.Pressed));
+            Frame(MouseAt(position, ButtonState.Released));
+        }
+
+        private static MouseState MouseAt(Point position, ButtonState left)
+            => new(position.X, position.Y, 0, left, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released);
+
+        public void Frame(MouseState mouse = default)
+        {
+            Runtime.ApplyFrame(new UpdateBaseArgs(TimeSpan.FromMilliseconds(16), TimeSpan.FromMilliseconds(16), mouse, default));
             Desktop.Update();
             Desktop.Draw(new GraphNoOpDrawTransaction(Runtime, DrawSettings.Default));
         }
@@ -144,6 +163,94 @@ public class CollectibleTypeCacheTests
             Assert.True(inspector.PooledEditorCount > 0);
         });
         GC.KeepAlive(inspector);
+    }
+
+    [Fact]
+    public void A_Type_Whose_Inspector_Editor_Has_The_Focus_Is_Collected_After_The_Tree_Changes()
+    {
+        Harness harness = new();
+        MGInspector inspector = new(harness.Window);
+        harness.Window.SetContent(inspector);
+        AssertUnloadsAfter(plugin =>
+        {
+            FocusEnumEditor(harness, inspector, Create(plugin, nameof(PluginModel)));
+            Assert.Single(harness.Window.NestedWindows);
+            inspector.Tree = InspectorTree.Empty;
+            Assert.Null(harness.Desktop.FocusedKeyboardHandler);
+            Assert.Null(harness.Desktop.QueuedFocusedKeyboardHandler);
+            Assert.Empty(harness.Desktop.State.WindowFocusHistory);
+            Assert.Empty(harness.Window.NestedWindows);
+
+            // The mouse tracker keeps the handler of the last click of a button until the next one (ADR-0034).
+            harness.Click(new Point(300, 400));
+            harness.Frame();
+        });
+        GC.KeepAlive(inspector);
+    }
+
+    [Fact]
+    public void An_Ordinary_Inspector_Editor_Keeps_The_Focus_When_The_Tree_Changes()
+    {
+        Harness harness = new();
+        MGInspector inspector = new(harness.Window);
+        harness.Window.SetContent(inspector);
+        MGElement comboBox = FocusEnumEditor(harness, inspector, new PluginModel());
+
+        inspector.Tree = InspectorTree.Empty;
+
+        Assert.Same(comboBox, harness.Desktop.FocusedKeyboardHandler);
+        Assert.Same(comboBox, harness.Desktop.State.WindowFocusHistory[harness.Window]);
+    }
+
+    private static MGElement FocusEnumEditor(Harness harness, MGInspector inspector, object model)
+    {
+        InspectorBuilder builder = new();
+        InspectorReflection.AddProperties(builder, model, new InspectorReflectionOptions());
+        inspector.Tree = builder.Build();
+        harness.Frame();
+        harness.Frame();
+        MGElement comboBox = inspector.VisibleRows.Single(row => row.Node.Property?.ValueType.IsEnum == true).Editor.Element;
+        harness.Click(comboBox);
+        Assert.Same(comboBox, harness.Desktop.FocusedKeyboardHandler);
+        return comboBox;
+    }
+
+    [Fact]
+    public void A_Type_Whose_Getter_Throws_While_Its_Row_Is_Built_Is_Collected()
+    {
+        Harness harness = new();
+        MGInspector inspector = new(harness.Window);
+        harness.Window.SetContent(inspector);
+        AssertUnloadsAfter(plugin =>
+        {
+            InspectorBuilder builder = new();
+            InspectorReflection.AddProperties(builder, Create(plugin, nameof(PluginThrowingModel)), new InspectorReflectionOptions());
+            InspectorTree tree = builder.Build();
+            Assert.Equal("getter", Assert.Throws<InvalidOperationException>(() => inspector.Tree = tree).Message);
+            inspector.Tree = InspectorTree.Empty;
+            harness.Frame();
+        });
+        GC.KeepAlive(inspector);
+    }
+
+    [Fact]
+    public void An_Editor_Whose_Getter_Throws_While_Its_Row_Is_Built_Goes_Back_To_The_Pool_Unbound()
+    {
+        Harness harness = new();
+        MGInspector inspector = new(harness.Window);
+        harness.Window.SetContent(inspector);
+        InspectorBoolEditor editor = null;
+        inspector.EditorRegistry.Register<bool>(window => editor = new InspectorBoolEditor(window));
+        InvalidOperationException thrown = new("getter");
+        InspectorBuilder builder = new();
+        builder.Category("All").Property("Flag", new InspectorProperty<bool>(() => throw thrown));
+        InspectorTree tree = builder.Build();
+
+        Assert.Same(thrown, Assert.Throws<InvalidOperationException>(() => inspector.Tree = tree));
+
+        Assert.Null(editor.Property);
+        Assert.Null(editor.Element.Parent);
+        Assert.Equal(1, inspector.PooledEditorCount);
     }
 
     [Fact]
