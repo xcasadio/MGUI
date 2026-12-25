@@ -61,7 +61,9 @@ public class MGScrollViewer : MGSingleContentHost
         return Math.Clamp(newOffset, 0, maxOffset);
     }
 
-    private bool TryGetDescendantBoundsInContentSpace(MGElement target, out Rectangle bounds)
+    /// <param name="exact">True for a focus asked for by a directional move (ADR-0056). Every other request keeps the former
+    /// computation, which adds the position of each parent to bounds that are already absolute and so scrolls too far.</param>
+    private bool TryGetDescendantBoundsInContentSpace(MGElement target, bool exact, out Rectangle bounds)
     {
         bounds = Rectangle.Empty;
 
@@ -82,7 +84,7 @@ public class MGScrollViewer : MGSingleContentHost
         }
 
         //  LayoutBounds are laid out unscrolled, in the same space for every element, however deep. Only the viewers in between move
-        //  the target from there: each by the offset it is heading to.
+        //  the target from there: each by the offset it is heading to (when exact).
         var targetBounds = target.LayoutBounds;
         for (var current = target.Parent; current != null; current = current.Parent)
         {
@@ -92,7 +94,11 @@ public class MGScrollViewer : MGSingleContentHost
                 return true;
             }
 
-            if (current is MGScrollViewer inner)
+            if (!exact)
+            {
+                targetBounds = targetBounds.GetTranslated(current.LayoutBounds.Location);
+            }
+            else if (current is MGScrollViewer inner)
             {
                 targetBounds = inner.TranslateByScroll(targetBounds);
             }
@@ -105,14 +111,16 @@ public class MGScrollViewer : MGSingleContentHost
     internal Rectangle TranslateByScroll(Rectangle bounds)
         => bounds.GetTranslated(new Point(-(int)MathF.Round(PendingHorizontalOffset), -(int)MathF.Round(PendingVerticalOffset)));
 
-    public void EnsureElementVisible(MGElement target)
+    public void EnsureElementVisible(MGElement target) => EnsureElementVisible(target, false);
+
+    internal void EnsureElementVisible(MGElement target, bool exact)
     {
         if (target == null || !HasContent || ContentViewport.Width <= 0 || ContentViewport.Height <= 0)
         {
             return;
         }
 
-        if (!TryGetDescendantBoundsInContentSpace(target, out var bounds))
+        if (!TryGetDescendantBoundsInContentSpace(target, exact, out var bounds))
         {
             return;
         }

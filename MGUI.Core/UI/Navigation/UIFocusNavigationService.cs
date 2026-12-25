@@ -115,9 +115,7 @@ public class UIFocusNavigationService
         }
 
         var currentIndex = focusableElements.Select((element, index) => new { element, index }).FirstOrDefault(x => x.element == anchor)?.index ?? -1;
-        var nextIndex = currentIndex < 0 && IsFocusedOutOfView(anchor)
-            ? GetTabIndexBeside(focusableElements, anchor, true)
-            : MGDesktop.GetWrappedFocusIndex(focusableElements.Count, currentIndex, true);
+        var nextIndex = MGDesktop.GetWrappedFocusIndex(focusableElements.Count, currentIndex, true);
         if (nextIndex < 0)
         {
             return false;
@@ -147,9 +145,7 @@ public class UIFocusNavigationService
         }
 
         var currentIndex = focusableElements.Select((element, index) => new { element, index }).FirstOrDefault(x => x.element == anchor)?.index ?? -1;
-        var nextIndex = currentIndex < 0 && IsFocusedOutOfView(anchor)
-            ? GetTabIndexBeside(focusableElements, anchor, false)
-            : MGDesktop.GetWrappedFocusIndex(focusableElements.Count, currentIndex, false);
+        var nextIndex = MGDesktop.GetWrappedFocusIndex(focusableElements.Count, currentIndex, false);
         if (nextIndex < 0)
         {
             return false;
@@ -157,30 +153,6 @@ public class UIFocusNavigationService
 
         focusableElements[nextIndex].Focus(source);
         return true;
-    }
-
-    private bool IsFocusedOutOfView(MGElement anchor)
-        => anchor == Desktop.FocusedKeyboardHandler && MGDesktop.IsScrolledOutOfView(anchor);
-
-    /// <summary>Where Tab goes from an element that was scrolled out of the list: the first element after its place, or the last
-    /// one before it, wrapping.</summary>
-    private static int GetTabIndexBeside(IReadOnlyList<MGElement> elements, MGElement anchor, bool moveNext)
-    {
-        var anchorBounds = MGDesktop.GetNavigationBounds(anchor);
-        var anchorKey = (anchor.TabIndex, anchorBounds.Top, anchorBounds.Left);
-        var before = 0;
-        while (before < elements.Count)
-        {
-            var bounds = MGDesktop.GetNavigationBounds(elements[before]);
-            if ((elements[before].TabIndex, bounds.Top, bounds.Left).CompareTo(anchorKey) > 0)
-            {
-                break;
-            }
-
-            before++;
-        }
-
-        return elements.Count == 0 ? -1 : (moveNext ? before : before + elements.Count - 1) % elements.Count;
     }
 
     public bool NavigateTo(NavigationDirection direction)
@@ -289,7 +261,7 @@ public class UIFocusNavigationService
             return false;
         }
 
-        MGDesktop.EnsureFocusedElementVisible(focused);
+        MGDesktop.EnsureFocusedElementVisible(focused, true);
         return true;
     }
 
@@ -343,6 +315,7 @@ public class UIFocusNavigationService
     {
         if (TryBringFocusBackIntoView(action))
         {
+            Desktop.HasHandledNavigationInput = true;
             handledBy = Desktop;
             return true;
         }
@@ -354,6 +327,7 @@ public class UIFocusNavigationService
         var tryHandleFocusedAction = focusedElement == null ? null : new Func<UINavigationAction, bool>(actionToHandle => focusedElement.TryHandleNavigationAction(actionToHandle));
         if (tryHandleFocusedAction?.Invoke(action) == true)
         {
+            Desktop.HasHandledNavigationInput = true;
             EnsureNavigationTargetVisible(focusedElement);
             handledBy = focusedElement;
             return true;
@@ -361,6 +335,7 @@ public class UIFocusNavigationService
 
         if (TryPerformFallbackNavigation(action, source))
         {
+            Desktop.HasHandledNavigationInput = true;
             handledBy = Desktop;
             return true;
         }
@@ -381,6 +356,7 @@ public class UIFocusNavigationService
 
             if (TryBringFocusBackIntoView(action))
             {
+                Desktop.HasHandledNavigationInput = true;
                 handledAny = true;
                 continue;
             }
@@ -392,10 +368,12 @@ public class UIFocusNavigationService
             if (focusedElement != null && focusedElement.TryHandleNavigationAction(action))
             {
                 EnsureNavigationTargetVisible(focusedElement);
+                Desktop.HasHandledNavigationInput = true;
                 handledAny = true;
             }
             else if (TryPerformFallbackNavigation(action, KeyboardFocusSource.GamePad))
             {
+                Desktop.HasHandledNavigationInput = true;
                 handledAny = true;
             }
         }

@@ -84,7 +84,7 @@ public class NavigationScrollingTests
     }
 
     [Fact]
-    public void Tab_FromAnElementScrolledOutOfView_GoesToTheElementAfterItsPlace()
+    public void Tab_FromAnElementScrolledOutOfView_GoesToTheFirstListedElement()
     {
         var (window, viewer, column) = ScrollingColumn(rows: 20);
         Focus(column[1]);

@@ -763,6 +763,14 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         };
     }
 
+    /// <summary>True when the keyboard focus keeps the keyboard from the game: something has it, and either it is in view or the
+    /// interface has just acted on a navigation input (ADR-0056). A focus the scrolling took out of view does not.</summary>
+    public bool IsKeyboardFocusCapturingInput
+        => FocusedKeyboardHandler != null && (HasHandledNavigationInput || !IsScrolledOutOfView(FocusedKeyboardHandler));
+
+    /// <summary>Set by a navigation input the interface acted on, until the next update.</summary>
+    internal bool HasHandledNavigationInput { get; set; }
+
     public bool ShouldCaptureGameplayInput()
         => OverlayHost?.IsModal == true && OverlayHost.ActiveOverlay != null
            || ActiveContextMenu != null
@@ -1371,6 +1379,8 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
                     PreviousTextEntryHost.ReadonlyChanged -= TextBox_ReadonlyChanged;
                 }
 
+                var isDirectionalMove = value != null && _QueuedFocusedKeyboardHandler is { IsDirectionalMove: true } request
+                                        && request.Target == value;
                 State.FocusedKeyboardHandler = value;
 
                 if (FocusedKeyboardHandler is ITextEntryHost CurrentTextEntryHost)
@@ -1385,7 +1395,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
 
                 if (FocusedKeyboardHandler != null && ShouldAutoScrollFocusedElement(LastFocusChangeSource))
                 {
-                    EnsureFocusedElementVisible(FocusedKeyboardHandler);
+                    EnsureFocusedElementVisible(FocusedKeyboardHandler, isDirectionalMove);
                 }
 
                 NotifyPropertyChanged(nameof(FocusedKeyboardHandler));
@@ -1421,7 +1431,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         }
     }
 
-    internal static void EnsureFocusedElementVisible(MGElement focusedElement)
+    internal static void EnsureFocusedElementVisible(MGElement focusedElement, bool exact)
     {
         var encounteredContextMenuRoot = false;
         for (var current = focusedElement?.Parent; current != null; current = current.Parent)
@@ -1436,7 +1446,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
             {
                 if (!encounteredContextMenuRoot)
                 {
-                    scrollViewer.EnsureElementVisible(focusedElement);
+                    scrollViewer.EnsureElementVisible(focusedElement, exact);
                 }
             }
         }
@@ -1808,6 +1818,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
 
         using (UIPerformanceProbe.BeginDesktopPhase("InputModeAndFocus"))
         {
+            HasHandledNavigationInput = false;
             SanitizeKeyboardFocusState();
 
             var focusCandidate = QueuedFocusedKeyboardHandler ?? FocusedKeyboardHandler;

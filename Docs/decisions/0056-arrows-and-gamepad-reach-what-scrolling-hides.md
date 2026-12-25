@@ -17,23 +17,29 @@ is no longer updated also kept what its last update said, so a button of an unse
 - **Arrow keys and the gamepad** (`NavigateTo`, explicit neighbors included) may move to an element that only the scrolling of an
   `MGScrollViewer` hides, and the focus scrolls it into view by the least. Going up or down from the content of a viewer that scrolls, that
   content is searched first, then the content of the viewer around it. An element that a container cuts away is not reached.
-- **Tab and Shift+Tab, automatic focus, default and restored focus, and code that sets the focus** follow the same rule as before: the last
-  update of the element let it take input. `GetFocusableElements` lists the same elements in the same order.
+- **Tab and Shift+Tab** are what they were, apart from the next point: the same elements (those whose last update let them take input), the same order, and the
+  former scrolling, computed by adding the position of every parent to bounds that are already absolute. Only a focus asked for by a
+  directional move, and the press that brings a hidden focus back, scroll by the corrected computation. Automatic focus, default and
+  restored focus and code that sets the focus follow Tab; `EnsureElementVisible`, used by lists, grids and combo box drop-downs, is
+  unchanged.
 - **Nothing that is not shown takes part**: the content of an unselected tab or an inactive overlay, a collapsed or hidden element, and
   anything inside them. This applies to every focus, keys included, and to elements that were shown a moment before.
 - **A focused element out of view** (no part of it in the viewport, at the offset the viewer is heading to) keeps the focus and receives no
   key or button. Enter, Space, A, X and the Apps key only scroll it back. A text box out of view does not capture gameplay input. Arrows
-  start from its place; Tab goes to the next element in view after its place.
+  start from its place. Tab starts from it too, not from the hovered element: it is not in the Tab list, so Tab goes to the first element
+  of the list and Shift+Tab to the last.
+- **The game keeps the keyboard** (`MGDesktop.IsKeyboardFocusCapturingInput`, read by the engine) while the focus is out of view, except
+  on a frame where the interface acted on a navigation input, so that one key never serves both.
 - `GetDirectionalNavigationTargets` lists what the arrows and the gamepad can reach; `UIScreenAsset.FocusWrap` in the engine joins its ends.
 - A panel that virtualizes its visual tree gives the directional moves all its children (`MGElement.GetNavigationChildren`).
 
 ## Consequences
 
 - A menu taller than its `MGScrollViewer` is walked with the arrows or a gamepad, and scrolls.
-- Tab does not reach rows out of view. Since the scroll computation is corrected, focusing the last visible row no longer jumps to the bottom,
-  so in a long list Tab wraps after the rows in view. As before, an element nested inside a container that scrolled away keeps what its last
+- Tab keeps its former defect: in an Inspector that scrolls it jumps over rows at the top, and in a list whose rows sit directly in the
+  content it does not go past the rows in view. As before, an element nested inside a container that scrolled away keeps what its last
   update said, and can still be in the Tab list.
-- The mouse wheel can take a focused element out of view and bring it back: the focus stays.
+- The mouse wheel can take a focused element out of view and bring it back: the focus stays. This differs from before, where the focus was
+  dropped, so the next Tab no longer starts from the hovered element.
 - Items a virtualizing list has not created are not targets; lists move their selection themselves, as before.
-- `EnsureElementVisible`, used by lists, data grids and combo box drop-downs too, now scrolls the minimum. `MGTreeView.ScrollIntoView` has
-  its own calculation and is unchanged.
+- `MGTreeView.ScrollIntoView` has its own computation and is unchanged.
