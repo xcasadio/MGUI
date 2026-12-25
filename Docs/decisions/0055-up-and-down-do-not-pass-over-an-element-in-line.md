@@ -22,5 +22,6 @@ nearest centre across). Left and Right, Tab and controls that handle the arrows 
 - A move changes only when an element was being jumped over. Example, `MGUI.Samples/Controls/Button.xaml`: from the 42 x 42 button, Down
   went to the small button further down, over the 500 x 44 button between them; it now goes to that button. The `GridColorPicker`,
   `ProgressButton`, `RadioButton`, `FocusInputReview` and `Compendium` samples change for the same reason.
-- An element between that does not overlap the current one horizontally can still be jumped over.
+- An element between that does not overlap the current one horizontally can still be jumped over. In particular, in a row of several
+  fields, going up or down from the second or third one (Y, Z) with a gamepad can jump over a check box, which is in line with the first.
 - Nothing scrolls a list or an `MGScrollViewer` differently: only the choice of the focused element changed.

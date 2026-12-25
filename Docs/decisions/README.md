@@ -68,3 +68,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0053 | A single comma is a decimal separator in inspector number fields | Accepted | 2026-12-25 |
 | ADR-0054 | Tab never changes a combo box value, and a value outside the list is left alone | Accepted | 2026-12-25 |
 | ADR-0055 | Up and Down do not pass over an element in line | Accepted | 2026-12-25 |
+| ADR-0056 | What the scrolling of a ScrollViewer hides stays a navigation target | Accepted | 2026-12-25 |

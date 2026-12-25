@@ -81,11 +81,11 @@ public class ResolvedPilotWriteSitesTests
     private static readonly (string File, int Line, string Reason)[] AllowedLines =
     {
         (@"MGUI.Core\UI\MGContextMenu.cs", 568, "local variable `var MinHeight`, not the MGElement.MinHeight pilot (Y8 inserted the exiting-submenu handling above it)"),
-        (@"MGUI.Core\UI\MGDesktop.cs", 1007, "local variable `var MinHeight`, not the MGElement.MinHeight pilot (Y7 inserted the root window entry detection above it, Y8 the popup exiting-slot handling, Y9 shrank the ActiveToolTip setter's slot-release block, then the focus-navigation single rule deleted the duplicated private GetFocusableElements and shrank ResolveAutoFocusTarget to a delegation, then the allocation-free HasKeyboardActivity loop, then IsNavigationInputSuspended, ADR-0025)"),
+        (@"MGUI.Core\UI\MGDesktop.cs", 1087, "local variable `var MinHeight`, not the MGElement.MinHeight pilot (Y7 inserted the root window entry detection above it, Y8 the popup exiting-slot handling, Y9 shrank the ActiveToolTip setter's slot-release block, then the focus-navigation single rule deleted the duplicated private GetFocusableElements and shrank ResolveAutoFocusTarget to a delegation, then the allocation-free HasKeyboardActivity loop, then IsNavigationInputSuspended, ADR-0025, then ADR-0056 added the scrolled-out helpers above it)"),
         (@"MGUI.Core\UI\MGWindow.cs", 366, "method parameter default value (`int MinHeight = 100`), not a pilot write"),
         (@"MGUI.Core\UI\MGWindow.cs", 384, "method parameter default value (`int MinHeight = 50`), not a pilot write"),
         (@"MGUI.Core\UI\MGChatBox.cs", 143, "commented-out code (shifted by the content-host overrides added above it, ADR-0015 decision 6)"),
-        (@"MGUI.Core\UI\MGScrollViewer.cs", 749, "commented-out code"),
+        (@"MGUI.Core\UI\MGScrollViewer.cs", 758, "commented-out code"),
         (@"MGUI.Core\UI\MGXAMLDesigner.cs", 66, "inside a verbatim string literal (sample XAML shown in the designer UI), not code (shifted by the explicit AcceptsTab opt-in added above it when text boxes became navigation targets)"),
         (@"MGUI.Core\UI\MGSlider.cs", 701, "`Foreground` is this control's own fill-brush property, not the text foreground pilot (shifted by the allocation-free value change event and the value label format buffer added above it)"),
         (@"MGUI.Core\UI\MGResizeGrip.cs", 180, "`Foreground` is this control's own fill-brush property, not the text foreground pilot"),

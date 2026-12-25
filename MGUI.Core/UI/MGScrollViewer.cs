@@ -81,20 +81,29 @@ public class MGScrollViewer : MGSingleContentHost
             return false;
         }
 
-        var currentBounds = target.LayoutBounds;
+        //  LayoutBounds are laid out unscrolled, in the same space for every element, however deep. Only the viewers in between move
+        //  the target from there: each by the offset it is heading to.
+        var targetBounds = target.LayoutBounds;
         for (var current = target.Parent; current != null; current = current.Parent)
         {
             if (current == Content)
             {
-                bounds = currentBounds;
+                bounds = targetBounds;
                 return true;
             }
 
-            currentBounds = currentBounds.GetTranslated(current.LayoutBounds.Location);
+            if (current is MGScrollViewer inner)
+            {
+                targetBounds = inner.TranslateByScroll(targetBounds);
+            }
         }
 
         return false;
     }
+
+    /// <summary><paramref name="bounds"/>, laid out in this viewer's content, moved to where the offset this viewer is heading to puts it.</summary>
+    internal Rectangle TranslateByScroll(Rectangle bounds)
+        => bounds.GetTranslated(new Point(-(int)MathF.Round(PendingHorizontalOffset), -(int)MathF.Round(PendingVerticalOffset)));
 
     public void EnsureElementVisible(MGElement target)
     {

@@ -181,8 +181,8 @@ public class UIFocusNavigationService
 
         var focusableElements = GetFocusableElements();
         var candidates = focusableElements.Where(x => x != focusedElement).ToList();
-        var targetIndex = MGDesktop.FindDirectionalNavigationTarget(focusedElement.ActualLayoutBounds, candidates.Select(x => x.ActualLayoutBounds).ToList(), direction);
-        if (targetIndex < 0)
+        var target = FindDirectionalTarget(focusedElement, candidates, direction);
+        if (target == null)
         {
             if (Desktop.FocusedKeyboardHandler == null && IsNavigationTarget(focusedElement))
             {
@@ -193,8 +193,36 @@ public class UIFocusNavigationService
             return false;
         }
 
-        candidates[targetIndex].Focus(source);
+        target.Focus(source);
         return true;
+    }
+
+    /// <summary>The element a directional move goes to. Going up or down from the content of a viewer that scrolls, the elements of
+    /// that content come first, those out of view included, then those of the viewer around it, and so on. Otherwise, and when none
+    /// is left there, only what is in view is considered (ADR-0056).</summary>
+    private static MGElement FindDirectionalTarget(MGElement focusedElement, List<MGElement> candidates, NavigationDirection direction)
+    {
+        var currentBounds = MGDesktop.GetNavigationBounds(focusedElement);
+        if (direction is NavigationDirection.Up or NavigationDirection.Down)
+        {
+            for (var current = focusedElement.Parent; current != null; current = current.Parent)
+            {
+                if (current is MGScrollViewer { MaxVerticalOffset: > 0 } viewer && viewer.HasContent
+                    && viewer.Content.IsSelfOrAncestorOf(focusedElement)
+                    && Find(candidates.Where(x => viewer.Content.IsSelfOrAncestorOf(x)).ToList()) is { } inContent)
+                {
+                    return inContent;
+                }
+            }
+        }
+
+        return Find(candidates.Where(x => !MGDesktop.IsScrolledOutOfView(x)).ToList());
+
+        MGElement Find(List<MGElement> elements)
+        {
+            var index = MGDesktop.FindDirectionalNavigationTarget(currentBounds, elements.Select(MGDesktop.GetNavigationBounds).ToList(), direction);
+            return index < 0 ? null : elements[index];
+        }
     }
 
     internal bool TryDispatchNavigationAction(BaseKeyPressedEventArgs e)
@@ -390,7 +418,7 @@ public class UIFocusNavigationService
     /// (<see cref="GetFocusableElements(MGElement)"/>) is not filtered at all.</summary>
     private MGElement GetFirstAutoFocusCandidate(MGElement root)
     {
-        //  The first element of GetFocusableElements(root) that is not a text entry host, else the first element of it, found in one walk of the tree without building the sorted list
+        //  The first element in view of GetFocusableElements(root) that is not a text entry host, else the first one in view (a new window is not scrolled), found in one walk of the tree without building the sorted list
         //  (a click on a window asks for it at every press): the element that comes first in the order of that list is the one with the lowest tab index, then the lowest top, then the lowest
         //  left, and, among equal keys, the one met first in the walk (the sort of the list is stable). An element that the walk meets twice has the same keys both times, so it counts once.
         if (root == null)
@@ -406,7 +434,7 @@ public class UIFocusNavigationService
 
     private void FindFirstAutoFocusCandidates(MGElement element, ref MGElement first, ref MGElement firstNotTextEntry)
     {
-        if (IsNavigationTarget(element))
+        if (IsNavigationTarget(element) && !MGDesktop.IsScrolledOutOfView(element))
         {
             if (first == null || PrecedesInTabOrder(element, first))
             {
@@ -434,14 +462,9 @@ public class UIFocusNavigationService
             return element.TabIndex < other.TabIndex;
         }
 
-        var top = element.ActualLayoutBounds.Top;
-        var otherTop = other.ActualLayoutBounds.Top;
-        if (top != otherTop)
-        {
-            return top < otherTop;
-        }
-
-        return element.ActualLayoutBounds.Left < other.ActualLayoutBounds.Left;
+        var bounds = MGDesktop.GetNavigationBounds(element);
+        var otherBounds = MGDesktop.GetNavigationBounds(other);
+        return bounds.Top != otherBounds.Top ? bounds.Top < otherBounds.Top : bounds.Left < otherBounds.Left;
     }
 
     private MGElement GetHoveredNavigationTarget()
@@ -488,13 +511,28 @@ public class UIFocusNavigationService
             return Array.Empty<MGElement>();
         }
 
-        return root.TraverseVisualTree(true, false, false, false, MGElement.TreeTraversalMode.Preorder)
-            .Where(IsNavigationTarget)
+        var targets = new List<MGElement>();
+        CollectNavigationTargets(root, targets);
+        return targets
             .Distinct()
             .OrderBy(x => x.TabIndex)
-            .ThenBy(x => x.ActualLayoutBounds.Top)
-            .ThenBy(x => x.ActualLayoutBounds.Left)
+            .ThenBy(x => MGDesktop.GetNavigationBounds(x).Top)
+            .ThenBy(x => MGDesktop.GetNavigationBounds(x).Left)
             .ToList();
+    }
+
+    private void CollectNavigationTargets(MGElement element, List<MGElement> targets)
+    {
+        if (IsNavigationTarget(element))
+        {
+            targets.Add(element);
+        }
+
+        var children = element.GetNavigationChildren();
+        for (var i = 0; i < children.Count; i++)
+        {
+            CollectNavigationTargets(children[i], targets);
+        }
     }
 
     private bool IsNavigationTarget(MGElement element)

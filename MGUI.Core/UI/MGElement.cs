@@ -2818,6 +2818,9 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
     protected bool _CanReceiveKeyboardInput { get; private set; }
     bool IKeyboardHandlerHost.CanReceiveKeyboardInput() => CanHandleKeyboardInput && _CanReceiveKeyboardInput;
 
+    /// <summary>True when the last update of this element let it and its content receive keyboard input.</summary>
+    internal bool AllowsKeyboardInput => _CanReceiveKeyboardInput;
+
     /// <summary>Requests keyboard focus for this element.
     /// Focus will be applied at the end of the current update tick.</summary>
     public void Focus(KeyboardFocusSource source = KeyboardFocusSource.Programmatic)
@@ -6333,6 +6336,10 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
         }
         return _emptyElementList;
     }
+
+    /// <summary>The children keyboard navigation walks. A panel that leaves what its viewport does not show out of the visual tree
+    /// gives them all here, so they stay navigation targets (ADR-0056).</summary>
+    internal virtual IReadOnlyList<MGElement> GetNavigationChildren() => GetVisualTreeChildren(true, true);
 
     // ---- Visual-tree-children cache (Task 16) -----------------------------------
     // Caches the result of GetVisualTreeChildren(false, true) between frames so that

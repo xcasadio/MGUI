@@ -359,8 +359,59 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
             return false;
         }
 
-        var canReceiveKeyboardInput = element is IKeyboardHandlerHost keyboardHost && keyboardHost.CanReceiveKeyboardInput();
+        var canReceiveKeyboardInput = element is IKeyboardHandlerHost keyboardHost && keyboardHost.CanReceiveKeyboardInput()
+                                      || IsScrolledOutOfView(element);
         return FocusInputPolicy.IsKeyboardInputEligible(element.CanHandleKeyboardInput, canReceiveKeyboardInput, IsBlockedByModalOrOverlay(element));
+    }
+
+    /// <summary>True when only the scrolling of an <see cref="MGScrollViewer"/> hides <paramref name="element"/> (ADR-0056). Such
+    /// an element is not updated, but it stays a navigation target: focusing it scrolls it into view.</summary>
+    internal static bool IsScrolledOutOfView(MGElement element)
+    {
+        if (element is not { CanHandleKeyboardInput: true } || element.LayoutBounds.Width <= 0 || element.LayoutBounds.Height <= 0
+            || !element.DerivedIsEnabled || !element.DerivedIsHitTestVisible)
+        {
+            return false;
+        }
+
+        var bounds = element.LayoutBounds;
+        var isOutOfView = false;
+        for (var current = element; current != null; current = current.Parent)
+        {
+            if (current.Visibility != Visibility.Visible)
+            {
+                return false;
+            }
+
+            if (current != element && current is MGScrollViewer viewer && viewer.HasContent && viewer.Content.IsSelfOrAncestorOf(element))
+            {
+                bounds = viewer.TranslateByScroll(bounds);
+                isOutOfView |= viewer.AllowsKeyboardInput && !viewer.ContentViewport.Intersects(bounds);
+            }
+        }
+
+        return isOutOfView;
+    }
+
+    /// <summary>Where navigation takes <paramref name="element"/> to be: in a <see cref="MGScrollViewer"/>, where the scrolling puts
+    /// it, whole, whether the viewport shows it or not; elsewhere, its <see cref="MGElement.ActualLayoutBounds"/> (ADR-0056).</summary>
+    internal static Rectangle GetNavigationBounds(MGElement element)
+    {
+        var bounds = element.LayoutBounds;
+        var isScrollContent = false;
+        for (var current = element.Parent; current != null; current = current.Parent)
+        {
+            if (current is MGScrollViewer viewer && viewer.HasContent && viewer.Content.IsSelfOrAncestorOf(element))
+            {
+                bounds = viewer.TranslateByScroll(bounds);
+                isScrollContent = true;
+            }
+        }
+
+        var window = element.SelfOrParentWindow;
+        return isScrollContent && window != null
+            ? window.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.UnscaledScreen, bounds)
+            : element.ActualLayoutBounds;
     }
 
     /// <summary>True when <paramref name="element"/> may be given keyboard focus by navigation (Tab, directional moves,

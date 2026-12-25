@@ -675,6 +675,8 @@ public class MGPropertyGrid : MGSingleContentHost
             Owner = owner;
         }
 
+        internal override IReadOnlyList<MGElement> GetNavigationChildren() => base.GetVisualTreeChildren(true, true);
+
         public override IReadOnlyList<MGElement> GetVisualTreeChildren(bool IncludeInactive, bool IncludeActive)
         {
             if (!IncludeActive)

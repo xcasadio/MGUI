@@ -624,6 +624,8 @@ public class MGInspector : MGSingleContentHost
         /// that replaces the tree may still be enumerating the old one.</summary>
         public void ForgetVisibleChildren() => _VisibleChildren = new();
 
+        internal override IReadOnlyList<MGElement> GetNavigationChildren() => base.GetVisualTreeChildren(true, true);
+
         public override IReadOnlyList<MGElement> GetVisualTreeChildren(bool IncludeInactive, bool IncludeActive)
         {
             var viewport = _Owner.ScrollViewer.ContentViewport;
