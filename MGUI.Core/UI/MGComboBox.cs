@@ -913,8 +913,14 @@ public class MGComboBox<TItemType> : MGSingleContentHost, INavigationTargetVisib
             return false;
         }
 
-        //  -1 when nothing is selected, so that MoveDown / MoveNext select the first row instead of skipping it.
+        //  The value is not one of the rows (nothing selected, or a value the list does not hold): the key is consumed and changes nothing,
+        //  so that it neither overwrites the value nor moves the focus.
         var currentIndex = SelectedIndex;
+        if (currentIndex < 0)
+        {
+            return true;
+        }
+
         var nextIndex = GetNextNavigationIndex(currentIndex, TemplatedItems.Count, action);
         if (nextIndex < 0 || nextIndex == currentIndex)
         {
@@ -946,15 +952,23 @@ public class MGComboBox<TItemType> : MGSingleContentHost, INavigationTargetVisib
         return true;
     }
 
+    /// <summary>Tab and Shift+Tab never change the value: they are left to the focus navigation, after closing an open list without
+    /// committing it (only <see cref="UINavigationAction.Submit"/> or a click commits).</summary>
     public override bool TryHandleNavigationAction(UINavigationAction action)
     {
+        if (action is UINavigationAction.MoveNext or UINavigationAction.MovePrevious)
+        {
+            IsDropdownOpen = false;
+            return false;
+        }
+
         if (IsDropdownOpen)
         {
             return action switch
             {
                 UINavigationAction.Submit when (_NavigationTarget ?? HoveredItem) != null => (SelectedTemplatedItem = _NavigationTarget ?? HoveredItem) != null && !(IsDropdownOpen = false),
                 UINavigationAction.Cancel => !(IsDropdownOpen = false),
-                UINavigationAction.MoveUp or UINavigationAction.MoveDown or UINavigationAction.MoveNext or UINavigationAction.MovePrevious or UINavigationAction.Home or UINavigationAction.End or UINavigationAction.PageUp or UINavigationAction.PageDown => TryAdjustOpenSelection(action),
+                UINavigationAction.MoveUp or UINavigationAction.MoveDown or UINavigationAction.Home or UINavigationAction.End or UINavigationAction.PageUp or UINavigationAction.PageDown => TryAdjustOpenSelection(action),
                 _ => false
             };
         }
@@ -962,7 +976,7 @@ public class MGComboBox<TItemType> : MGSingleContentHost, INavigationTargetVisib
         return action switch
         {
             UINavigationAction.Submit => (IsDropdownOpen = true),
-            UINavigationAction.MoveUp or UINavigationAction.MoveDown or UINavigationAction.MoveNext or UINavigationAction.MovePrevious or UINavigationAction.Home or UINavigationAction.End or UINavigationAction.PageUp or UINavigationAction.PageDown => TryAdjustClosedSelection(action),
+            UINavigationAction.MoveUp or UINavigationAction.MoveDown or UINavigationAction.Home or UINavigationAction.End or UINavigationAction.PageUp or UINavigationAction.PageDown => TryAdjustClosedSelection(action),
             _ => false
         };
     }

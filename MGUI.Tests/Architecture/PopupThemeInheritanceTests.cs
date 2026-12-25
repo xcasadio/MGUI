@@ -413,19 +413,17 @@ public class PopupThemeInheritanceTests
     }
 
     [Fact]
-    public void Closed_ComboBox_Without_Selection_MoveDown_Selects_The_First_Row()
+    public void Closed_ComboBox_Without_Selection_Arrows_Change_Nothing()
     {
         Harness harness = Harness.Create();
         MGComboBox<string> comboBox = CreateComboBox(harness, forceDefaultTemplate: false);
         comboBox.SelectedIndex = -1;
 
+        // ADR-0054: the key is consumed, so that it neither picks a value nor moves the focus.
         Assert.True(comboBox.TryHandleNavigationAction(UINavigationAction.MoveDown));
+        Assert.True(comboBox.TryHandleNavigationAction(UINavigationAction.MoveUp));
         Assert.False(comboBox.IsDropdownOpen);
-        Assert.Equal(0, comboBox.SelectedIndex);
-
-        // With the first row selected, MoveUp has nothing to change.
-        Assert.False(comboBox.TryHandleNavigationAction(UINavigationAction.MoveUp));
-        Assert.Equal(0, comboBox.SelectedIndex);
+        Assert.Equal(-1, comboBox.SelectedIndex);
     }
 
     private static MGComboBox<string> CreateComboBox(Harness harness, bool forceDefaultTemplate)
