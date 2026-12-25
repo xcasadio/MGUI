@@ -913,12 +913,12 @@ public class MGComboBox<TItemType> : MGSingleContentHost, INavigationTargetVisib
             return false;
         }
 
-        //  The value is not one of the rows (nothing selected, or a value the list does not hold): the key is consumed and changes nothing,
-        //  so that it neither overwrites the value nor moves the focus.
+        //  The value is not one of the rows (nothing selected, or a value the list does not hold): no key changes it. Up and Down are left
+        //  to the focus navigation, else a gamepad could not leave the combo box in a vertical menu.
         var currentIndex = SelectedIndex;
         if (currentIndex < 0)
         {
-            return true;
+            return action is not (UINavigationAction.MoveUp or UINavigationAction.MoveDown);
         }
 
         var nextIndex = GetNextNavigationIndex(currentIndex, TemplatedItems.Count, action);

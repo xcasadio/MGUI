@@ -419,9 +419,9 @@ public class PopupThemeInheritanceTests
         MGComboBox<string> comboBox = CreateComboBox(harness, forceDefaultTemplate: false);
         comboBox.SelectedIndex = -1;
 
-        // ADR-0054: the key is consumed, so that it neither picks a value nor moves the focus.
-        Assert.True(comboBox.TryHandleNavigationAction(UINavigationAction.MoveDown));
-        Assert.True(comboBox.TryHandleNavigationAction(UINavigationAction.MoveUp));
+        // ADR-0054: no value is picked, and the key is left to the focus navigation.
+        Assert.False(comboBox.TryHandleNavigationAction(UINavigationAction.MoveDown));
+        Assert.False(comboBox.TryHandleNavigationAction(UINavigationAction.MoveUp));
         Assert.False(comboBox.IsDropdownOpen);
         Assert.Equal(-1, comboBox.SelectedIndex);
     }

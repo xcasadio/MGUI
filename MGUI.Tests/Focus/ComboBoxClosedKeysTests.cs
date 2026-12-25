@@ -111,6 +111,18 @@ public class ComboBoxClosedKeysTests
     [Theory]
     [InlineData(Keys.Up)]
     [InlineData(Keys.Down)]
+    public void AnArrow_OnAValueThatIsNotInTheList_ChangesNothing_AndMovesToTheNeighbour(Keys key)
+    {
+        Harness harness = new();
+        harness.Combo.SelectedIndex = -1;
+
+        harness.Press(key);
+
+        Assert.Equal(-1, harness.Combo.SelectedIndex);
+        Assert.Same(key == Keys.Up ? harness.Previous : harness.Next, harness.Desktop.FocusedKeyboardHandler);
+    }
+
+    [Theory]
     [InlineData(Keys.Home)]
     [InlineData(Keys.End)]
     [InlineData(Keys.PageUp)]
@@ -147,7 +159,100 @@ public class ComboBoxClosedKeysTests
         Harness harness = new();
         harness.Combo.SelectedIndex = -1;
 
-        Assert.True(harness.Combo.TryHandleNavigationAction(action));
+        Assert.False(harness.Combo.TryHandleNavigationAction(action));
         Assert.Equal(-1, harness.Combo.SelectedIndex);
+    }
+
+    private static readonly GamePadState NoButton = new(Vector2.Zero, Vector2.Zero, 0f, 0f, Array.Empty<Buttons>());
+
+    [Fact]
+    public void TheGamepad_CrossesAVerticalMenuOfCombosWithoutAValue_DownThenUp()
+    {
+        GamepadMenu menu = new(selectedIndex: -1);
+
+        foreach (MGElement expected in new MGElement[] { menu.First, menu.Second, menu.After })
+        {
+            menu.Press(Buttons.DPadDown);
+            Assert.Same(expected, menu.Desktop.FocusedKeyboardHandler);
+        }
+
+        foreach (MGElement expected in new MGElement[] { menu.Second, menu.First, menu.Before })
+        {
+            menu.Press(Buttons.DPadUp);
+            Assert.Same(expected, menu.Desktop.FocusedKeyboardHandler);
+        }
+
+        Assert.Equal(-1, menu.First.SelectedIndex);
+        Assert.Equal(-1, menu.Second.SelectedIndex);
+    }
+
+    [Fact]
+    public void TheGamepad_OnAComboWithAValue_ChangesItAndStays()
+    {
+        GamepadMenu menu = new(selectedIndex: 0);
+        menu.Press(Buttons.DPadDown);
+
+        menu.Press(Buttons.DPadDown);
+
+        Assert.Equal("Water", menu.First.SelectedItem);
+        Assert.Same(menu.First, menu.Desktop.FocusedKeyboardHandler);
+    }
+
+    /// <summary>Button, two combo boxes, button, driven by the states of a gamepad.</summary>
+    private sealed class GamepadMenu
+    {
+        private readonly GraphTestRuntime _runtime = new(new Rectangle(0, 0, 800, 600));
+        private int _time;
+
+        public MGDesktop Desktop { get; }
+        public MGButton Before { get; }
+        public MGComboBox<string> First { get; }
+        public MGComboBox<string> Second { get; }
+        public MGButton After { get; }
+
+        public GamepadMenu(int selectedIndex)
+        {
+            Desktop = new(_runtime);
+            MGWindow window = new(Desktop, 0, 0, 400, 300) { WindowStyle = WindowStyle.None };
+            Before = new(window) { PreferredWidth = 160, PreferredHeight = 24 };
+            First = CreateCombo(window, selectedIndex);
+            Second = CreateCombo(window, selectedIndex);
+            After = new(window) { PreferredWidth = 160, PreferredHeight = 24 };
+            MGStackPanel panel = new(window, Orientation.Vertical);
+            foreach (MGElement element in new MGElement[] { Before, First, Second, After })
+            {
+                panel.TryAddChild(element);
+            }
+
+            window.SetContent(panel);
+            Desktop.Windows.Add(window);
+            Frame(NoButton);
+            Frame(NoButton);
+            Before.Focus(KeyboardFocusSource.Programmatic);
+            Frame(NoButton);
+            Assert.Same(Before, Desktop.FocusedKeyboardHandler);
+        }
+
+        private static MGComboBox<string> CreateCombo(MGWindow window, int selectedIndex)
+        {
+            MGComboBox<string> combo = new(window) { PreferredWidth = 160, PreferredHeight = 24 };
+            combo.SetItemsSource(new[] { "Ground", "Water", "Door" });
+            combo.SelectedIndex = selectedIndex;
+            return combo;
+        }
+
+        public void Press(Buttons button)
+        {
+            Frame(new GamePadState(Vector2.Zero, Vector2.Zero, 0f, 0f, button));
+            Frame(NoButton);
+        }
+
+        private void Frame(GamePadState gamePad)
+        {
+            _time += 16;
+            Desktop.InputTracker.GamePad.StateOverride = gamePad;
+            _runtime.ApplyFrame(new UpdateBaseArgs(TimeSpan.FromMilliseconds(_time), TimeSpan.FromMilliseconds(16), default, default));
+            Desktop.Update();
+        }
     }
 }
