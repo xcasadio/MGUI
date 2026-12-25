@@ -352,45 +352,87 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         return element.SelfOrParentWindow?.HasModalWindow == true;
     }
 
+    /// <summary>True when <paramref name="element"/> may keep the keyboard focus, or be given it by a directional move: it is in the
+    /// active tree, and it takes input or only the scrolling of an <see cref="MGScrollViewer"/> keeps it from doing so (ADR-0056).</summary>
     internal bool CanElementReceiveKeyboardInput(MGElement element)
+        => element != null
+           && IsInActiveTree(element)
+           && FocusInputPolicy.IsKeyboardInputEligible(element.CanHandleKeyboardInput,
+               element.AllowsKeyboardInput || IsHeldByScrolling(element), IsBlockedByModalOrOverlay(element));
+
+    /// <summary>True when the focused <paramref name="element"/> may act on keys and gamepad buttons: it may keep the focus and no
+    /// scrolling has taken it out of view.</summary>
+    internal bool CanElementActOnKeyboardInput(MGElement element)
+        => CanElementReceiveKeyboardInput(element) && !IsScrolledOutOfView(element);
+
+    /// <summary>False when <paramref name="element"/> or one of its ancestors is hidden, collapsed, or not the part its parent
+    /// currently shows (the content of an unselected tab, for one). The last update of an element that is no longer updated says
+    /// nothing about this.</summary>
+    internal static bool IsInActiveTree(MGElement element)
     {
-        if (element == null)
+        for (var current = element; current != null; current = current.Parent)
         {
-            return false;
+            if (current.Visibility != Visibility.Visible && !(current.Visibility == Visibility.Hidden && current.CanHandleInputsWhileHidden))
+            {
+                return false;
+            }
+
+            if (current.Parent?.IsInactiveChild(current) == true)
+            {
+                return false;
+            }
         }
 
-        var canReceiveKeyboardInput = element is IKeyboardHandlerHost keyboardHost && keyboardHost.CanReceiveKeyboardInput()
-                                      || IsScrolledOutOfView(element);
-        return FocusInputPolicy.IsKeyboardInputEligible(element.CanHandleKeyboardInput, canReceiveKeyboardInput, IsBlockedByModalOrOverlay(element));
+        return true;
     }
 
-    /// <summary>True when only the scrolling of an <see cref="MGScrollViewer"/> hides <paramref name="element"/> (ADR-0056). Such
-    /// an element is not updated, but it stays a navigation target: focusing it scrolls it into view.</summary>
-    internal static bool IsScrolledOutOfView(MGElement element)
+    /// <summary>True when <paramref name="element"/> is laid out in the content of an <see cref="MGScrollViewer"/> and nothing but
+    /// scrolling can keep it out of view: no element between it and the viewers cuts it away.</summary>
+    private static bool IsHeldByScrolling(MGElement element)
     {
-        if (element is not { CanHandleKeyboardInput: true } || element.LayoutBounds.Width <= 0 || element.LayoutBounds.Height <= 0
+        if (element.LayoutBounds.Width <= 0 || element.LayoutBounds.Height <= 0
             || !element.DerivedIsEnabled || !element.DerivedIsHitTestVisible)
         {
             return false;
         }
 
         var bounds = element.LayoutBounds;
-        var isOutOfView = false;
-        for (var current = element; current != null; current = current.Parent)
+        var isScrollContent = false;
+        for (MGElement current = element.Parent, child = element; current != null; child = current, current = current.Parent)
         {
-            if (current.Visibility != Visibility.Visible)
+            if (current is MGScrollViewer viewer && viewer.HasContent && ReferenceEquals(viewer.Content, child))
+            {
+                //  Once scrolled into view, the element is seen where its viewer is.
+                bounds = viewer.LayoutBounds;
+                isScrollContent = true;
+            }
+            else if (!current.IsWindow && !current.LayoutBounds.Intersects(bounds))
             {
                 return false;
             }
+        }
 
-            if (current != element && current is MGScrollViewer viewer && viewer.HasContent && viewer.Content.IsSelfOrAncestorOf(element))
+        return isScrollContent;
+    }
+
+    /// <summary>True when the scrolling of an <see cref="MGScrollViewer"/>, where it is heading to, leaves no part of
+    /// <paramref name="element"/> in view.</summary>
+    internal static bool IsScrolledOutOfView(MGElement element)
+    {
+        var bounds = element.LayoutBounds;
+        for (MGElement current = element.Parent, child = element; current != null; child = current, current = current.Parent)
+        {
+            if (current is MGScrollViewer viewer && viewer.HasContent && ReferenceEquals(viewer.Content, child))
             {
                 bounds = viewer.TranslateByScroll(bounds);
-                isOutOfView |= viewer.AllowsKeyboardInput && !viewer.ContentViewport.Intersects(bounds);
+                if (!viewer.ContentViewport.Intersects(bounds))
+                {
+                    return true;
+                }
             }
         }
 
-        return isOutOfView;
+        return false;
     }
 
     /// <summary>Where navigation takes <paramref name="element"/> to be: in a <see cref="MGScrollViewer"/>, where the scrolling puts
@@ -414,8 +456,8 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
             : element.ActualLayoutBounds;
     }
 
-    /// <summary>True when <paramref name="element"/> may be given keyboard focus by navigation (Tab, directional moves,
-    /// auto-focus resolution).<para/>
+    /// <summary>True when <paramref name="element"/> may be given keyboard focus by Tab, auto-focus resolution or focus restoration.
+    /// Directional moves also reach what scrolling hides: see <see cref="IsDirectionalNavigationTarget(MGElement)"/>.<para/>
     /// There is a single rule: <see cref="MGElement.CanHandleKeyboardInput"/>, tested through
     /// <see cref="CanElementReceiveKeyboardInput(MGElement)"/>. It defaults to <see cref="MGElement.IsFocusable"/>, so
     /// opting a control in with <c>IsFocusable = true</c> still makes it a navigation target; but a control that
@@ -424,6 +466,15 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
     /// <see cref="MGElement.IsFocusable"/> here as well used to be redundant for every other control and wrong for
     /// those two - see Docs/decisions/0014-keyboard-focus-navigation-single-rule.md.</summary>
     internal bool IsNavigationTarget(MGElement element)
+        => element != null
+           && element.DerivedIsEnabled
+           && element.DerivedIsHitTestVisible
+           && element.Visibility == Visibility.Visible
+           && element.AllowsKeyboardInput
+           && CanElementReceiveKeyboardInput(element);
+
+    /// <summary>True when an arrow key or the gamepad may move the focus to <paramref name="element"/>.</summary>
+    internal bool IsDirectionalNavigationTarget(MGElement element)
         => element != null
            && element.DerivedIsEnabled
            && element.DerivedIsHitTestVisible
@@ -715,7 +766,8 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
     public bool ShouldCaptureGameplayInput()
         => OverlayHost?.IsModal == true && OverlayHost.ActiveOverlay != null
            || ActiveContextMenu != null
-           || FocusedKeyboardHandler is ITextEntryHost focusedTextEntryHost && !focusedTextEntryHost.IsReadonly;
+           || FocusedKeyboardHandler is ITextEntryHost focusedTextEntryHost && !focusedTextEntryHost.IsReadonly
+               && !IsScrolledOutOfView(FocusedKeyboardHandler);
 
     /// <summary>Whether an editable inspector property text field has focus but no open text draft.
     /// Does not override modal input, menus, or <see cref="ShouldCaptureGameplayInput"/>.</summary>
@@ -1227,7 +1279,10 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
     #endregion Windows
 
     #region Keyboard Focus
-    private sealed record QueuedKeyboardFocusRequest(MGElement Target, KeyboardFocusSource Source);
+    private sealed record QueuedKeyboardFocusRequest(MGElement Target, KeyboardFocusSource Source, bool IsDirectionalMove);
+
+    /// <summary>Set while a directional move asks for the focus, so that the request may name an element out of view.</summary>
+    internal bool IsQueuingDirectionalMove { get; set; }
 
     private QueuedKeyboardFocusRequest _QueuedFocusedKeyboardHandler;
     internal MGElement QueuedFocusedKeyboardHandler => _QueuedFocusedKeyboardHandler?.Target;
@@ -1242,7 +1297,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
             return;
         }
 
-        _QueuedFocusedKeyboardHandler = new(target, source);
+        _QueuedFocusedKeyboardHandler = new(target, source, IsQueuingDirectionalMove);
     }
 
     internal void ClearQueuedFocusedKeyboardHandler() => _QueuedFocusedKeyboardHandler = null;
@@ -1271,9 +1326,17 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         }
     }
 
+    /// <summary>Only a directional move may give the focus to an element that takes no input because it is scrolled out of view.</summary>
+    private bool CanTakeQueuedFocus()
+    {
+        var target = QueuedFocusedKeyboardHandler;
+        return CanElementReceiveKeyboardInput(target)
+               && (_QueuedFocusedKeyboardHandler.IsDirectionalMove || target == FocusedKeyboardHandler || target.AllowsKeyboardInput);
+    }
+
     private void SanitizeKeyboardFocusState()
     {
-        if (QueuedFocusedKeyboardHandler != null && !CanElementReceiveKeyboardInput(QueuedFocusedKeyboardHandler))
+        if (QueuedFocusedKeyboardHandler != null && !CanTakeQueuedFocus())
         {
             ClearQueuedFocusedKeyboardHandler();
         }
@@ -1358,7 +1421,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         }
     }
 
-    private static void EnsureFocusedElementVisible(MGElement focusedElement)
+    internal static void EnsureFocusedElementVisible(MGElement focusedElement)
     {
         var encounteredContextMenuRoot = false;
         for (var current = focusedElement?.Parent; current != null; current = current.Parent)
@@ -1386,7 +1449,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
             return;
         }
 
-        if (!CanElementReceiveKeyboardInput(QueuedFocusedKeyboardHandler))
+        if (!CanTakeQueuedFocus())
         {
             ClearQueuedFocusedKeyboardHandler();
             return;

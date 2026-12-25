@@ -380,6 +380,8 @@ public class MGOverlayHost : MGSingleContentHost
         return false;
     }
 
+    internal override bool IsInactiveChild(MGElement child) => child is MGOverlay && child != ActiveOverlay;
+
     public override IReadOnlyList<MGElement> GetVisualTreeChildren(bool IncludeInactive, bool IncludeActive)
     {
         var baseChildren = base.GetVisualTreeChildren(IncludeInactive, IncludeActive);

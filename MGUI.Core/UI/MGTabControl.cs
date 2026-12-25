@@ -67,6 +67,8 @@ public class MGTabControl : MGHeaderedContentPresenter
     //  walking it): when the tabs or the selection differ from what a kept list holds, a new list takes its place.
     private readonly List<MGElement>[] _VisualTreeChildrenByArguments = new List<MGElement>[4];
 
+    internal override bool IsInactiveChild(MGElement child) => child is MGTabItem && child != SelectedTab;
+
     public override IReadOnlyList<MGElement> GetVisualTreeChildren(bool IncludeInactive, bool IncludeActive)
     {
         var key = (IncludeInactive ? 1 : 0) | (IncludeActive ? 2 : 0);

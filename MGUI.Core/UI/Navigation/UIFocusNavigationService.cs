@@ -115,7 +115,9 @@ public class UIFocusNavigationService
         }
 
         var currentIndex = focusableElements.Select((element, index) => new { element, index }).FirstOrDefault(x => x.element == anchor)?.index ?? -1;
-        var nextIndex = MGDesktop.GetWrappedFocusIndex(focusableElements.Count, currentIndex, true);
+        var nextIndex = currentIndex < 0 && IsFocusedOutOfView(anchor)
+            ? GetTabIndexBeside(focusableElements, anchor, true)
+            : MGDesktop.GetWrappedFocusIndex(focusableElements.Count, currentIndex, true);
         if (nextIndex < 0)
         {
             return false;
@@ -145,7 +147,9 @@ public class UIFocusNavigationService
         }
 
         var currentIndex = focusableElements.Select((element, index) => new { element, index }).FirstOrDefault(x => x.element == anchor)?.index ?? -1;
-        var nextIndex = MGDesktop.GetWrappedFocusIndex(focusableElements.Count, currentIndex, false);
+        var nextIndex = currentIndex < 0 && IsFocusedOutOfView(anchor)
+            ? GetTabIndexBeside(focusableElements, anchor, false)
+            : MGDesktop.GetWrappedFocusIndex(focusableElements.Count, currentIndex, false);
         if (nextIndex < 0)
         {
             return false;
@@ -153,6 +157,30 @@ public class UIFocusNavigationService
 
         focusableElements[nextIndex].Focus(source);
         return true;
+    }
+
+    private bool IsFocusedOutOfView(MGElement anchor)
+        => anchor == Desktop.FocusedKeyboardHandler && MGDesktop.IsScrolledOutOfView(anchor);
+
+    /// <summary>Where Tab goes from an element that was scrolled out of the list: the first element after its place, or the last
+    /// one before it, wrapping.</summary>
+    private static int GetTabIndexBeside(IReadOnlyList<MGElement> elements, MGElement anchor, bool moveNext)
+    {
+        var anchorBounds = MGDesktop.GetNavigationBounds(anchor);
+        var anchorKey = (anchor.TabIndex, anchorBounds.Top, anchorBounds.Left);
+        var before = 0;
+        while (before < elements.Count)
+        {
+            var bounds = MGDesktop.GetNavigationBounds(elements[before]);
+            if ((elements[before].TabIndex, bounds.Top, bounds.Left).CompareTo(anchorKey) > 0)
+            {
+                break;
+            }
+
+            before++;
+        }
+
+        return elements.Count == 0 ? -1 : (moveNext ? before : before + elements.Count - 1) % elements.Count;
     }
 
     public bool NavigateTo(NavigationDirection direction)
@@ -173,14 +201,13 @@ public class UIFocusNavigationService
             return true;
         }
 
-        if (focusedElement.NavigationNeighbors.TryGetValue(direction, out var explicitNeighbor) && IsNavigationTarget(explicitNeighbor))
+        if (focusedElement.NavigationNeighbors.TryGetValue(direction, out var explicitNeighbor) && Desktop.IsDirectionalNavigationTarget(explicitNeighbor))
         {
-            explicitNeighbor.Focus(source);
+            FocusByDirection(explicitNeighbor, source);
             return true;
         }
 
-        var focusableElements = GetFocusableElements();
-        var candidates = focusableElements.Where(x => x != focusedElement).ToList();
+        var candidates = GetDirectionalNavigationTargets().Where(x => x != focusedElement).ToList();
         var target = FindDirectionalTarget(focusedElement, candidates, direction);
         if (target == null)
         {
@@ -193,8 +220,35 @@ public class UIFocusNavigationService
             return false;
         }
 
-        target.Focus(source);
+        FocusByDirection(target, source);
         return true;
+    }
+
+    private void FocusByDirection(MGElement target, KeyboardFocusSource source)
+    {
+        Desktop.IsQueuingDirectionalMove = true;
+        try
+        {
+            target.Focus(source);
+        }
+        finally
+        {
+            Desktop.IsQueuingDirectionalMove = false;
+        }
+    }
+
+    /// <summary>The elements the arrow keys and the gamepad can reach: those of <see cref="GetFocusableElements()"/>, and those that
+    /// only the scrolling of an <see cref="MGScrollViewer"/> hides, in the same order as if they were in view.</summary>
+    public IReadOnlyList<MGElement> GetDirectionalNavigationTargets()
+    {
+        var targets = new List<MGElement>();
+        CollectNavigationTargets(GetNavigationRoot(), targets);
+        return targets
+            .Distinct()
+            .OrderBy(x => x.TabIndex)
+            .ThenBy(x => MGDesktop.GetNavigationBounds(x).Top)
+            .ThenBy(x => MGDesktop.GetNavigationBounds(x).Left)
+            .ToList();
     }
 
     /// <summary>The element a directional move goes to. Going up or down from the content of a viewer that scrolls, the elements of
@@ -225,6 +279,20 @@ public class UIFocusNavigationService
         }
     }
 
+    /// <summary>An element out of view is not activated: the press only scrolls it back into view (ADR-0056).</summary>
+    private bool TryBringFocusBackIntoView(UINavigationAction action)
+    {
+        var focused = Desktop.FocusedKeyboardHandler;
+        if (action is not (UINavigationAction.Submit or UINavigationAction.OpenContext)
+            || !Desktop.CanElementReceiveKeyboardInput(focused) || !MGDesktop.IsScrolledOutOfView(focused))
+        {
+            return false;
+        }
+
+        MGDesktop.EnsureFocusedElementVisible(focused);
+        return true;
+    }
+
     internal bool TryDispatchNavigationAction(BaseKeyPressedEventArgs e)
     {
         if (e.IsHandled)
@@ -232,7 +300,7 @@ public class UIFocusNavigationService
             return false;
         }
 
-        var focusedElement = Desktop.CanElementReceiveKeyboardInput(Desktop.FocusedKeyboardHandler)
+        var focusedElement = Desktop.CanElementActOnKeyboardInput(Desktop.FocusedKeyboardHandler)
             ? Desktop.FocusedKeyboardHandler
             : null;
         var shouldPreserveTextEntryKey = ShouldPreserveTextEntryKey(e.Key);
@@ -273,7 +341,13 @@ public class UIFocusNavigationService
 
     internal bool TryDispatchNavigationAction(UINavigationAction action, KeyboardFocusSource source, out IKeyboardHandlerHost handledBy)
     {
-        var focusedElement = Desktop.CanElementReceiveKeyboardInput(Desktop.FocusedKeyboardHandler)
+        if (TryBringFocusBackIntoView(action))
+        {
+            handledBy = Desktop;
+            return true;
+        }
+
+        var focusedElement = Desktop.CanElementActOnKeyboardInput(Desktop.FocusedKeyboardHandler)
             ? Desktop.FocusedKeyboardHandler
             : null;
 
@@ -305,7 +379,13 @@ public class UIFocusNavigationService
                 continue;
             }
 
-            var focusedElement = Desktop.CanElementReceiveKeyboardInput(Desktop.FocusedKeyboardHandler)
+            if (TryBringFocusBackIntoView(action))
+            {
+                handledAny = true;
+                continue;
+            }
+
+            var focusedElement = Desktop.CanElementActOnKeyboardInput(Desktop.FocusedKeyboardHandler)
                 ? Desktop.FocusedKeyboardHandler
                 : null;
             //  No delegate around the call: a closure over focusedElement would be created at the top of every iteration, handled button or not.
@@ -418,7 +498,7 @@ public class UIFocusNavigationService
     /// (<see cref="GetFocusableElements(MGElement)"/>) is not filtered at all.</summary>
     private MGElement GetFirstAutoFocusCandidate(MGElement root)
     {
-        //  The first element in view of GetFocusableElements(root) that is not a text entry host, else the first one in view (a new window is not scrolled), found in one walk of the tree without building the sorted list
+        //  The first element of GetFocusableElements(root) that is not a text entry host, else the first element of it, found in one walk of the tree without building the sorted list
         //  (a click on a window asks for it at every press): the element that comes first in the order of that list is the one with the lowest tab index, then the lowest top, then the lowest
         //  left, and, among equal keys, the one met first in the walk (the sort of the list is stable). An element that the walk meets twice has the same keys both times, so it counts once.
         if (root == null)
@@ -434,7 +514,7 @@ public class UIFocusNavigationService
 
     private void FindFirstAutoFocusCandidates(MGElement element, ref MGElement first, ref MGElement firstNotTextEntry)
     {
-        if (IsNavigationTarget(element) && !MGDesktop.IsScrolledOutOfView(element))
+        if (IsNavigationTarget(element))
         {
             if (first == null || PrecedesInTabOrder(element, first))
             {
@@ -462,9 +542,14 @@ public class UIFocusNavigationService
             return element.TabIndex < other.TabIndex;
         }
 
-        var bounds = MGDesktop.GetNavigationBounds(element);
-        var otherBounds = MGDesktop.GetNavigationBounds(other);
-        return bounds.Top != otherBounds.Top ? bounds.Top < otherBounds.Top : bounds.Left < otherBounds.Left;
+        var top = element.ActualLayoutBounds.Top;
+        var otherTop = other.ActualLayoutBounds.Top;
+        if (top != otherTop)
+        {
+            return top < otherTop;
+        }
+
+        return element.ActualLayoutBounds.Left < other.ActualLayoutBounds.Left;
     }
 
     private MGElement GetHoveredNavigationTarget()
@@ -511,19 +596,23 @@ public class UIFocusNavigationService
             return Array.Empty<MGElement>();
         }
 
-        var targets = new List<MGElement>();
-        CollectNavigationTargets(root, targets);
-        return targets
+        return root.TraverseVisualTree(true, false, false, false, MGElement.TreeTraversalMode.Preorder)
+            .Where(IsNavigationTarget)
             .Distinct()
             .OrderBy(x => x.TabIndex)
-            .ThenBy(x => MGDesktop.GetNavigationBounds(x).Top)
-            .ThenBy(x => MGDesktop.GetNavigationBounds(x).Left)
+            .ThenBy(x => x.ActualLayoutBounds.Top)
+            .ThenBy(x => x.ActualLayoutBounds.Left)
             .ToList();
     }
 
     private void CollectNavigationTargets(MGElement element, List<MGElement> targets)
     {
-        if (IsNavigationTarget(element))
+        if (element == null)
+        {
+            return;
+        }
+
+        if (Desktop.IsDirectionalNavigationTarget(element))
         {
             targets.Add(element);
         }
@@ -548,7 +637,7 @@ public class UIFocusNavigationService
             return false;
         }
 
-        var focusedElement = Desktop.CanElementReceiveKeyboardInput(Desktop.FocusedKeyboardHandler)
+        var focusedElement = Desktop.CanElementActOnKeyboardInput(Desktop.FocusedKeyboardHandler)
             ? Desktop.FocusedKeyboardHandler
             : null;
         return focusedElement is ITextEntryHost focusedTextEntryHost && focusedTextEntryHost.ShouldPreserveTextEntryKey(keyValue);

@@ -128,6 +128,8 @@ public class MGContextualContentPresenter : MGSingleContentHost
         }
     }
 
+    internal override bool IsInactiveChild(MGElement child) => (child == TrueContent || child == FalseContent) && child != CurrentContent;
+
     public override IReadOnlyList<MGElement> GetVisualTreeChildren(bool IncludeInactive, bool IncludeActive)
     {
         List<MGElement> result = new(3);

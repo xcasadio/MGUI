@@ -2816,7 +2816,7 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
     /// Controls that are always keyboard-active (like text boxes) override this to return <see langword="true"/>.</summary>
     public virtual bool CanHandleKeyboardInput { get => IsFocusable; }
     protected bool _CanReceiveKeyboardInput { get; private set; }
-    bool IKeyboardHandlerHost.CanReceiveKeyboardInput() => CanHandleKeyboardInput && _CanReceiveKeyboardInput;
+    bool IKeyboardHandlerHost.CanReceiveKeyboardInput() => GetDesktop().CanElementActOnKeyboardInput(this);
 
     /// <summary>True when the last update of this element let it and its content receive keyboard input.</summary>
     internal bool AllowsKeyboardInput => _CanReceiveKeyboardInput;
@@ -6336,6 +6336,9 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
         }
         return _emptyElementList;
     }
+
+    /// <summary>True when <paramref name="child"/> is a child of this element that it does not currently show.</summary>
+    internal virtual bool IsInactiveChild(MGElement child) => false;
 
     /// <summary>The children keyboard navigation walks. A panel that leaves what its viewport does not show out of the visual tree
     /// gives them all here, so they stay navigation targets (ADR-0056).</summary>
