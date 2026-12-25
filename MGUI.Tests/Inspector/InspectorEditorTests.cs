@@ -175,6 +175,55 @@ public class InspectorEditorTests
         Assert.Equal(new Vector3(1, 8, 3), values.Position);
     }
 
+    [Theory]
+    [InlineData("0,25", 0.25f)]
+    [InlineData("0.25", 0.25f)]
+    [InlineData("-0,5", -0.5f)]
+    [InlineData("1,234.5", 1234.5f)]
+    [InlineData("1,234,567", 1234567f)]
+    public void A_Single_Comma_Is_A_Decimal_Separator_For_Fractional_Numbers(string text, float expected)
+    {
+        var values = new Values();
+        var harness = Create(BuildTree(values));
+        var speed = (InspectorNumberEditor<float>)harness.Editor("All/Speed");
+        var position = (InspectorVectorEditor<Vector3>)harness.Editor("All/Position");
+
+        speed.Field.TextBox.SetText(text);
+        speed.Field.CommitText();
+        position.AxisField(1).TextBox.SetText(text);
+        position.AxisField(1).CommitText();
+
+        Assert.Equal(expected, values.Speed);
+        Assert.Equal(expected, values.Position.Y);
+        Assert.Equal(expected.ToString(System.Globalization.CultureInfo.InvariantCulture), speed.Field.TextBox.Text);
+    }
+
+    [Fact]
+    public void A_Comma_That_Writes_The_Current_Value_Is_Shown_Again_With_A_Point()
+    {
+        var harness = Create(BuildTree(new Values()));
+        var speed = (InspectorNumberEditor<float>)harness.Editor("All/Speed");
+
+        speed.Field.TextBox.SetText("1,5");
+        speed.Field.CommitText();
+        harness.Inspector.RefreshValues();
+
+        Assert.Equal("1.5", speed.Field.TextBox.Text);
+    }
+
+    [Fact]
+    public void A_Comma_Keeps_Its_Meaning_For_Integers()
+    {
+        var values = new Values();
+        var harness = Create(BuildTree(values));
+        var count = (InspectorNumberEditor<int>)harness.Editor("All/Count");
+
+        count.Field.TextBox.SetText("0,7");
+        count.Field.CommitText();
+
+        Assert.Equal(7, values.Count);
+    }
+
     [Fact]
     public void Invalid_Text_Is_Refused_And_Numbers_Are_Clamped_To_The_Metadata_Range()
     {

@@ -376,10 +376,15 @@ public sealed class InspectorBoolEditor : InspectorValueEditor<bool>
 }
 
 /// <summary>A text box for numbers. Parses with the invariant culture and clamps to the
-/// <see cref="InspectorPropertyMetadata.Minimum"/> and <see cref="InspectorPropertyMetadata.Maximum"/> of the property.</summary>
+/// <see cref="InspectorPropertyMetadata.Minimum"/> and <see cref="InspectorPropertyMetadata.Maximum"/> of the property.
+/// For a fractional type, a single comma in a text without a point is read as the decimal separator (ADR-0053);
+/// the value is always shown with a point.</summary>
 public sealed class InspectorNumberEditor<T> : InspectorValueEditor<T>
     where T : struct, INumber<T>
 {
+    private static readonly bool IsFractional = typeof(T) == typeof(float) || typeof(T) == typeof(double)
+        || typeof(T) == typeof(decimal) || typeof(T) == typeof(Half);
+
     private readonly InspectorTextField _Field;
 
     public InspectorNumberEditor(MGWindow window)
@@ -402,7 +407,7 @@ public sealed class InspectorNumberEditor<T> : InspectorValueEditor<T>
     private bool TryCommitText(string text)
     {
         // NaN compares false with any bound: it would escape the range and spread through the host's data.
-        if (!T.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var value) || T.IsNaN(value))
+        if (!T.TryParse(Normalize(text), NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var value) || T.IsNaN(value))
         {
             SetUnreadableNumberError(text);
             return false;
@@ -410,6 +415,18 @@ public sealed class InspectorNumberEditor<T> : InspectorValueEditor<T>
 
         Commit(Clamp(value, TypedProperty?.Metadata));
         return true;
+    }
+
+    /// <summary>The text to parse: see the summary of the class. Without this, "0,25" is read as 25 (a thousands separator).</summary>
+    internal static string Normalize(string text)
+    {
+        if (!IsFractional || text.Contains('.'))
+        {
+            return text;
+        }
+
+        var comma = text.IndexOf(',');
+        return comma >= 0 && comma == text.LastIndexOf(',') ? text.Replace(',', '.') : text;
     }
 
     internal static T Clamp(T value, InspectorPropertyMetadata metadata)
@@ -816,7 +833,8 @@ public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>
 
     private bool TryCommitAxis(int axis, string text)
     {
-        if (!float.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var component)
+        // One field per axis: a comma never separates two components here.
+        if (!float.TryParse(InspectorNumberEditor<float>.Normalize(text), NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var component)
             || float.IsNaN(component))
         {
             SetUnreadableNumberError(text);

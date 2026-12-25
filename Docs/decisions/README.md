@@ -65,3 +65,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0050 | A window notifies its elements through weak references | Proposed | 2026-12-23 |
 | ADR-0051 | A space at a soft wrap hangs at the end of the line | Proposed | 2026-12-23 |
 | ADR-0052 | A text block draws a whole number of characters, and a fixed space | Proposed | 2026-12-23 |
+| ADR-0053 | A single comma is a decimal separator in inspector number fields | Accepted | 2026-12-25 |
