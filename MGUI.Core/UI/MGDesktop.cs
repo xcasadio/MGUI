@@ -450,6 +450,35 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
             }
         }
 
+        // ADR-0055: going up or down, nothing in line with the current element is passed over to reach the one found.
+        if (bestIndex >= 0 && direction is NavigationDirection.Up or NavigationDirection.Down)
+        {
+            var found = candidateBounds[bestIndex];
+            var down = direction == NavigationDirection.Down;
+            var nearestGap = int.MaxValue;
+            var nearestAcross = int.MaxValue;
+            for (var i = 0; i < candidateBounds.Count; i++)
+            {
+                var candidate = candidateBounds[i];
+                var isBetween = down
+                    ? candidate.Top >= currentBounds.Bottom && candidate.Bottom <= found.Top
+                    : candidate.Bottom <= currentBounds.Top && candidate.Top >= found.Bottom;
+                if (!isBetween || candidate.Left >= currentBounds.Right || candidate.Right <= currentBounds.Left)
+                {
+                    continue;
+                }
+
+                var gap = down ? candidate.Top - currentBounds.Bottom : currentBounds.Top - candidate.Bottom;
+                var across = Math.Abs(candidate.Center.X - currentBounds.Center.X);
+                if (gap < nearestGap || (gap == nearestGap && across < nearestAcross))
+                {
+                    nearestGap = gap;
+                    nearestAcross = across;
+                    bestIndex = i;
+                }
+            }
+        }
+
         return bestIndex;
     }
 
