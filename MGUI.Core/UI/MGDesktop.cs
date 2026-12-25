@@ -763,10 +763,15 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         };
     }
 
-    /// <summary>True when the keyboard focus keeps the keyboard from the game: something has it, and either it is in view or the
-    /// interface has just acted on a navigation input (ADR-0056). A focus the scrolling took out of view does not.</summary>
+    /// <summary>True when the keyboard focus keeps the keyboard from the game: something has it, and either it is in view, or the
+    /// interface has just acted on a navigation input, or the scrolling the focus itself asked for hid it (ADR-0056). A focus the
+    /// scrolling took out of view afterwards does not.</summary>
     public bool IsKeyboardFocusCapturingInput
-        => FocusedKeyboardHandler != null && (HasHandledNavigationInput || !IsScrolledOutOfView(FocusedKeyboardHandler));
+        => FocusedKeyboardHandler != null
+           && (HasHandledNavigationInput || _isFocusHiddenByItsOwnScrolling || !IsScrolledOutOfView(FocusedKeyboardHandler));
+
+    /// <summary>True from a focus change whose own scrolling left the element out of view, until it is seen.</summary>
+    private bool _isFocusHiddenByItsOwnScrolling;
 
     /// <summary>Set by a navigation input the interface acted on, until the next update.</summary>
     internal bool HasHandledNavigationInput { get; set; }
@@ -1398,6 +1403,8 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
                     EnsureFocusedElementVisible(FocusedKeyboardHandler, isDirectionalMove);
                 }
 
+                _isFocusHiddenByItsOwnScrolling = value != null && IsScrolledOutOfView(value);
+
                 NotifyPropertyChanged(nameof(FocusedKeyboardHandler));
                 Previous?.OnKeyboardFocusChanged(false);
                 FocusedKeyboardHandler?.OnKeyboardFocusChanged(true);
@@ -1819,6 +1826,8 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         using (UIPerformanceProbe.BeginDesktopPhase("InputModeAndFocus"))
         {
             HasHandledNavigationInput = false;
+            _isFocusHiddenByItsOwnScrolling = _isFocusHiddenByItsOwnScrolling && FocusedKeyboardHandler != null
+                                              && IsScrolledOutOfView(FocusedKeyboardHandler);
             SanitizeKeyboardFocusState();
 
             var focusCandidate = QueuedFocusedKeyboardHandler ?? FocusedKeyboardHandler;

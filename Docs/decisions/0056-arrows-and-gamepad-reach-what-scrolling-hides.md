@@ -28,8 +28,10 @@ is no longer updated also kept what its last update said, so a button of an unse
   key or button. Enter, Space, A, X and the Apps key only scroll it back. A text box out of view does not capture gameplay input. Arrows
   start from its place. Tab starts from it too, not from the hovered element: it is not in the Tab list, so Tab goes to the first element
   of the list and Shift+Tab to the last.
-- **The game keeps the keyboard** (`MGDesktop.IsKeyboardFocusCapturingInput`, read by the engine) while the focus is out of view, except
-  on a frame where the interface acted on a navigation input, so that one key never serves both.
+- **The game reads the keyboard again** once the focus is scrolled out of view (`MGDesktop.IsKeyboardFocusCapturingInput`, read by the
+  engine), so that one key never serves both: the interface keeps it on a frame where it acted on a navigation input, and as long as the
+  scrolling the focus change itself asked for has left the focused element out of view (the former Tab computation can do that), until that
+  element is seen.
 - `GetDirectionalNavigationTargets` lists what the arrows and the gamepad can reach; `UIScreenAsset.FocusWrap` in the engine joins its ends.
 - A panel that virtualizes its visual tree gives the directional moves all its children (`MGElement.GetNavigationChildren`).
 
@@ -41,5 +43,8 @@ is no longer updated also kept what its last update said, so a button of an unse
   update said, and can still be in the Tab list.
 - The mouse wheel can take a focused element out of view and bring it back: the focus stays. This differs from before, where the focus was
   dropped, so the next Tab no longer starts from the hovered element.
+- After a focus change that hid its own target, the focus is kept (it was dropped before), so the Tab order differs from before in that case.
+  The letters typed then reach neither the game nor the hidden field.
+- A wheel movement that does not bring such an element back into view leaves the keyboard with the interface.
 - Items a virtualizing list has not created are not targets; lists move their selection themselves, as before.
 - `MGTreeView.ScrollIntoView` has its own computation and is unchanged.
