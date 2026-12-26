@@ -127,6 +127,20 @@ public class MGDockPanel : MGMultiContentHost
         return true;
     }
 
+    /// <summary>The side <paramref name="Item"/>, a child of this panel, was added on.</summary>
+    internal Dock GetDock(MGElement Item)
+    {
+        for (var i = 0; i < DockedChildren.Count; i++)
+        {
+            if (DockedChildren[i].Item == Item)
+            {
+                return DockedChildren[i].Position;
+            }
+        }
+
+        throw new ArgumentException("The element is not a child of this panel.", nameof(Item));
+    }
+
     public bool TryRemoveChild(MGElement Item)
     {
         if (!CanChangeContent)

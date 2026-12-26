@@ -71,3 +71,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0056 | Arrows and the gamepad reach what the scrolling of a ScrollViewer hides | Accepted | 2026-12-25 |
 | ADR-0057 | Docking draws a panel title as written, never as inline formatting | Accepted | 2026-12-26 |
 | ADR-0058 | A window and an overlay wire their own close button, whatever template provides it | Accepted | 2026-12-26 |
+| ADR-0059 | A window carries what was put on its title bar to the parts of a new template | Accepted | 2026-12-26 |

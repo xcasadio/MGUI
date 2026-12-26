@@ -46,7 +46,15 @@ public class MGWindow : MGSingleContentHost
 
     protected internal override void ApplyControlTemplate(bool IsThemeRefresh)
     {
+        //  A theme change may replace the title bar, its text and the close button: what they held is read before they go.
+        var previousTitle = TitleText;
+        var previousTitleBar = TitleBarElement;
+        var previousTitleText = TitleBarTextBlockElement;
+        var previousCloseButton = CloseButtonElement;
+
         base.ApplyControlTemplate(IsThemeRefresh);
+
+        CarryTitleBarToNewParts(previousTitle, previousTitleBar, previousTitleText, previousCloseButton);
 
         var requiredParts = GetRequiredControlTemplateParts()
             .Select(x => x.Name)
@@ -943,6 +951,118 @@ public class MGWindow : MGSingleContentHost
         }
     }
 
+    /// <summary>What the template gave the title bar parts, recorded when they are new: whatever differs from it later was put there
+    /// by the window or the application, and moves to the parts that replace them (ADR-0059).</summary>
+    private sealed record TitleBarBaseline(MGDockPanel TitleBar, MGElement[] Children, MGTextBlock TitleText, Visibility TitleTextVisibility,
+        HorizontalAlignment TextAlignment, int FontSize, bool AllowsInlineFormatting, MGButton CloseButton, Visibility CloseButtonVisibility,
+        MGElement CloseButtonContent, Func<MGButton, bool> CloseButtonCommand, string CloseButtonCommandName);
+
+    private TitleBarBaseline _titleBarBaseline;
+
+    private void CarryTitleBarToNewParts(string previousTitle, MGDockPanel previousTitleBar, MGTextBlock previousTitleText, MGButton previousCloseButton)
+    {
+        if (TitleBarElement == null || TitleBarTextBlockElement == null || CloseButtonElement == null)
+        {
+            return;
+        }
+
+        var previous = _titleBarBaseline;
+        if (previous != null && ReferenceEquals(previous.TitleBar, TitleBarElement) && ReferenceEquals(previous.TitleText, TitleBarTextBlockElement)
+            && ReferenceEquals(previous.CloseButton, CloseButtonElement))
+        {
+            return;
+        }
+
+        _titleBarBaseline = new(TitleBarElement, TitleBarElement.Children.ToArray(), TitleBarTextBlockElement, TitleBarTextBlockElement.Visibility,
+            TitleBarTextBlockElement.TextAlignment, TitleBarTextBlockElement.FontSize, TitleBarTextBlockElement.AllowsInlineFormatting,
+            CloseButtonElement, CloseButtonElement.Visibility, CloseButtonElement.Content, CloseButtonElement.Command, CloseButtonElement.CommandName);
+
+        if (previous == null)
+        {
+            return;
+        }
+
+        if (previousTitle != null && !ReferenceEquals(previousTitleText, TitleBarTextBlockElement))
+        {
+            _TitleText = previousTitle;
+            TitleBarTextBlockElement.Text = previousTitle;
+        }
+
+        if (previousTitleText != null && ReferenceEquals(previousTitleText, previous.TitleText) && !ReferenceEquals(previousTitleText, TitleBarTextBlockElement))
+        {
+            if (previousTitleText.Visibility != previous.TitleTextVisibility)
+            {
+                TitleBarTextBlockElement.Visibility = previousTitleText.Visibility;
+            }
+
+            if (previousTitleText.TextAlignment != previous.TextAlignment)
+            {
+                TitleBarTextBlockElement.TextAlignment = previousTitleText.TextAlignment;
+            }
+
+            if (previousTitleText.FontSize != previous.FontSize)
+            {
+                TitleBarTextBlockElement.FontSize = previousTitleText.FontSize;
+            }
+
+            if (previousTitleText.AllowsInlineFormatting != previous.AllowsInlineFormatting)
+            {
+                TitleBarTextBlockElement.AllowsInlineFormatting = previousTitleText.AllowsInlineFormatting;
+            }
+        }
+
+        if (previousCloseButton != null && ReferenceEquals(previousCloseButton, previous.CloseButton)
+            && !ReferenceEquals(previousCloseButton, CloseButtonElement))
+        {
+            if (previousCloseButton.Visibility != previous.CloseButtonVisibility)
+            {
+                CloseButtonElement.Visibility = previousCloseButton.Visibility;
+            }
+
+            var content = previousCloseButton.Content;
+            if (!ReferenceEquals(content, previous.CloseButtonContent))
+            {
+                previousCloseButton.SetContent(null as MGElement);
+                CloseButtonElement.SetContent(content);
+            }
+
+            if (previousCloseButton.Command != previous.CloseButtonCommand)
+            {
+                CloseButtonElement.Command = previousCloseButton.Command;
+            }
+
+            if (previousCloseButton.CommandName != previous.CloseButtonCommandName)
+            {
+                CloseButtonElement.CommandName = previousCloseButton.CommandName;
+            }
+        }
+
+        if (previousTitleBar != null && ReferenceEquals(previousTitleBar, previous.TitleBar) && !ReferenceEquals(previousTitleBar, TitleBarElement))
+        {
+            MoveAddedTitleBarContent(previousTitleBar, previous.Children);
+        }
+    }
+
+    private void MoveAddedTitleBarContent(MGDockPanel previousTitleBar, MGElement[] templateChildren)
+    {
+        var added = previousTitleBar.Children.Where(x => !templateChildren.Contains(x)).ToList();
+        if (added.Count == 0)
+        {
+            return;
+        }
+
+        using (previousTitleBar.AllowChangingContentTemporarily())
+        using (TitleBarElement.AllowChangingContentTemporarily())
+        {
+            foreach (var child in added)
+            {
+                var dock = previousTitleBar.GetDock(child);
+                previousTitleBar.TryRemoveChild(child);
+                TitleBarElement.TryAddChild(child, dock);
+            }
+        }
+    }
+
     /// <summary>The window closes on its own close button, whatever template provides <see cref="CloseButtonPartName"/> (ADR-0058).</summary>
     private void BindCloseButton(MGButton previous, MGButton current)
     {
@@ -973,6 +1093,11 @@ public class MGWindow : MGSingleContentHost
         BorderElement = Structure.Parts[BorderPartName] as MGBorder;
         TitleBarElement = Structure.Parts[TitleBarPartName] as MGDockPanel;
         TitleBarTextBlockElement = Structure.Parts[TitleBarTextPartName] as MGTextBlock;
+        //  A new block has no text: written directly, since the TitleText setter would see the value as already set.
+        if (_TitleText != null && TitleBarTextBlockElement != null)
+        {
+            TitleBarTextBlockElement.Text = _TitleText;
+        }
         var previousCloseButton = CloseButtonElement;
         CloseButtonElement = Structure.Parts[CloseButtonPartName] as MGButton;
         BindCloseButton(previousCloseButton, CloseButtonElement);
@@ -995,7 +1120,6 @@ public class MGWindow : MGSingleContentHost
 
         TitleBarElement.DrawBackgroundEnabled = false;
         TitleBarElement.CanChangeContent = false;
-        TitleText = _TitleText;
         IsTitleBarVisible = _IsTitleBarVisible;
         RefreshTitleBarLayoutParticipation();
         IsCloseButtonVisible = _IsCloseButtonVisible;
