@@ -7,7 +7,8 @@ public class DockPanelNode : DockNode
 {
     private string _title;
     /// <summary>
-    /// Display title of the panel (shown in tab header).
+    /// Display title of the panel (tab header, hidden panel, panel menus, floating window). It is data: docking draws it as
+    /// written and never reads it as inline formatting, so it cannot carry markup such as "[b]" (ADR-0057).
     /// </summary>
     public string Title
     {

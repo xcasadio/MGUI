@@ -1483,7 +1483,7 @@ public class MGDockHost : MGSingleContentHost
         {
             var capturedId    = panel.Id;
             var capturedTitle = panel.Title ?? capturedId;
-            menu.AddButton(capturedTitle, _ =>
+            menu.AddButton(DockTitleText.CreateMenuLabel(menu, capturedTitle), _ =>
             {
                 ShowDockable(capturedId);
             });

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using MGUI.Core.UI.Docking.DockLayout;
+using MGUI.Core.UI.Styling;
 using MGUI.Shared.Helpers;
 
 namespace MGUI.Core.UI.Docking.Controls;
@@ -354,6 +355,17 @@ public class MGFloatingDockWindow : MGWindow
         }
 
         TitleText = active?.Title ?? string.Empty;
+    }
+
+    /// <summary>The title bar of a floating window shows a panel's title, which is data: it is drawn as written, never
+    /// read as markup (ADR-0057).</summary>
+    protected internal override void AttachControlTemplateStructure(MGControlTemplateStructure Structure)
+    {
+        base.AttachControlTemplateStructure(Structure);
+        if (TitleBarTextBlockElement != null)
+        {
+            TitleBarTextBlockElement.AllowsInlineFormatting = false;
+        }
     }
 
     /// <summary>Keeps <see cref="MGWindow.TitleText"/> following <see cref="_titleSourcePanel"/>'s <see cref="DockPanelNode.Title"/>

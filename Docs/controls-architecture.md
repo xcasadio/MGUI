@@ -164,6 +164,7 @@ Environ 40 fichiers dans `MGUI.Core/UI/Color/`. Utilisation : `Docs/mgui_colorpi
 - **`DockableRegistry`** : definitions de panneaux par id (`DockableDefinition`, `DockableType`), events `OnShown` / `OnHidden` / `OnClosed` / `OnActivated` ; assigner `MGDockHost.DockableRegistry` synchronise automatiquement la visibilite.
 - **Persistence** : `DockLayoutSerializer.ToJson` / `FromJson` (DTO versionne) ; extensions `MGDockHost.SaveLayoutToJson()` et `LoadLayoutFromJson(json, panelFactory)` ou `panelFactory` recree le contenu des panneaux par id.
 - **Theme et templates** : `MGThemeDockingSettings` (`MGTheme.Docking`) ; templates `Dock.TabItem.Default`, `Dock.AutoHideDrawer.Default`, `Dock.AutoHideStrip.Default`, `Dock.Splitter.Default` dans `MGControlTemplateCatalog`.
+- **Titres de panneau** (ADR-0057) : `DockPanelNode.Title` est une donnee (souvent un nom de fichier ou d'asset). Le docking l'affiche telle quelle partout (onglet, gabarit remplace compris, bande et tiroir d'auto-hide, textes de remplacement d'un panneau sans contenu, menus de panneaux, barre de titre d'une fenetre flottante) : la mise en forme inline n'y est pas lue, un titre ne peut donc pas porter de balisage. Partout ailleurs, `[b]` et les autres codes restent interpretes.
 - Composition en code uniquement (pas de wrapper XAML) ; demo : `MGUI.Samples/Features/DockingDemo.cs`.
 
 ## NumericUpDown, WrapPanel, Canvas

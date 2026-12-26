@@ -69,3 +69,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0054 | Tab never changes a combo box value, and a value outside the list is left alone | Accepted | 2026-12-25 |
 | ADR-0055 | Up and Down do not pass over an element in line | Accepted | 2026-12-25 |
 | ADR-0056 | Arrows and the gamepad reach what the scrolling of a ScrollViewer hides | Accepted | 2026-12-25 |
+| ADR-0057 | Docking draws a panel title as written, never as inline formatting | Accepted | 2026-12-26 |

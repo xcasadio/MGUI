@@ -303,6 +303,7 @@ public class MGDockAutoHideStrip : MGElement
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment   = VerticalAlignment.Center,
                 IsHitTestVisible    = false,
+                AllowsInlineFormatting = false,
             };
             label.SetPadding(new XAML.Thickness(4, 2, 4, 2).ToThickness(), UIValueResolutionSource.LocalValue(UIInvalidationKind.Measure | UIInvalidationKind.Arrange));
             label.SetDefaultTextForegroundSlot(UIValueSlot.Normal, TextColor, UIValueResolutionSource.Default(UIInvalidationKind.Draw));

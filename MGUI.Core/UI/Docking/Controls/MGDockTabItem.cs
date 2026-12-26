@@ -400,6 +400,8 @@ public class MGDockTabItem : MGElement
                 false, false, false, false, false, false, false, (availableBounds, componentSize) => GetPinIconBounds()));
 
         _titleText.IsHitTestVisible = false;
+        // A title is data, shown as written, never read as markup (ADR-0057).
+        _titleText.AllowsInlineFormatting = false;
         _titleText.SetParent(this);
         // The pin button is purely visual: its mouse events pass through to this tab item (see the constructor).
         _pinButton.IsHitTestVisible = false;

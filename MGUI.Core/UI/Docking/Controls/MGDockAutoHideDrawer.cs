@@ -284,6 +284,8 @@ public class MGDockAutoHideDrawer : MGContentHost
         _border.ManagedParent = this;
         _border.IsHitTestVisible = false;
         _titleLabel.IsHitTestVisible = false;
+        // A title is data, shown as written, never read as markup (ADR-0057).
+        _titleLabel.AllowsInlineFormatting = false;
         _pinIcon.ManagedParent = this;
         _closeIcon.ManagedParent = this;
         _resizeGrip.ManagedParent = this;
@@ -392,7 +394,8 @@ public class MGDockAutoHideDrawer : MGContentHost
         return new MGTextBlock(ParentWindow, string.IsNullOrEmpty(title) ? "" : $"[{title}]")
         {
             HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment   = VerticalAlignment.Center
+            VerticalAlignment   = VerticalAlignment.Center,
+            AllowsInlineFormatting = false
         };
     }
 

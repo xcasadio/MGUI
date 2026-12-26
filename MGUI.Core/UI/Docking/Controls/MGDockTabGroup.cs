@@ -731,6 +731,7 @@ public class MGDockTabGroup : MGContentHost
         {
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
+            AllowsInlineFormatting = false,
         };
         placeholderContent.SetPadding(new XAML.Thickness(20).ToThickness(), UIValueResolutionSource.LocalValue(UIInvalidationKind.Measure | UIInvalidationKind.Arrange));
         return placeholderContent;
@@ -1022,7 +1023,7 @@ public class MGDockTabGroup : MGContentHost
         foreach (var panel in GroupNode.Panels)
         {
             var capturedPanel = panel;
-            menu.AddButton(capturedPanel.Title, _ =>
+            menu.AddButton(DockTitleText.CreateMenuLabel(menu, capturedPanel.Title), _ =>
             {
                 // SetActivePanel -> PropertyChanged -> UpdateActiveContent -> LayoutChanged
                 // The next layout pass enforces the active-tab-visible invariant.
