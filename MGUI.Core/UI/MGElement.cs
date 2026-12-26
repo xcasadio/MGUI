@@ -731,7 +731,12 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
                 Component.BaseElement.NotifyThemeChanged(PreviousTheme, currentTheme);
             }
         }
+
+        OnThemeChangeCompleted();
     }
+
+    /// <summary>Called once this element and its whole subtree have taken a theme change.</summary>
+    private protected virtual void OnThemeChangeCompleted() { }
 
     /// <summary>Provenance name of the background default that the <see cref="MGElement"/> constructor takes from the theme
     /// (<see cref="MGTheme.GetBackgroundBrush(MGElementType)"/>), see <see cref="RefreshThemeBackgroundDefault"/>.</summary>

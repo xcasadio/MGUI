@@ -10,7 +10,7 @@ A theme change that swaps a window's template (Dark_Blue and Dark) builds a new 
 
 ## Decision
 
-`MGWindow` records what the template gave the parts when they are new. When a theme change replaces them, it writes the title on the new block and moves what differs from the record: visibility, text alignment, font size and inline formatting of the title text; visibility, content, `Command` and `CommandName` of the close button; the elements added to the title bar.
+`MGWindow` records what the template gave the parts when they are new. When a theme change replaces them, it writes the title on the new block and moves what differs from the record: visibility, text alignment, font size and inline formatting of the title text; visibility, content, `Command` and `CommandName` of the close button; the elements added to the title bar. A theme change that keeps the parts may change these values too: once the whole subtree has taken the theme, the record follows a value that still equalled it before the change, so a template value changed by a theme is not taken for one of the application.
 
 ## Consequences
 

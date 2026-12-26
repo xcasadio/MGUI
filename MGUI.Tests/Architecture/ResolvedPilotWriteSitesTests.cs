@@ -82,8 +82,8 @@ public class ResolvedPilotWriteSitesTests
     {
         (@"MGUI.Core\UI\MGContextMenu.cs", 568, "local variable `var MinHeight`, not the MGElement.MinHeight pilot (Y8 inserted the exiting-submenu handling above it)"),
         (@"MGUI.Core\UI\MGDesktop.cs", 1152, "local variable `var MinHeight`, not the MGElement.MinHeight pilot (Y7 inserted the root window entry detection above it, Y8 the popup exiting-slot handling, Y9 shrank the ActiveToolTip setter's slot-release block, then the focus-navigation single rule deleted the duplicated private GetFocusableElements and shrank ResolveAutoFocusTarget to a delegation, then the allocation-free HasKeyboardActivity loop, then IsNavigationInputSuspended, ADR-0025, then ADR-0056 added the scrolled-out helpers above it)"),
-        (@"MGUI.Core\UI\MGWindow.cs", 374, "method parameter default value (`int MinHeight = 100`), not a pilot write"),
-        (@"MGUI.Core\UI\MGWindow.cs", 392, "method parameter default value (`int MinHeight = 50`), not a pilot write"),
+        (@"MGUI.Core\UI\MGWindow.cs", 382, "method parameter default value (`int MinHeight = 100`), not a pilot write"),
+        (@"MGUI.Core\UI\MGWindow.cs", 400, "method parameter default value (`int MinHeight = 50`), not a pilot write"),
         (@"MGUI.Core\UI\MGChatBox.cs", 143, "commented-out code (shifted by the content-host overrides added above it, ADR-0015 decision 6)"),
         (@"MGUI.Core\UI\MGScrollViewer.cs", 766, "commented-out code"),
         (@"MGUI.Core\UI\MGXAMLDesigner.cs", 66, "inside a verbatim string literal (sample XAML shown in the designer UI), not code (shifted by the explicit AcceptsTab opt-in added above it when text boxes became navigation targets)"),

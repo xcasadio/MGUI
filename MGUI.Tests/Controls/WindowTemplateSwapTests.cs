@@ -39,8 +39,11 @@ public class WindowTemplateSwapTests
         }
 
         public void SwitchTheme(MGTheme.BuiltInTheme theme)
+            => SwitchTheme(new MGTheme(theme, Desktop.DefaultFontFamily));
+
+        public void SwitchTheme(MGTheme theme)
         {
-            Desktop.Resources.DefaultTheme = new MGTheme(theme, Desktop.DefaultFontFamily);
+            Desktop.Resources.DefaultTheme = theme;
             Frame();
             Frame();
         }
@@ -112,6 +115,42 @@ public class WindowTemplateSwapTests
 
         Assert.False(h.Window.IsTitleBarVisible);
         Assert.Equal(Visibility.Collapsed, TitleBar(h.Window).Visibility);
+    }
+
+    /// <summary>A theme change that keeps the parts may change their values: they are still the template's, and the next swap
+    /// gives the values of the new template.</summary>
+    [Fact]
+    public void ValuesChangedByATheme_ThatKeepsTheParts_AreNotCarried()
+    {
+        Harness h = CreateHarness(MGTheme.BuiltInTheme.Dark);
+        MGTextBlock dark = h.Window.TitleBarTextBlockElement;
+        h.SwitchTheme(Enlarged(h, MGTheme.BuiltInTheme.Dark, 5));
+        Assert.Same(dark, h.Window.TitleBarTextBlockElement);
+
+        h.SwitchTheme(MGTheme.BuiltInTheme.Dark_Blue);
+
+        Harness fresh = CreateHarness(MGTheme.BuiltInTheme.Dark_Blue);
+        Assert.Equal(fresh.Window.TitleBarTextBlockElement.FontSize, h.Window.TitleBarTextBlockElement.FontSize);
+    }
+
+    [Fact]
+    public void ValuesOfTheApplication_SurviveAThemeThatKeepsTheParts()
+    {
+        Harness h = CreateHarness(MGTheme.BuiltInTheme.Dark);
+        h.Window.TitleBarTextBlockElement.FontSize = 19;
+        h.SwitchTheme(Enlarged(h, MGTheme.BuiltInTheme.Dark, 5));
+
+        h.SwitchTheme(MGTheme.BuiltInTheme.Dark_Blue);
+
+        Assert.Equal(19, h.Window.TitleBarTextBlockElement.FontSize);
+    }
+
+    private static MGTheme Enlarged(Harness h, MGTheme.BuiltInTheme theme, int points)
+    {
+        MGTheme enlarged = new(theme, h.Desktop.DefaultFontFamily);
+        enlarged.FontSettings.DefaultFontSize += points;
+        enlarged.FontSettings.SmallFontSize += points;
+        return enlarged;
     }
 
     [Fact]
