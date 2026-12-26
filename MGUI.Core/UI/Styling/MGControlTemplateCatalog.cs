@@ -355,7 +355,7 @@ public static class MGControlTemplateCatalog
         titleBar.SetPadding(new(2), UIValueResolutionSource.Template(UIInvalidationKind.Measure | UIInvalidationKind.Arrange, "Window.TitleBar.Padding"));
         titleBar.SetMinHeight(24, UIValueResolutionSource.Template(UIInvalidationKind.Measure | UIInvalidationKind.Arrange, "Window.TitleBar.MinHeight"));
 
-        MGButton closeButton = new(Window, _ => Window.TryCloseWindow())
+        MGButton closeButton = new(Window)
         {
             VerticalAlignment = VerticalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
@@ -395,7 +395,7 @@ public static class MGControlTemplateCatalog
         }
 
         MGBorder border = new(Overlay.SelfOrParentWindow, new(1), Color.Black.AsFillBrush());
-        MGButton closeButton = new(Overlay.SelfOrParentWindow, _ => Overlay.IsOpen = false)
+        MGButton closeButton = new(Overlay.SelfOrParentWindow)
         {
             VerticalAlignment = VerticalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,

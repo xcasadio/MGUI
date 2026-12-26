@@ -943,12 +943,39 @@ public class MGWindow : MGSingleContentHost
         }
     }
 
+    /// <summary>The window closes on its own close button, whatever template provides <see cref="CloseButtonPartName"/> (ADR-0058).</summary>
+    private void BindCloseButton(MGButton previous, MGButton current)
+    {
+        if (previous != null)
+        {
+            previous.OnLeftClicked -= OnCloseButtonClicked;
+        }
+
+        if (current != null)
+        {
+            current.OnLeftClicked -= OnCloseButtonClicked;
+            current.OnLeftClicked += OnCloseButtonClicked;
+        }
+    }
+
+    private void OnCloseButtonClicked(object sender, BaseMouseReleasedEventArgs e)
+    {
+        //  A command of the button that handled the click has decided what it does (the button runs it before this).
+        if (!e.IsHandled)
+        {
+            e.SetHandledBy((MGButton)sender, false);
+            TryCloseWindow();
+        }
+    }
+
     protected internal override void AttachControlTemplateStructure(MGControlTemplateStructure Structure)
     {
         BorderElement = Structure.Parts[BorderPartName] as MGBorder;
         TitleBarElement = Structure.Parts[TitleBarPartName] as MGDockPanel;
         TitleBarTextBlockElement = Structure.Parts[TitleBarTextPartName] as MGTextBlock;
+        var previousCloseButton = CloseButtonElement;
         CloseButtonElement = Structure.Parts[CloseButtonPartName] as MGButton;
+        BindCloseButton(previousCloseButton, CloseButtonElement);
         ResizeGripElement = Structure.Parts.TryGetValue(ResizeGripPartName, out var resizeGrip) ? resizeGrip as MGResizeGrip : null;
 
         var needsBorderNotifications = BorderComponent == null || !ReferenceEquals(BorderComponent.Element, BorderElement);

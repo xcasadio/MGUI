@@ -1,5 +1,6 @@
 ﻿using MGUI.Core.UI.Containers;
 using MGUI.Shared.Helpers;
+using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework;
 using MonoGame.Extended;
 using System.Diagnostics;
@@ -530,10 +531,37 @@ public class MGOverlay : MGSingleContentHost
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     private bool _ShowCloseButton;
 
+    /// <summary>The overlay closes on its own close button, whatever template provides <see cref="CloseButtonPartName"/> (ADR-0058).</summary>
+    private void BindCloseButton(MGButton previous, MGButton current)
+    {
+        if (previous != null)
+        {
+            previous.OnLeftClicked -= OnCloseButtonClicked;
+        }
+
+        if (current != null)
+        {
+            current.OnLeftClicked -= OnCloseButtonClicked;
+            current.OnLeftClicked += OnCloseButtonClicked;
+        }
+    }
+
+    private void OnCloseButtonClicked(object sender, BaseMouseReleasedEventArgs e)
+    {
+        //  A command of the button that handled the click has decided what it does (the button runs it before this).
+        if (!e.IsHandled)
+        {
+            e.SetHandledBy((MGButton)sender, false);
+            IsOpen = false;
+        }
+    }
+
     protected internal override void AttachControlTemplateStructure(MGControlTemplateStructure Structure)
     {
         BorderElement = Structure.Parts[BorderPartName] as MGBorder;
+        var previousCloseButton = CloseButton;
         CloseButton = Structure.Parts[CloseButtonPartName] as MGButton;
+        BindCloseButton(previousCloseButton, CloseButton);
 
         var needsBorderNotifications = BorderComponent == null || !ReferenceEquals(BorderComponent.Element, BorderElement);
         EnsureComponentBinding(() => BorderComponent, value => BorderComponent = value, BorderElement, MGComponentBase.Create);

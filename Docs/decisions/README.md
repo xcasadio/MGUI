@@ -70,3 +70,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0055 | Up and Down do not pass over an element in line | Accepted | 2026-12-25 |
 | ADR-0056 | Arrows and the gamepad reach what the scrolling of a ScrollViewer hides | Accepted | 2026-12-25 |
 | ADR-0057 | Docking draws a panel title as written, never as inline formatting | Accepted | 2026-12-26 |
+| ADR-0058 | A window and an overlay wire their own close button, whatever template provides it | Accepted | 2026-12-26 |
