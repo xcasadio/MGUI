@@ -57,6 +57,12 @@ public class MGContextMenu : MGWindow, IContextMenuHost
             yield break;
         }
 
+        //  The menu builds these two parts itself, after its base constructor has applied a first template: no template provides them.
+        if (ScrollViewerElement == null)
+        {
+            yield break;
+        }
+
         yield return new(ScrollViewerPartName, typeof(MGScrollViewer));
         yield return new(ItemsPanelPartName, typeof(MGStackPanel));
     }

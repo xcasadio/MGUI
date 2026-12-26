@@ -72,3 +72,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0057 | Docking draws a panel title as written, never as inline formatting | Accepted | 2026-12-26 |
 | ADR-0058 | A window and an overlay wire their own close button, whatever template provides it | Accepted | 2026-12-26 |
 | ADR-0059 | A window carries what was put on its title bar to the parts of a new template | Accepted | 2026-12-26 |
+| ADR-0060 | A context menu template declares the window chrome only, the menu owns its scroll viewer and items panel | Accepted | 2026-12-26 |
