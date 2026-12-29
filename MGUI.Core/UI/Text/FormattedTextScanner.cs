@@ -52,7 +52,9 @@ internal sealed class FormattedTextScanner
         ToolTip,
         Action,
         /// <summary>A <c>[space=n]</c> tag (MGUI ADR-0052).</summary>
-        Space
+        Space,
+        /// <summary>A <c>[block=n]text[/block]</c> (MGUI ADR-0061), read whole at its opening tag.</summary>
+        Block
     }
 
     private readonly struct ParsedImage
@@ -163,6 +165,8 @@ internal sealed class FormattedTextScanner
     private string ActionId;
     private int OpenStart;
     private int OpenLength;
+    //  No block that opens before this index is closed (see FormattedTextBlockTag.TryFindClose)
+    private int NoBlockCloseBefore;
 
     /// <summary>Reads <paramref name="Text"/> into <paramref name="Output"/>, replacing its content.</summary>
     /// <param name="DefaultSettings">The settings of a text outside any tag.</param>
@@ -179,6 +183,7 @@ internal sealed class FormattedTextScanner
         ActionId = null;
         OpenStart = -1;
         OpenLength = 0;
+        NoBlockCloseBefore = 0;
         PreviousOpacities.Clear();
         PreviousForegrounds.Clear();
         PreviousUnderlines.Clear();
@@ -678,6 +683,17 @@ internal sealed class FormattedTextScanner
                 break;
             }
 
+            case TagKind.Block:
+            {
+                if (!TryParseSpaceWidth(Value, out var Width) || !ScanBlock(End + 1, Width, out var AfterBlock))
+                {
+                    return TagResult.NotATag;
+                }
+
+                Position = AfterBlock;
+                return TagResult.Tag;
+            }
+
             case TagKind.ToolTip:
             {
                 var Name = GetName(Value);
@@ -707,6 +723,35 @@ internal sealed class FormattedTextScanner
 
         Position = End + 1;
         return TagResult.Tag;
+    }
+
+    /// <summary>Reads the content of a block, from the character after its opening tag, and its closing tag. Changes nothing if it has none.</summary>
+    private bool ScanBlock(int ContentStart, int Width, out int After)
+    {
+        After = ContentStart;
+        if (ContentStart < NoBlockCloseBefore)
+        {
+            return false;
+        }
+
+        var Text = new ReadOnlySpan<char>(Source, 0, SourceLength);
+        if (!FormattedTextBlockTag.TryFindClose(Text, ContentStart, out var ContentEnd, out After))
+        {
+            NoBlockCloseBefore = ContentEnd;
+            return false;
+        }
+
+        CloseText();
+        var Start = Output.CharCount;
+        var Position = ContentStart;
+        var PendingBackslashes = 0;
+        while (FormattedTextBlockTag.TryReadChar(Text, ContentEnd, ref Position, ref PendingBackslashes, out var Value))
+        {
+            Output.AppendChar(Value);
+        }
+
+        Output.AddText(Start, Output.CharCount - Start, State, ToolTipId, ActionId, Width);
+        return true;
     }
 
     private void ApplyClose(TagKind Kind)
@@ -991,13 +1036,19 @@ internal sealed class FormattedTextScanner
             return true;
         }
 
+        if (!IsClose && MatchWord(At, "block", out AfterType) && AfterType < SourceLength && Source[AfterType] == '=')
+        {
+            Kind = TagKind.Block;
+            return true;
+        }
+
         //  No type: the types are spelled with ASCII letters, whatever follows (MGUI ADR-0033)
         Kind = default;
         AfterType = 0;
         return false;
     }
 
-    /// <summary>The width of a <c>[space=n]</c> tag: 1 to 4 ASCII digits, the first not '0' (MGUI ADR-0052).</summary>
+    /// <summary>The width of a <c>[space=n]</c> or of a <c>[block=n]</c>: 1 to 4 ASCII digits, the first not '0' (MGUI ADR-0052, ADR-0061).</summary>
     private static bool TryParseSpaceWidth(ReadOnlySpan<char> Value, out int Width)
     {
         Width = 0;

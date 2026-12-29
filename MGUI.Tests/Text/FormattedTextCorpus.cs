@@ -27,6 +27,10 @@ internal static class FormattedTextCorpus
         //  Fixed spaces (MGUI ADR-0052): valid, then not tags
         "a[space=12]b", "[space=1]x", "x[SPACE=9999]", "[tt=T]a[space=8]b[/tt]", "[action=A][space=4][/action]x", "a [space=30] b that wraps around [space=200] the line",
         "[space=0]x", "[space=05]x", "[space=12345]x", "[space=-3]x", "[space=1.5]x", "[space=]x", "[space]x", "[/space]x", "[space=12 ]x", "[space=Ù£]x", "[spaces=3]x", "[space=3",
+        //  Blocks (MGUI ADR-0061): valid, then not blocks
+        "a[block=40]12[/block]b", "Time left: [block=30]1 2[/block], then more text that wraps", "[BLOCK=9999]x[/Block]", "[tt=T][action=A][b][block=20]x[/block][/b][/action][/tt]", "[block=5]wider than its place[/block] x",
+        "[block=9]x[b]y[/b][/block]", "[block=9]\\[/block] \\[b][/block]", "[block=9]x\\\\[/block]", "[block=9][/block]", "[block=9][block=5]x[/block][/block]", "word[block=30]1[/block]word-[block=30]2[/block][block=30]3[/block]",
+        "[block=0]x[/block]", "[block=05]x[/block]", "[block=12345]x[/block]", "[block=]x[/block]", "[block]x[/block]", "[/block]x", "[block=5]x", "[block=5]a\nb[/block]", "[block=5]x[/block ]", "[blocks=3]x[/block]", "[block=3",
         "[tt=Info]tip[/tt] text", "[tooltip=Name with spaces]x[/tooltip]", "[TT=Upper]x[/TT]", "[action=Click]act[/action]", "[command=Go]x[/command]", "[ACTION=Up]x[/ACTION]",
         //  Close tag variants
         "[b]x[\\b]y", "[\\i]x", "[/c]x", "[\\color]x",

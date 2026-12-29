@@ -257,12 +257,22 @@ internal class TextRenderInfo
                 for (var PieceNumber = 0; PieceNumber < Line.PieceCount; PieceNumber++)
                 {
                     var Piece = Layout.GetPiece(Line.FirstPiece + PieceNumber);
-                    if (Piece.Length == 0)
+                    if (Piece.RunIndex < 0)
                     {
                         continue;
                     }
 
                     ref var Run = ref Runs[Piece.RunIndex];
+                    if (Run.BlockWidth > 0)
+                    {
+                        CurrentX += GetBlockIndent(Run.BlockWidth, Layout.GetPieceText(Piece), Run.Settings);
+                    }
+
+                    if (Piece.Length == 0)
+                    {
+                        continue;
+                    }
+
                     AddCharacters(LineInfo, engine, Run.Settings.IsBold, Run.Settings.IsItalic, null, Layout.GetPieceText(Piece), _OriginalIndices, ref CharacterIndexInWrappedLines, ref CharCounter, ref CurrentX);
                 }
             }
@@ -315,6 +325,11 @@ internal class TextRenderInfo
                 for (var RunNumber = 0; RunNumber < LineRuns.Count; RunNumber++)
                 {
                     var Run = (MGTextRunText)LineRuns[RunNumber];
+                    if (Run.IsBlock)
+                    {
+                        CurrentX += GetBlockIndent(Run.BlockWidth, Run.Text, Run.Settings);
+                    }
+
                     if (string.IsNullOrEmpty(Run.Text))
                     {
                         continue;
@@ -327,6 +342,10 @@ internal class TextRenderInfo
             CurrentY += Line.LineTotalHeight + LinePadding;
         }
     }
+
+    /// <summary>The room before the text of a <c>[block=n]</c>, which is aligned to its right (MGUI ADR-0061).</summary>
+    private float GetBlockIndent(int BlockWidth, ReadOnlySpan<char> Text, in MGTextRunConfig Settings)
+        => Text.IsEmpty ? BlockWidth : Math.Max(0, BlockWidth - TextBlockElement.MeasureText(Text, Settings.IsBold, Settings.IsItalic).X);
 
     /// <summary>Emits one character record per character of a run of text, at <paramref name="CurrentX"/> and after.</summary>
     /// <param name="TextString">The text as a string when the caller has one (the text engine then measures the string), or null.</param>

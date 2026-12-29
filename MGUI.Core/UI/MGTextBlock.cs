@@ -1459,7 +1459,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
         AreLinesDirty = true;
 
         NotifyPropertyChanged(nameof(Runs));
-        NumCharacters = Runs.Where(x => x is MGTextRunText).Cast<MGTextRunText>().Sum(x => x.Text.Length);
+        NumCharacters = Runs.Where(x => x is MGTextRunText).Cast<MGTextRunText>().Sum(x => x.IsBlock ? 1 : x.Text.Length);
     }
 
     /// <summary>The formatted text counterpart of <see cref="UpdateRuns"/>: the runs are scanned into reused buffers and the public <see cref="Runs"/> are only built if somebody reads them.</summary>
@@ -2133,12 +2133,19 @@ public class MGTextBlock : MGElement, ITextMeasurer
                     var Foreground = (TextRun.Settings.Foreground ?? DefaultForeground) * ActualOpacity;
 
                     //  A run cut by the limit is drawn from a slice of its text, without building a string; a whole run keeps the string overloads.
+                    //  A block is one character: whole or not at all (ADR-0061).
+                    if (TextRun.IsBlock && IsDrawLimited && RemainingCharacters <= 0)
+                    {
+                        break;
+                    }
+
                     var RunText = TextRun.Text;
-                    var IsCut = IsDrawLimited && RemainingCharacters < RunText.Length;
+                    var IsCut = IsDrawLimited && !TextRun.IsBlock && RemainingCharacters < RunText.Length;
                     var ActualText = IsCut ? RunText.AsSpan(0, RemainingCharacters) : RunText.AsSpan();
 
                     var TextSize = IsCut ? MeasureText(ActualText, IsBold, IsItalic) : MeasureText(RunText, IsBold, IsItalic);
-                    Vector2 visualDrawPosition = new(CurrentX, TextYPosition);
+                    var RunWidth = Math.Max(TextRun.BlockWidth, TextSize.X);
+                    Vector2 visualDrawPosition = new(TextRun.IsBlock ? CurrentX + RunWidth - TextSize.X : CurrentX, TextYPosition);
                     var engineAdjustedDrawPosition = visualDrawPosition + (resolved.DrawOrigin * drawScale);
 
                     //  Draw background
@@ -2147,7 +2154,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
                         var BackgroundBrush = TextRun.Settings.Background.Brush;
                         var BackgroundPadding = TextRun.Settings.Background.Padding;
 
-                        var BackgroundDestination = new Rectangle((int)CurrentX, (int)TextYPosition, (int)TextSize.X, (int)Line.LineTextHeight)
+                        var BackgroundDestination = new Rectangle((int)CurrentX, (int)TextYPosition, (int)RunWidth, (int)Line.LineTextHeight)
                             .GetExpanded(BackgroundPadding);
                         BackgroundBrush.Draw(DA.SetOpacity(ActualOpacity), this, BackgroundDestination);
                     }
@@ -2158,7 +2165,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
                     {
                         var UnderlineHeight = UnderlineSettings.Height;
                         var UnderlineYOffset = UnderlineSettings.VerticalOffset;
-                        var Destination = new RectangleF(CurrentX, TextYPosition + Line.LineTextHeight - 2 + UnderlineYOffset, TextSize.X, UnderlineHeight);
+                        var Destination = new RectangleF(CurrentX, TextYPosition + Line.LineTextHeight - 2 + UnderlineYOffset, RunWidth, UnderlineHeight);
                         //.CreateTransformedF(Transform); // IFillBrush.Draw will already account for ElementDrawArgs.Offset
                         DrawUnderline(DA, TextRun.Settings.Underline.Brush, Foreground, ActualOpacity, Destination.RoundUp());
                         //DT.FillRectangle(Vector2.Zero, Destination, Foreground);
@@ -2179,10 +2186,10 @@ public class MGTextBlock : MGElement, ITextMeasurer
                         DrawRunText(DT, resolved, RunText, ActualText, IsCut, Position, Foreground, drawScale);
                     }
 
-                    RunBounds = new(CurrentX, TextYPosition, TextSize.X, TextSize.Y);
-                    CurrentX += TextSize.X;
+                    RunBounds = new(CurrentX, TextYPosition, RunWidth, TextSize.Y);
+                    CurrentX += RunWidth;
 
-                    RemainingCharacters -= ActualText.Length;
+                    RemainingCharacters -= TextRun.IsBlock ? 1 : ActualText.Length;
                     if (IsDrawLimited && RemainingCharacters <= 0)
                     {
                         break;
@@ -2291,10 +2298,12 @@ public class MGTextBlock : MGElement, ITextMeasurer
                 {
                     //  A text piece (the empty run of an empty line has the settings of an empty text run and no tooltip or action)
                     MGTextRunConfig RunSettings;
+                    var BlockWidth = 0;
                     if (Piece.RunIndex >= 0)
                     {
                         ref var TextRun = ref Runs[Piece.RunIndex];
                         RunSettings = TextRun.Settings;
+                        BlockWidth = TextRun.BlockWidth;
                         ToolTipId = TextRun.ToolTipId;
                         ActionId = TextRun.ActionId;
                     }
@@ -2314,14 +2323,22 @@ public class MGTextBlock : MGElement, ITextMeasurer
                     var ActualOpacity = Opacity * RunSettings.Opacity;
                     var Foreground = (RunSettings.Foreground ?? DefaultForeground) * ActualOpacity;
 
+                    //  A block is one character: whole or not at all (ADR-0061).
+                    var IsBlock = BlockWidth > 0;
+                    if (IsBlock && IsDrawLimited && RemainingCharacters <= 0)
+                    {
+                        break;
+                    }
+
                     var ActualText = Layout.GetPieceText(Piece);
-                    if (IsDrawLimited && RemainingCharacters < Piece.Length)
+                    if (IsDrawLimited && !IsBlock && RemainingCharacters < Piece.Length)
                     {
                         ActualText = ActualText.Slice(0, RemainingCharacters);
                     }
 
                     var TextSize = MeasureText(ActualText, IsBold, IsItalic);
-                    Vector2 visualDrawPosition = new(CurrentX, TextYPosition);
+                    var RunWidth = Math.Max(BlockWidth, TextSize.X);
+                    Vector2 visualDrawPosition = new(IsBlock ? CurrentX + RunWidth - TextSize.X : CurrentX, TextYPosition);
                     var engineAdjustedDrawPosition = visualDrawPosition + (resolved.DrawOrigin * drawScale);
 
                     //  Draw background
@@ -2330,7 +2347,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
                         var BackgroundBrush = RunSettings.Background.Brush;
                         var BackgroundPadding = RunSettings.Background.Padding;
 
-                        var BackgroundDestination = new Rectangle((int)CurrentX, (int)TextYPosition, (int)TextSize.X, (int)Line.TextHeight)
+                        var BackgroundDestination = new Rectangle((int)CurrentX, (int)TextYPosition, (int)RunWidth, (int)Line.TextHeight)
                             .GetExpanded(BackgroundPadding);
                         BackgroundBrush.Draw(DA.SetOpacity(ActualOpacity), this, BackgroundDestination);
                     }
@@ -2342,7 +2359,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
                         var UnderlineHeight = UnderlineSettings.Height;
                         var UnderlineYOffset = UnderlineSettings.VerticalOffset;
 
-                        var Destination = new RectangleF(CurrentX, TextYPosition + Line.TextHeight - 2 + UnderlineYOffset, TextSize.X, UnderlineHeight);
+                        var Destination = new RectangleF(CurrentX, TextYPosition + Line.TextHeight - 2 + UnderlineYOffset, RunWidth, UnderlineHeight);
                         DrawUnderline(DA, UnderlineSettings.Brush, Foreground, ActualOpacity, Destination.RoundUp());
                     }
 
@@ -2361,10 +2378,10 @@ public class MGTextBlock : MGElement, ITextMeasurer
                         DT.DrawTextViaEngine(resolved, ActualText, Position, Foreground, resolved.DrawOrigin, drawScale);
                     }
 
-                    RunBounds = new(CurrentX, TextYPosition, TextSize.X, TextSize.Y);
-                    CurrentX += TextSize.X;
+                    RunBounds = new(CurrentX, TextYPosition, RunWidth, TextSize.Y);
+                    CurrentX += RunWidth;
 
-                    RemainingCharacters -= ActualText.Length;
+                    RemainingCharacters -= IsBlock ? 1 : ActualText.Length;
                     if (IsDrawLimited && RemainingCharacters <= 0)
                     {
                         break;
