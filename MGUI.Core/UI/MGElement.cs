@@ -5838,6 +5838,9 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
     /// <summary>How many times this element was arranged. A shift of an already laid out element does not count.</summary>
     internal int LayoutPassCount { get; private set; }
 
+    /// <summary>How many times this element was measured, cached measurements not counted, read by the tests.</summary>
+    internal int MeasurePassCount { get; private set; }
+
     internal protected void UpdateLayout(Rectangle Bounds)
     {
         using var performanceScope = UIPerformanceProbe.BeginElementLayout(this);
@@ -6237,6 +6240,17 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
             return;
         }
 
+        if (TryReuseUnboundedHeightMeasurement(AvailableSize, out var UnboundedSelf, out var UnboundedFull))
+        {
+            selfSize = UnboundedSelf.RequestedSize;
+            fullSize = UnboundedFull.RequestedSize;
+            sharedSize = UnboundedSelf.SharedSize;
+            contentSize = UnboundedFull.ContentSize;
+            return;
+        }
+
+        MeasurePassCount++;
+
         //  Truncate the available size based on this element's MaxSize and preferred width/height
         var actualPreferredWidth = IgnorePreferredWidthDuringMeasure ? null : ActualPreferredWidth;
         var actualPreferredHeight = IgnorePreferredHeightDuringMeasure ? null : ActualPreferredHeight;
@@ -6278,6 +6292,71 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
         }
         ElementMeasurement FullMeasurement = new(AvailableSize, fullSize, sharedSize, contentSize);
         CacheFullMeasurement(FullMeasurement);
+    }
+
+    //  The height a scroll viewer offers its content: more than any element can ask. Two such heights cannot give two results.
+    private const int UnboundedHeight = 1000000;
+
+    //  The rows that follow a removed one are offered a little more of an unbounded height. They are not measured again when nothing in
+    //  them can take a size from that height: the kinds of element listed for a shift (ADR-0063).
+    private bool TryReuseUnboundedHeightMeasurement(Size AvailableSize, out ElementMeasurement selfMeasurement, out ElementMeasurement fullMeasurement)
+    {
+        selfMeasurement = default;
+        fullMeasurement = default;
+        return AvailableSize.Height >= UnboundedHeight
+               && TryGetUnboundedHeightMeasurement(RecentMeasurementsSelfOnly, AvailableSize.Width, out selfMeasurement)
+               && TryGetUnboundedHeightMeasurement(RecentMeasurementsFull, AvailableSize.Width, out fullMeasurement)
+               && SelfOrParentWindow?.Desktop?.HasLayoutTransitions == false
+               && CanReuseUnboundedHeightMeasurement();
+    }
+
+    private static bool TryGetUnboundedHeightMeasurement(List<ElementMeasurement> Measurements, int Width, out ElementMeasurement Result)
+    {
+        for (var i = 0; i < Measurements.Count; i++)
+        {
+            var Measurement = Measurements[i];
+            if (Measurement.AvailableSize.Width == Width && Measurement.AvailableSize.Height >= UnboundedHeight
+                && Measurement.RequestedSize.Height < UnboundedHeight)
+            {
+                Result = Measurement;
+                return true;
+            }
+        }
+
+        Result = default;
+        return false;
+    }
+
+    private bool CanReuseUnboundedHeightMeasurement()
+    {
+        if (IsVisibilityCollapsed)
+        {
+            return true;
+        }
+
+        if (!IsShiftSafe(GetType()))
+        {
+            return false;
+        }
+
+        var Children = GetVisualTreeChildren(true, true);
+        for (var i = 0; i < Children.Count; i++)
+        {
+            if (!Children[i].CanReuseUnboundedHeightMeasurement())
+            {
+                return false;
+            }
+        }
+
+        foreach (var Component in Components)
+        {
+            if (!Component.BaseElement.CanReuseUnboundedHeightMeasurement())
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     protected internal virtual bool IgnorePreferredWidthDuringMeasure => false;

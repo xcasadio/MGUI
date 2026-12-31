@@ -26,6 +26,12 @@ that already moves a window translates the bounds of its elements without arrang
 `MGGrid` is not listed: the widths of its columns follow the measurements made by each arrangement, so a shifted grid could keep widths
 that a computation from scratch does not give (found by random trees, seed 181 of `StackPanelShiftRandomTests`).
 
+A shift alone does not make a removal cheap: the stack offers each following child a little more height, and the measurement cache refuses
+a larger height, so every following row was measured again. `MGElement.UpdateMeasurement` keeps a measurement when the offered height and
+the measured one are both unbounded (at least 1,000,000, what a scroll viewer offers), the requested height is below that, the width is the
+same, the desktop uses no layout transition and the subtree holds only the listed kinds. Under a bounded height every measurement stays as
+before: a text, a star-sized row or a percentage may take its size from it.
+
 Every other case is arranged in full, as before. A shift does not raise `OnLayoutUpdated`, like a window move; `OnLayoutBoundsChanged` is
 raised. A translated rectangle that is empty stays empty, for a shift as for a window move.
 

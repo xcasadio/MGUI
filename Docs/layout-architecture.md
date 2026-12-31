@@ -128,6 +128,10 @@ d'un type de la liste prouvee (`MGElement.IsShiftSafe`), si le bureau n'utilise 
 type d'element s'ajoute a la liste avec un test d'equivalence dans `MGUI.Tests/Architecture/StackPanelShiftTests` (ADR-0063). Une `MGGrid` n'est pas dans
 la liste : les largeurs de ses colonnes suivent les mesures de chaque arrangement.
 
+Sous une hauteur illimitee (au moins 1 000 000, celle qu'un `MGScrollViewer` offre a son contenu), une mesure est gardee quand seule cette hauteur
+change : meme largeur, hauteur demandee sous ce seuil, sous-arbre fait des seuls types ci-dessus, aucune transition de mise en page. Sous une
+hauteur bornee la mesure reste complete.
+
 ## Image du bureau sans allocation
 
 Apres une image de chauffe, `MGDesktop.Update()` et `MGDesktop.Draw(IUIDrawTransaction)` n'allouent rien pour un bureau fait de fenetres (`MGWindow` avec ou sans barre de titre, `MGBorder`, `MGResizeGrip`, bouton de fermeture au repos ou survole) dont le contenu est fait de `MGStackPanel`, `MGDockPanel`, `MGGrid`, `MGTextBlock` et `MGSlider`, et pour un `MGDockHost` a un seul groupe d'onglets :

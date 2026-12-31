@@ -35,6 +35,7 @@ public class StackPanelShiftTests
         harness.Settle();
         List<MGElement> following = rows.Skip(1).SelectMany(Subtree).ToList();
         int[] passes = following.Select(element => element.LayoutPassCount).ToArray();
+        int[] measures = following.Select(element => element.MeasurePassCount).ToArray();
         int top = rows[1].LayoutBounds.Top;
 
         tree.RemoveItem(rows[0]);
@@ -43,6 +44,7 @@ public class StackPanelShiftTests
         Assert.Equal(rows[0].LayoutBounds.Top, rows[1].LayoutBounds.Top);
         Assert.True(rows[1].LayoutBounds.Top < top);
         Assert.Equal(passes, following.Select(element => element.LayoutPassCount));
+        Assert.Equal(measures, following.Select(element => element.MeasurePassCount));
         harness.AssertSameAsFromScratch();
     }
 
