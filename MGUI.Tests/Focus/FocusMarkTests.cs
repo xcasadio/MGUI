@@ -83,11 +83,139 @@ public class FocusMarkTests
         Assert.Same(_second, _desktop.FocusedKeyboardHandler);
         AssertOnlyMarked(null);
 
-        Frame(Keys.LeftShift);
+        Frame(Keys.A);
         AssertOnlyMarked(_second);
 
         MoveMouse(new Point(690, 490));
         AssertOnlyMarked(_second);
+    }
+
+    [Theory]
+    [InlineData(Keys.LeftShift)]
+    [InlineData(Keys.RightControl)]
+    [InlineData(Keys.LeftAlt)]
+    [InlineData(Keys.LeftWindows)]
+    [InlineData(Keys.CapsLock)]
+    [InlineData(Keys.F5)]
+    [InlineData(Keys.LeftControl, Keys.S)]
+    [InlineData(Keys.LeftAlt, Keys.Enter)]
+    [InlineData(Keys.LeftControl, Keys.LeftShift, Keys.S)]
+    public void AModifierOrAShortcut_DoesNotShowTheFocusOfAClick(params Keys[] keys)
+    {
+        Click(_second);
+
+        //  The modifier goes down first, and up last.
+        for (var i = 1; i <= keys.Length; i++)
+        {
+            Frame(keys[..i]);
+            AssertOnlyMarked(null);
+        }
+
+        for (var i = keys.Length - 1; i >= 0; i--)
+        {
+            Frame(keys[..i]);
+            AssertOnlyMarked(null);
+        }
+
+        Frame();
+        AssertOnlyMarked(null);
+        Assert.Same(_second, _desktop.FocusedKeyboardHandler);
+
+        //  The next key that is for the element shows it.
+        Frame(Keys.A);
+        AssertOnlyMarked(_second);
+    }
+
+    [Fact]
+    public void AKeyHeldDuringAClick_ThenReleased_DoesNotShowTheFocusOfTheClick()
+    {
+        Frame(Keys.W);
+        _mouse = CenterOf(_second);
+        Frame(Keys.W);
+        Frame(ButtonState.Pressed, Keys.W);
+        Frame(Keys.W);
+        Frame(Keys.W);
+        Assert.Same(_second, _desktop.FocusedKeyboardHandler);
+        AssertOnlyMarked(null);
+
+        Frame();
+        Frame();
+
+        AssertOnlyMarked(null);
+    }
+
+    [Fact]
+    public void AMenuClosedByTheKeyboard_GivesTheMarkBack_EvenWhenTheMouseMovesAtThatMoment()
+    {
+        FocusFirst();
+        Frame(Keys.A);
+        var menu = OpenMenu();
+        Frame(Keys.Down);
+        Frame();
+        Assert.Same(menu.Items[0], _desktop.FocusedKeyboardHandler);
+
+        Frame(Keys.Escape);
+        Assert.Null(_desktop.ActiveContextMenu);
+        MoveMouse(new Point(690, 490));
+
+        AssertOnlyMarked(_first);
+
+        //  Shown, but still given back as a pointer does: nothing scrolls to it.
+        Assert.Equal(KeyboardFocusSource.Pointer, _desktop.LastFocusChangeSource);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AMenuClosedByAClick_GivesTheMarkBack_OnlyToAnElementThatHadIt(bool isShown)
+    {
+        if (isShown)
+        {
+            FocusFirst();
+        }
+        else
+        {
+            Click(_first);
+        }
+
+        var menu = OpenMenu();
+        Click(menu.Items[0]);
+        Assert.Null(_desktop.ActiveContextMenu);
+
+        Assert.Same(_first, _desktop.FocusedKeyboardHandler);
+        AssertOnlyMarked(isShown ? _first : null);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AListClosedByAClick_LeavesTheMarkAsItWas(bool isShown)
+    {
+        MGComboBox<string> list = new(_window) { PreferredHeight = 40 };
+        list.SetItemsSource(new List<string> { "One", "Two" });
+        ((MGStackPanel)_window.Content).TryAddChild(list);
+        Frame();
+        Frame();
+        if (isShown)
+        {
+            list.Focus(KeyboardFocusSource.Keyboard);
+            Frame();
+            Frame(Keys.Enter);
+            Frame();
+        }
+        else
+        {
+            Click(list);
+        }
+
+        Assert.True(list.IsDropdownOpen);
+        Frame();
+        Click(list.Dropdown.TraverseVisualTree().OfType<MGButton>().Last(x => x.LayoutBounds.Height > 0));
+
+        Assert.False(list.IsDropdownOpen);
+        Assert.Equal("Two", list.SelectedItem);
+        Assert.Same(list, _desktop.FocusedKeyboardHandler);
+        Assert.Equal(isShown, list.VisualState.IsFocused);
     }
 
     [Fact]
@@ -226,6 +354,17 @@ public class FocusMarkTests
                 Assert.Equal(PrimaryVisualState.Normal, button.VisualState.Primary);
             }
         }
+    }
+
+    private MGContextMenu OpenMenu()
+    {
+        MGContextMenu menu = new(_window, "");
+        menu.AddButton("Item", _ => { });
+        Assert.True(_desktop.TryOpenContextMenu(menu, new Point(300, 300)));
+        Frame();
+        Frame();
+        Assert.Same(menu, _desktop.ActiveContextMenu);
+        return menu;
     }
 
     private static Point CenterOf(MGElement element) => element.LayoutBounds.Center;

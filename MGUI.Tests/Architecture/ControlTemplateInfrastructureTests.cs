@@ -543,7 +543,7 @@ public class ControlTemplateInfrastructureTests
     {
         string navigationServiceSource = File.ReadAllText(Path.Combine(RepoRoot, "MGUI.Core", "UI", "Navigation", "UIFocusNavigationService.cs"));
 
-        Assert.Contains("entry.RestoreFocusTarget.Focus(KeyboardFocusSource.Pointer);", navigationServiceSource);
+        Assert.Contains("Desktop.QueueFocus(entry.RestoreFocusTarget, KeyboardFocusSource.Pointer, entry.WasFocusShown);", navigationServiceSource);
     }
 
     [Fact]

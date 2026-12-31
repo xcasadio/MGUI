@@ -182,6 +182,36 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         return false;
     }
 
+    /// <summary>True when a key went down that is for the element that has the focus: neither a modifier, a lock or a function key, nor a key pressed
+    /// with Ctrl, Alt or the Windows key, which are shortcuts (ADR-0062).</summary>
+    internal static bool HasFocusShowingKey(KeyboardTracker keyboard)
+    {
+        var state = keyboard.CurrentState;
+        if (state.IsKeyDown(Keys.LeftControl) || state.IsKeyDown(Keys.RightControl)
+            || state.IsKeyDown(Keys.LeftAlt) || state.IsKeyDown(Keys.RightAlt)
+            || state.IsKeyDown(Keys.LeftWindows) || state.IsKeyDown(Keys.RightWindows))
+        {
+            return false;
+        }
+
+        var allKeys = KeyboardTracker.AllKeys;
+        for (var i = 0; i < allKeys.Count; i++)
+        {
+            var key = allKeys[i];
+            if (keyboard.CurrentKeyPressedEvents[key] != null && !IsModifierLockOrFunctionKey(key))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsModifierLockOrFunctionKey(Keys key)
+        => key is Keys.LeftShift or Keys.RightShift or Keys.LeftControl or Keys.RightControl or Keys.LeftAlt or Keys.RightAlt
+               or Keys.LeftWindows or Keys.RightWindows or Keys.CapsLock or Keys.NumLock or Keys.Scroll or Keys.PrintScreen
+           || key is >= Keys.F1 and <= Keys.F24;
+
     internal const int PointerModeMouseMovementThreshold = 2;
 
     internal static bool HasMouseMovementActivity(Point previousPosition, Point currentPosition, int threshold = PointerModeMouseMovementThreshold)
@@ -599,11 +629,22 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         }
     }
 
-    /// <summary>The focus shows itself, whatever the last device was, until a click gives it to another element: the mouse moving does not hide
-    /// which element the next key acts on (ADR-0062).</summary>
-    private bool _isFocusShownInPointerMode;
+    /// <summary>True from a key or a button that is for the interface until the mouse acts. Unlike <see cref="ActiveInputMode"/>, a modifier, a shortcut
+    /// or a key that goes up does not count.</summary>
+    private bool _isNavigating;
 
-    internal bool ShouldDisplayFocusedState => ActiveInputMode != UIInputMode.Pointer || _isFocusShownInPointerMode;
+    private bool _isFocusShown;
+
+    /// <summary>True when <see cref="FocusedKeyboardHandler"/> shows that it has the focus: the keyboard, the gamepad or code gave it, or a key was pressed
+    /// since a click did. It stays so until the focus moves, whatever the mouse does (ADR-0062).<para/>
+    /// Read it before taking the focus away, and give the focus back with <see cref="MGElement.RestoreFocus(bool)"/>.</summary>
+    public bool IsFocusShown => FocusedKeyboardHandler != null && _isFocusShown;
+
+    private void ShowFocusWhileNavigating(bool isNavigating)
+    {
+        _isNavigating = isNavigating;
+        _isFocusShown |= isNavigating;
+    }
 
     private sealed class FocusScopeEntry
     {
@@ -800,6 +841,11 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         }
 
         ActiveInputMode = ResolveSemanticInputMode(actionEvent.Context.Source, ActiveInputMode);
+        if (actionEvent.Context.Source is InputActionSource.Mouse or InputActionSource.Keyboard or InputActionSource.GamePad)
+        {
+            ShowFocusWhileNavigating(actionEvent.Context.Source != InputActionSource.Mouse);
+        }
+
         var handled = NavigationService.TryDispatchNavigationAction(navigationAction, GetNavigationFocusSource(actionEvent.Context.Source), actionEvent.Context.Key);
         ApplyQueuedFocusChange();
         return handled;
@@ -1296,7 +1342,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
     #endregion Windows
 
     #region Keyboard Focus
-    private sealed record QueuedKeyboardFocusRequest(MGElement Target, KeyboardFocusSource Source, bool IsDirectionalMove);
+    private sealed record QueuedKeyboardFocusRequest(MGElement Target, KeyboardFocusSource Source, bool IsDirectionalMove, bool IsShown);
 
     /// <summary>Set while a directional move asks for the focus, so that the request may name an element out of view.</summary>
     internal bool IsQueuingDirectionalMove { get; set; }
@@ -1307,6 +1353,11 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
     internal KeyboardFocusSource LastFocusChangeSource { get; private set; } = KeyboardFocusSource.Programmatic;
 
     internal void QueueFocusedKeyboardHandler(MGElement target, KeyboardFocusSource source)
+        => QueueFocus(target, source, source != KeyboardFocusSource.Pointer);
+
+    /// <param name="isShown">Whether the target shows the focus when it gets it. While the keyboard or the gamepad is in use it always does: decided
+    /// here and not when the focus moves, at the next update, where the mouse may have moved.</param>
+    internal void QueueFocus(MGElement target, KeyboardFocusSource source, bool isShown)
     {
         if (target == null)
         {
@@ -1314,7 +1365,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
             return;
         }
 
-        _QueuedFocusedKeyboardHandler = new(target, source, IsQueuingDirectionalMove);
+        _QueuedFocusedKeyboardHandler = new(target, source, IsQueuingDirectionalMove, isShown || _isNavigating);
     }
 
     internal void ClearQueuedFocusedKeyboardHandler() => _QueuedFocusedKeyboardHandler = null;
@@ -1383,7 +1434,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
                 LastFocusChangeSource = value != null && QueuedFocusedKeyboardHandler == value && QueuedFocusedKeyboardHandlerSource.HasValue
                     ? QueuedFocusedKeyboardHandlerSource.Value
                     : KeyboardFocusSource.Programmatic;
-                _isFocusShownInPointerMode = LastFocusChangeSource != KeyboardFocusSource.Pointer;
+                _isFocusShown = value == null || QueuedFocusedKeyboardHandler != value || _QueuedFocusedKeyboardHandler.IsShown;
                 if (Previous is ITextEntryHost PreviousTextEntryHost)
                 {
                     PreviousTextEntryHost.ReadonlyChanged -= TextBox_ReadonlyChanged;
@@ -1838,8 +1889,10 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
             var focusCandidate = QueuedFocusedKeyboardHandler ?? FocusedKeyboardHandler;
             var isTextEntryFocused = focusCandidate is ITextEntryHost focusedTextEntryHost && !focusedTextEntryHost.IsReadonly;
             var hasNavigationActivity = HasKeyboardActivity(InputTracker.Keyboard) || InputTracker.GamePad.HasActivity();
-            ActiveInputMode = ResolveInputMode(HasMouseActivity(InputTracker.Mouse), hasNavigationActivity, isTextEntryFocused, ActiveInputMode);
-            _isFocusShownInPointerMode |= ActiveInputMode != UIInputMode.Pointer;
+            var hasMouseActivity = HasMouseActivity(InputTracker.Mouse);
+            ActiveInputMode = ResolveInputMode(hasMouseActivity, hasNavigationActivity, isTextEntryFocused, ActiveInputMode);
+            ShowFocusWhileNavigating(!hasMouseActivity
+                && (_isNavigating || (hasNavigationActivity && (InputTracker.GamePad.HasActivity() || HasFocusShowingKey(InputTracker.Keyboard)))));
             QueueAutoFocusIfNeeded(true);
             ApplyQueuedFocusChange();
         }

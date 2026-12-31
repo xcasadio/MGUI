@@ -10,11 +10,13 @@ public class UIFocusNavigationService
     {
         public MGElement ScopeRoot { get; }
         public MGElement RestoreFocusTarget { get; set; }
+        public bool WasFocusShown { get; set; }
 
-        public FocusScopeEntry(MGElement scopeRoot, MGElement restoreFocusTarget)
+        public FocusScopeEntry(MGElement scopeRoot, MGElement restoreFocusTarget, bool wasFocusShown)
         {
             ScopeRoot = scopeRoot;
             RestoreFocusTarget = restoreFocusTarget;
+            WasFocusShown = wasFocusShown;
         }
     }
 
@@ -58,12 +60,17 @@ public class UIFocusNavigationService
         {
             var existingEntry = FocusScopes[existingIndex];
             FocusScopes.RemoveAt(existingIndex);
-            existingEntry.RestoreFocusTarget = restoreFocusTarget ?? existingEntry.RestoreFocusTarget;
+            if (restoreFocusTarget != null)
+            {
+                existingEntry.RestoreFocusTarget = restoreFocusTarget;
+                existingEntry.WasFocusShown = Desktop.IsFocusShown;
+            }
+
             FocusScopes.Add(existingEntry);
             return;
         }
 
-        FocusScopes.Add(new(scopeRoot, restoreFocusTarget ?? Desktop.FocusedKeyboardHandler));
+        FocusScopes.Add(new(scopeRoot, restoreFocusTarget ?? Desktop.FocusedKeyboardHandler, Desktop.IsFocusShown));
     }
 
     internal void PopFocusScope(MGElement scopeRoot)
@@ -88,7 +95,7 @@ public class UIFocusNavigationService
                                  && (Desktop.FocusedKeyboardHandler == null || IsWithinFocusScope(scopeRoot, Desktop.FocusedKeyboardHandler, current => current.Parent));
         if (shouldRestoreFocus && IsNavigationTarget(entry.RestoreFocusTarget))
         {
-            entry.RestoreFocusTarget.Focus(KeyboardFocusSource.Pointer);
+            Desktop.QueueFocus(entry.RestoreFocusTarget, KeyboardFocusSource.Pointer, entry.WasFocusShown);
         }
     }
 

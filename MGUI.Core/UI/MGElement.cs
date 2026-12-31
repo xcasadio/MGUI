@@ -2836,6 +2836,18 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
         }
     }
 
+    /// <summary>Gives the focus back to this element, as <see cref="Focus"/> does, when what took it goes away: a screen, a dialog, a menu.<para/>
+    /// The element shows the focus only when it did before, or when the keyboard or the gamepad is in use now: a player who only uses the mouse does not
+    /// see it (ADR-0062).</summary>
+    /// <param name="wasFocusShown"><see cref="MGDesktop.IsFocusShown"/>, read when this element had the focus.</param>
+    public void RestoreFocus(bool wasFocusShown)
+    {
+        if (CanHandleKeyboardInput)
+        {
+            GetDesktop().QueueFocus(this, KeyboardFocusSource.Programmatic, wasFocusShown);
+        }
+    }
+
     #region Drag and Drop
     /// <summary>When true, this element accepts dropped items during a drag-and-drop operation.
     /// Setting this will subscribe to <see cref="MouseHandler.MovedInside"/> and <see cref="MouseHandler.Exited"/>
@@ -4070,7 +4082,7 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
 
         var desktop = GetDesktop();
         var hasKeyboardFocus = desktop?.FocusedKeyboardHandler == this;
-        var shouldDisplayFocusedState = desktop?.ShouldDisplayFocusedState == true;
+        var shouldDisplayFocusedState = desktop?.IsFocusShown == true;
         var newPVS = ResolvePrimaryVisualState(ComputedIsEnabled, ComputedIsSelected, hasKeyboardFocus, shouldDisplayFocusedState);
         //  Resolved from DisplayingWindow (the window that actually displays this element and therefore assigns its HoveredElement/PressedElement),
         //  not SelfOrParentWindow (the window it was constructed with) - see Docs/decisions/0004-hit-test-occlusion-from-displaying-window.md.
