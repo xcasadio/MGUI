@@ -320,7 +320,7 @@ public class UIFocusNavigationService
 
     internal bool TryDispatchNavigationAction(UINavigationAction action, KeyboardFocusSource source, out IKeyboardHandlerHost handledBy)
     {
-        if (TryBringFocusBackIntoView(action))
+        if (HasPressOnlyGivenTheFocus(action) || TryBringFocusBackIntoView(action))
         {
             Desktop.HasHandledNavigationInput = true;
             handledBy = Desktop;
@@ -361,7 +361,7 @@ public class UIFocusNavigationService
                 continue;
             }
 
-            if (TryBringFocusBackIntoView(action))
+            if (HasPressOnlyGivenTheFocus(action) || TryBringFocusBackIntoView(action))
             {
                 Desktop.HasHandledNavigationInput = true;
                 handledAny = true;
@@ -388,21 +388,28 @@ public class UIFocusNavigationService
         return handledAny;
     }
 
+    /// <summary>The element <see cref="QueueAutoFocusIfNeeded"/> chose in the last update, null when it chose none.</summary>
+    private MGElement AutoFocusedElement;
+
     /// <summary>With nothing focused, gives the focus once the keyboard or the gamepad drives the interface: a modifier, a shortcut or a key that goes
-    /// up gives none (ADR-0062).</summary>
+    /// up gives none (ADR-0062). Called once, at the start of each update.</summary>
     internal void QueueAutoFocusIfNeeded(bool preferWindowDefault)
     {
-        if (Desktop.IsNavigating)
-        {
-            QueueAutoFocus(preferWindowDefault);
-        }
+        AutoFocusedElement = Desktop.IsNavigating ? QueueAutoFocus(preferWindowDefault) : null;
     }
 
-    private void QueueAutoFocus(bool preferWindowDefault)
+    /// <summary>True when the focus has just been given for the press that asks for this move or this confirm: the press ends there, as in
+    /// <see cref="NavigateTo(NavigationDirection)"/> with nothing focused. It neither moves nor runs a choice the player has not seen (ADR-0062).</summary>
+    private bool HasPressOnlyGivenTheFocus(UINavigationAction action)
+        => AutoFocusedElement != null && AutoFocusedElement == Desktop.FocusedKeyboardHandler
+           && action is UINavigationAction.MoveNext or UINavigationAction.MovePrevious or UINavigationAction.MoveUp or UINavigationAction.MoveDown
+               or UINavigationAction.MoveLeft or UINavigationAction.MoveRight or UINavigationAction.Submit;
+
+    private MGElement QueueAutoFocus(bool preferWindowDefault)
     {
         if (Desktop.ActiveInputMode == UIInputMode.Pointer || Desktop.QueuedFocusedKeyboardHandler != null || Desktop.FocusedKeyboardHandler != null || GetHoveredNavigationTarget() != null)
         {
-            return;
+            return null;
         }
 
         var target = ResolveAutoFocusTarget(GetNavigationRoot(), preferWindowDefault);
@@ -410,6 +417,8 @@ public class UIFocusNavigationService
         {
             Desktop.QueueFocusedKeyboardHandler(target, KeyboardFocusSource.Programmatic);
         }
+
+        return target;
     }
 
     internal void NotifyWindowOpened(MGWindow window)

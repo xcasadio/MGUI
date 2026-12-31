@@ -10,7 +10,8 @@ using MonoGame.Extended;
 namespace MGUI.Tests.Focus;
 
 /// <summary>Tab and Shift+Tab walk a scrolled screen as they did before the arrows and the gamepad reached what scrolling hides
-/// (ADR-0056). The expected walks were read on MGUI 74397df5, the old defect included.</summary>
+/// (ADR-0056). The expected walks were read on MGUI 74397df5, the old defect included. They start from the element that gets the automatic
+/// focus, given here by code: since ADR-0062, a Tab that gives the focus does not move it as well.</summary>
 public class NavigationTabAsBeforeTests
 {
     private readonly GraphTestRuntime _runtime = new(new Rectangle(0, 0, 800, 600));
@@ -95,6 +96,7 @@ public class NavigationTabAsBeforeTests
     private string Walk(List<MGElement> column, bool backwards)
     {
         List<string> visited = new();
+        _desktop.ResolveAutoFocusTarget(_desktop.Windows[0], true).Focus();
         for (int i = 0; i < 30; i++)
         {
             Frame(backwards ? new KeyboardState(Keys.LeftShift, Keys.Tab) : new KeyboardState(Keys.Tab));

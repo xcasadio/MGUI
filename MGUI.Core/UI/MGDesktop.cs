@@ -182,8 +182,8 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         return false;
     }
 
-    /// <summary>True when a key went down that is for the interface, so for the element that has the focus: neither a modifier, a lock or a function key, nor a key pressed
-    /// with Ctrl, Alt or the Windows key, which are shortcuts (ADR-0062).</summary>
+    /// <summary>True when a key went down that is for the interface, so for the element that has the focus: neither a modifier, a lock, a function,
+    /// a context menu or a media key, nor a key pressed with Ctrl, Alt or the Windows key, which are shortcuts (ADR-0062).</summary>
     internal static bool HasFocusShowingKey(KeyboardTracker keyboard)
     {
         var state = keyboard.CurrentState;
@@ -198,7 +198,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         for (var i = 0; i < allKeys.Count; i++)
         {
             var key = allKeys[i];
-            if (keyboard.CurrentKeyPressedEvents[key] != null && !IsModifierLockOrFunctionKey(key))
+            if (keyboard.CurrentKeyPressedEvents[key] != null && !IsSystemKey(key))
             {
                 return true;
             }
@@ -207,10 +207,10 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         return false;
     }
 
-    private static bool IsModifierLockOrFunctionKey(Keys key)
+    private static bool IsSystemKey(Keys key)
         => key is Keys.LeftShift or Keys.RightShift or Keys.LeftControl or Keys.RightControl or Keys.LeftAlt or Keys.RightAlt
-               or Keys.LeftWindows or Keys.RightWindows or Keys.CapsLock or Keys.NumLock or Keys.Scroll or Keys.PrintScreen
-           || key is >= Keys.F1 and <= Keys.F24;
+               or Keys.LeftWindows or Keys.RightWindows or Keys.CapsLock or Keys.NumLock or Keys.Scroll or Keys.PrintScreen or Keys.Pause or Keys.Apps
+           || key is (>= Keys.F1 and <= Keys.F24) or (>= Keys.VolumeMute and <= Keys.SelectMedia);
 
     internal const int PointerModeMouseMovementThreshold = 2;
 

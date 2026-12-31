@@ -3,6 +3,7 @@ using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
 using MGUI.Shared.Input.GamePad;
+using MGUI.Shared.Input.Semantic;
 using MGUI.Shared.Rendering;
 using MGUI.Tests.Graph;
 using Microsoft.Xna.Framework;
@@ -16,6 +17,7 @@ public class FocusMarkTests
 {
     private static readonly GamePadState NoButton = new(Vector2.Zero, Vector2.Zero, 0f, 0f, Array.Empty<Buttons>());
     private static readonly GamePadState HoldingDown = new(Vector2.Zero, Vector2.Zero, 0f, 0f, Buttons.DPadDown);
+    private static readonly GamePadState HoldingA = new(Vector2.Zero, Vector2.Zero, 0f, 0f, Buttons.A);
     private static readonly Point Nowhere = new(700, 500);
 
     private readonly GraphTestRuntime _runtime = new(new Rectangle(0, 0, 800, 600));
@@ -132,6 +134,11 @@ public class FocusMarkTests
     [InlineData(Keys.RightAlt)]
     [InlineData(Keys.LeftWindows)]
     [InlineData(Keys.NumLock)]
+    [InlineData(Keys.Pause)]
+    [InlineData(Keys.Apps)]
+    [InlineData(Keys.VolumeUp)]
+    [InlineData(Keys.VolumeMute)]
+    [InlineData(Keys.MediaPlayPause)]
     [InlineData(Keys.F5)]
     [InlineData(Keys.LeftControl, Keys.S)]
     [InlineData(Keys.LeftAlt, Keys.F4)]
@@ -180,23 +187,145 @@ public class FocusMarkTests
     [InlineData(Keys.Up)]
     [InlineData(Keys.Enter)]
     [InlineData(Keys.Space)]
+    [InlineData(Keys.Escape)]
     [InlineData(Keys.A)]
-    public void AKeyForTheInterface_GivesTheFocus_WhenNothingHasIt(params Keys[] keys)
+    public void AKeyForTheInterface_GivesTheFocusToTheFirstElement_WhenNothingHasIt(params Keys[] keys)
     {
         Frame(keys);
         Frame();
 
-        Assert.NotNull(_desktop.FocusedKeyboardHandler);
-        AssertOnlyMarked(_desktop.FocusedKeyboardHandler);
+        AssertOnlyMarked(_first);
+    }
+
+    /// <summary>The press that gives the focus does not move it: the player had not seen where it was. The next one does.</summary>
+    [Theory]
+    [InlineData(Keys.Down)]
+    [InlineData(Keys.Tab)]
+    public void TheSecondPressOfADirection_MovesTheFocus(Keys key)
+    {
+        Frame(key);
+        AssertOnlyMarked(_first);
+        Frame();
+
+        Frame(key);
+
+        AssertOnlyMarked(_second);
     }
 
     [Fact]
-    public void TheGamepad_GivesTheFocus_WhenNothingHasIt()
+    public void ADirectionAfterAnotherKey_MovesTheFocusThatKeyGave()
+    {
+        Frame(Keys.A);
+        AssertOnlyMarked(_first);
+
+        Frame(Keys.A, Keys.Down);
+
+        AssertOnlyMarked(_second);
+    }
+
+    [Fact]
+    public void TheGamepad_GivesTheFocusToTheFirstElement_WhenNothingHasIt_ThenMovesIt()
     {
         PressDownOnTheGamepad();
+        AssertOnlyMarked(_first);
 
-        Assert.NotNull(_desktop.FocusedKeyboardHandler);
-        AssertOnlyMarked(_desktop.FocusedKeyboardHandler);
+        PressDownOnTheGamepad();
+        AssertOnlyMarked(_second);
+    }
+
+    /// <summary>An application that maps its own keys sends the action after the update that reads the key.</summary>
+    [Theory]
+    [InlineData(Keys.J)]
+    [InlineData(Keys.F8)]
+    public void AMappedDirection_GivesTheFocusToTheFirstElement_WhenNothingHasIt_ThenMovesIt(Keys key)
+    {
+        _desktop.UseRawNavigationInput = false;
+
+        PressMapped(key, InputAction.NavigateDown);
+        AssertOnlyMarked(_first);
+
+        PressMapped(key, InputAction.NavigateDown);
+        AssertOnlyMarked(_second);
+    }
+
+    /// <summary>With no button marked, a confirm only marks the first one, and the next press runs it: decision of the author, 2026-12-31.</summary>
+    [Theory]
+    [InlineData(Keys.Enter)]
+    [InlineData(Keys.Space)]
+    public void TheFirstConfirm_OnlyMarksTheFirstButton_AndTheSecondRunsIt(Keys key)
+    {
+        var clicks = CountClicks(_first);
+
+        Frame(key);
+        AssertOnlyMarked(_first);
+        Frame(key);
+        Frame();
+        Assert.Equal(0, clicks());
+
+        Frame(key);
+        Frame();
+        Assert.Equal(1, clicks());
+        AssertOnlyMarked(_first);
+    }
+
+    [Fact]
+    public void TheFirstConfirmOfTheGamepad_OnlyMarksTheFirstButton_AndTheSecondRunsIt()
+    {
+        var clicks = CountClicks(_first);
+
+        PressOnTheGamepad(HoldingA);
+        AssertOnlyMarked(_first);
+        Assert.Equal(0, clicks());
+
+        PressOnTheGamepad(HoldingA);
+        Assert.Equal(1, clicks());
+    }
+
+    [Theory]
+    [InlineData(Keys.J)]
+    [InlineData(Keys.F8)]
+    public void AMappedConfirm_OnlyMarksTheFirstButton_AndTheSecondRunsIt(Keys key)
+    {
+        _desktop.UseRawNavigationInput = false;
+        var clicks = CountClicks(_first);
+
+        PressMapped(key, InputAction.Submit);
+        AssertOnlyMarked(_first);
+        Assert.Equal(0, clicks());
+
+        PressMapped(key, InputAction.Submit);
+        Assert.Equal(1, clicks());
+    }
+
+    /// <summary>A default choice has the focus from the start: one press is enough, even when the player only used the mouse before.</summary>
+    [Fact]
+    public void AConfirm_RunsAButtonThatCodeGaveTheFocus_AtTheFirstPress()
+    {
+        FocusFirst();
+        var clicks = CountClicks(_first);
+
+        Frame(Keys.Enter);
+        Frame();
+
+        Assert.Equal(1, clicks());
+    }
+
+    /// <summary>Same rule for an element that uses the arrows itself: its value stays.</summary>
+    [Fact]
+    public void TheDirectionThatGivesTheFocusToASlider_DoesNotChangeItsValue()
+    {
+        MGSlider slider = new(_window, 0, 10, 5) { PreferredHeight = 20 };
+        _window.SetContent(slider);
+        Frame();
+        Frame();
+
+        Frame(Keys.Right);
+        Frame();
+        Assert.Same(slider, _desktop.FocusedKeyboardHandler);
+        Assert.Equal(5f, slider.Value);
+
+        Frame(Keys.Right);
+        Assert.True(slider.Value > 5f);
     }
 
     /// <summary>A shortcut that closes the window that has the focus does not leave the keyboard without a target.</summary>
@@ -469,9 +598,26 @@ public class FocusMarkTests
 
     private static Point CenterOf(MGElement element) => element.LayoutBounds.Center;
 
-    private void PressDownOnTheGamepad()
+    private static Func<int> CountClicks(MGButton button)
     {
-        _desktop.InputTracker.GamePad.StateOverride = HoldingDown;
+        var clicks = 0;
+        button.AddCommandHandler((_, _) => clicks++);
+        return () => clicks;
+    }
+
+    private void PressMapped(Keys key, InputAction action)
+    {
+        Frame(key);
+        InputActionContext context = new(InputActionSource.Keyboard, InputActionPhase.Pressed, TimeSpan.FromMilliseconds(_elapsedMs), false, key);
+        _desktop.TryHandleInputAction(new InputActionEvent(action, context));
+        Frame();
+    }
+
+    private void PressDownOnTheGamepad() => PressOnTheGamepad(HoldingDown);
+
+    private void PressOnTheGamepad(GamePadState held)
+    {
+        _desktop.InputTracker.GamePad.StateOverride = held;
         Frame();
         _desktop.InputTracker.GamePad.StateOverride = NoButton;
         Frame();

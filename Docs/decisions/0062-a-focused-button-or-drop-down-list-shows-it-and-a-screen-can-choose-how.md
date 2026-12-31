@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-31
-- **Source**: author's report of 2026-12-31 (nothing on screen shows which answer of a list is chosen); branch `fix/focused-element-visible` from `cfba1a4a`.
+- **Source**: author's report of 2026-12-31 (nothing on screen shows which answer of a list is chosen) and decision of the same day on the first confirm (point 1); branch `fix/focused-element-visible` from `cfba1a4a`.
 
 ## Context
 
@@ -18,8 +18,10 @@ How modern engines do it: Unity's `Selectable` has one appearance per state (Hig
 
 1. **When.** `MGDesktop.IsFocusShown` tells it.
    - A focus given by the keyboard, the gamepad or code is shown until the focus moves, whatever the mouse does. For code this goes further than the suggestion of the W3C, which looks at the previous element: code gives the focus to say what the next key acts on, mostly in something it has just opened.
-   - A focus given by a click is not shown until a key is pressed for the element, then it stays. A modifier, a lock or a function key, a key pressed with Ctrl, Alt or the Windows key, and a key that goes up are not for the element: Ctrl+S shows nothing.
+   - A focus given by a click is not shown until a key is pressed for the element, then it stays. A modifier, a lock or a function key, Pause, the context menu key, a volume or a media key, a key pressed with Ctrl, Alt or the Windows key, and a key that goes up are not for the element: Ctrl+S shows nothing.
    - **With nothing focused, the same keys and the gamepad give the focus** to the default, the last or the first element of the window. The others give none: a player who holds Shift, or presses F5 or Ctrl+S, does not see a button take the focus. A window that had the focus and closes still leaves it to the one below, even when a shortcut closed it.
+   - **A direction, Tab or a confirm (Enter, Space, the A button) that gives the focus stops there.** Down marks the first element, and the next Down moves the mark. Enter marks the first button, and the next Enter runs it: the player had not seen what it would run. A direction does not change the value of a slider that gets the focus either. The rule is the same for the keyboard, the gamepad and the keys an application maps itself. Shift+Tab gives the focus to the same element as Tab. It is about an element that has just got the focus from the press: one that had it, given by code or by a click, runs at the first confirm.
+   - **Under a hovered button, nothing changes**: with nothing focused, the hover holds back the automatic focus. A direction starts from the hovered button, and a confirm neither marks nor runs anything.
    - **A focus given back comes back as it was**, shown or not: when a menu or a color popup closes, and through `MGElement.RestoreFocus(wasFocusShown)` for the screens and the dialogs of an application. It is also shown when the keyboard or the gamepad closes them. A player who only uses the mouse never sees a frame on the button that opened a screen.
    - Whether to show it is decided when the focus is asked for, not one update later when it moves: a movement of the mouse in between changes nothing.
    - `ActiveInputMode` keeps its meaning.
@@ -46,7 +48,7 @@ How modern engines do it: Unity's `Selectable` has one appearance per state (Hig
   </Button>
   ```
 
-- A screen opened with a function key or a shortcut, that gives the focus to nothing, has none until the next key. A screen meant for the keyboard gives the focus itself when it opens. A nested or modal window still gets the focus when it opens.
+- A screen opened with a function key or a shortcut, that gives the focus to nothing, has none until the next key, and its first Enter only shows the focus. A screen meant for the keyboard, or that has a default choice, gives the focus itself when it opens: one press then validates, as in a message box. A nested or modal window still gets the focus when it opens.
 - The default button of a message box and a text box focused by code show their focus before any key.
 - A checked toggle button and a button with `IsSelected` draw their selected state: the focus does not show on them. Changing that order is another decision.
 - An animation of the `Background.Focused` color needs a solid brush. On these four controls the theme no longer gives one: set `FocusedBackground` to a color first.
