@@ -51,6 +51,9 @@ public class MGTreeViewItem : MGSingleContentHost
         }
     }
 
+    /// <summary>True for the private button of the triangle, which a layout may shift like the other parts of a row.</summary>
+    internal static bool IsExpanderButtonType(Type type) => type == typeof(TreeViewExpanderToggleButton);
+
     internal static bool ShouldToggleExpansionOnHeaderClick(bool hasItems, int clickCount)
         => hasItems && clickCount == 1;
 

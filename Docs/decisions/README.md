@@ -73,3 +73,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0058 | A window and an overlay wire their own close button, whatever template provides it | Accepted | 2026-12-26 |
 | ADR-0059 | A window carries what was put on its title bar to the parts of a new template | Accepted | 2026-12-26 |
 | ADR-0060 | A context menu template declares the window chrome only, the menu owns its scroll viewer and items panel | Accepted | 2026-12-26 |
+| ADR-0061 | A laid out stack child that only slides is shifted instead of arranged again | Accepted | 2026-12-31 |

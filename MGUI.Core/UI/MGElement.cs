@@ -3814,15 +3814,103 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
     {
         if (Offset != Point.Zero)
         {
+            //  An empty rectangle stays empty, as a computation from scratch leaves it.
             var PreviousLayoutBounds = LayoutBounds;
-            AllocatedBounds = AllocatedBounds.GetTranslated(Offset);
-            RenderBounds = RenderBounds.GetTranslated(Offset);
-            LayoutBounds = LayoutBounds.GetTranslated(Offset);
-            StretchedContentBounds = StretchedContentBounds.GetTranslated(Offset);
-            AlignedContentBounds = AlignedContentBounds.GetTranslated(Offset);
+            AllocatedBounds = TranslateUnlessEmpty(AllocatedBounds, Offset);
+            RenderBounds = TranslateUnlessEmpty(RenderBounds, Offset);
+            LayoutBounds = TranslateUnlessEmpty(LayoutBounds, Offset);
+            StretchedContentBounds = TranslateUnlessEmpty(StretchedContentBounds, Offset);
+            AlignedContentBounds = TranslateUnlessEmpty(AlignedContentBounds, Offset);
             OnLayoutBoundsChanged?.Invoke(this, GetLayoutBoundsChangedArgs(PreviousLayoutBounds, LayoutBounds));
         }
     }
+
+    private static Rectangle TranslateUnlessEmpty(Rectangle Value, Point Offset)
+        => Value == Rectangle.Empty ? Value : Value.GetTranslated(Offset);
+
+    #region Layout Shift
+    //  A laid out element whose new place has the size it already has can be translated, with its content, instead of arranged again. Only what
+    //  is proven to end with the rectangles of a computation from scratch is translated: the kinds of element listed below, with no layout
+    //  transition on the desktop, and no subscriber of OnLayoutUpdated other than the element itself (ADR-0061).
+
+    /// <summary>Moves this element and its content to <paramref name="Bounds"/> without arranging them, when that gives the same result as
+    /// arranging them. <see cref="OnLayoutUpdated"/> is not raised, as when a window moves; <see cref="OnLayoutBoundsChanged"/> is.</summary>
+    /// <returns>False, leaving everything as it was, when the element has to be arranged.</returns>
+    internal bool TryShiftLayout(Rectangle Bounds)
+    {
+        if (!IsLayoutValid || Bounds.Width <= 0 || Bounds.Height <= 0 || AllocatedBounds.Size != Bounds.Size)
+        {
+            return false;
+        }
+
+        var Window = SelfOrParentWindow;
+        var Desktop = Window?.Desktop;
+        if (Desktop == null || Desktop.HasLayoutTransitions || !CanShiftSubtree(true))
+        {
+            return false;
+        }
+
+        ShiftSubtree(Window, new Point(Bounds.X - AllocatedBounds.X, Bounds.Y - AllocatedBounds.Y));
+        return true;
+    }
+
+    //  Exact types: a subclass may arrange its content from its absolute position.
+    private static bool IsShiftSafe(Type Type)
+        => Type == typeof(Containers.MGStackPanel) || Type == typeof(Containers.MGDockPanel) || Type == typeof(Containers.Grids.MGGrid)
+           || Type == typeof(MGBorder) || Type == typeof(MGTextBlock) || Type == typeof(MGImage) || Type == typeof(MGRectangle)
+           || Type == typeof(MGSpacer) || Type == typeof(MGSeparator) || Type == typeof(MGContentPresenter)
+           || Type == typeof(MGTreeViewItem) || MGTreeViewItem.IsExpanderButtonType(Type);
+
+    //  IsArranged is false below an element that shows nothing: a full pass does not reach its content, which can then be left invalid.
+    private bool CanShiftSubtree(bool IsArranged)
+    {
+        if (!IsShiftSafe(GetType()) || _layoutTransition != null || (IsArranged && !IsLayoutValid))
+        {
+            return false;
+        }
+
+        if (OnLayoutUpdated is { } Handler && !(Handler.HasSingleTarget && ReferenceEquals(Handler.Target, this)))
+        {
+            return false;
+        }
+
+        var IsContentArranged = IsArranged && LayoutBounds != Rectangle.Empty;
+        var Children = GetVisualTreeChildren(true, true);
+        for (var i = 0; i < Children.Count; i++)
+        {
+            if (!Children[i].CanShiftSubtree(IsContentArranged))
+            {
+                return false;
+            }
+        }
+
+        foreach (var Component in Components)
+        {
+            if (!Component.BaseElement.CanShiftSubtree(IsContentArranged))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void ShiftSubtree(MGWindow Window, Point Offset)
+    {
+        OnWindowMoved(Window, Offset);
+
+        var Children = GetVisualTreeChildren(true, true);
+        for (var i = 0; i < Children.Count; i++)
+        {
+            Children[i].ShiftSubtree(Window, Offset);
+        }
+
+        foreach (var Component in Components)
+        {
+            Component.BaseElement.ShiftSubtree(Window, Offset);
+        }
+    }
+    #endregion Layout Shift
 
 
     private Rectangle _actualLayoutBounds;
@@ -5746,9 +5834,13 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
         }
     }
 
+    /// <summary>How many times this element was arranged. A shift of an already laid out element does not count.</summary>
+    internal int LayoutPassCount { get; private set; }
+
     internal protected void UpdateLayout(Rectangle Bounds)
     {
         using var performanceScope = UIPerformanceProbe.BeginElementLayout(this);
+        LayoutPassCount++;
 
         //  ADR-0011 decision 5: while nobody on this desktop has opted into a layout transition, this is the only added cost of this method.
         var Desktop = SelfOrParentWindow?.Desktop;
