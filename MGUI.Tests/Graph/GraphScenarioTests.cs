@@ -102,7 +102,7 @@ public class GraphScenarioTests
     [Fact]
     public void Scenario_MinimalThemeAndTemplateAttachRequiredGraphParts()
     {
-        MGResources resources = new(new MGTheme("Arial"));
+        MGResources resources = new(new MGTheme("Sans"));
 
         MGControlTemplateCatalog.RegisterDefaults(resources);
 

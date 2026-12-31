@@ -8,7 +8,7 @@ public class ThemeScopeInvalidationTests
     [Fact]
     public void Child_Scope_Inherits_Default_Theme_Change_From_Parent()
     {
-        MGTheme theme1 = new("Arial");
+        MGTheme theme1 = new("Sans");
         MGTheme theme2 = new("Consolas");
         MGResources desktop = new(theme1);
         MGResources subtree = new(desktop, UIResourceScope.Subtree);
@@ -32,7 +32,7 @@ public class ThemeScopeInvalidationTests
     [Fact]
     public void Local_Default_Theme_Override_Blocks_Parent_Theme_Propagation()
     {
-        MGTheme theme1 = new("Arial");
+        MGTheme theme1 = new("Sans");
         MGTheme theme2 = new("Consolas");
         MGTheme theme3 = new("Tahoma");
         MGResources desktop = new(theme1);
@@ -53,7 +53,7 @@ public class ThemeScopeInvalidationTests
     [Fact]
     public void Clearing_Local_Default_Theme_Override_Falls_Back_To_Parent_And_Raises_Event()
     {
-        MGTheme theme1 = new("Arial");
+        MGTheme theme1 = new("Sans");
         MGTheme theme2 = new("Consolas");
         MGTheme theme3 = new("Tahoma");
         MGResources desktop = new(theme1)

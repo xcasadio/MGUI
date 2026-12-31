@@ -59,7 +59,7 @@ public class AssetProviderTests
     public void MGResources_CanBeConstructedWithMockableAssetProvider()
     {
         FakeAssetProvider assetProvider = new();
-        MGTheme theme = new("Arial");
+        MGTheme theme = new("Sans");
 
         MGResources resources = new(theme, assetProvider);
 

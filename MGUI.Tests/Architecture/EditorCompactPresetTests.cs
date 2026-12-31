@@ -35,10 +35,10 @@ public class EditorCompactPresetTests
     [Fact]
     public void The_Preset_Is_A_Declarative_Theme_Based_On_Dark()
     {
-        MGResources resources = new(MGTheme.CreateEmpty("Arial"));
+        MGResources resources = new(MGTheme.CreateEmpty("Sans"));
         IReadOnlyDictionary<string, MGTheme> themes = resources.LoadThemesFromXaml(XamlDocumentSource.FromFile(PresetPath));
         MGTheme compact = Assert.Single(themes, pair => pair.Key == "EditorCompact").Value;
-        MGTheme dark = new(MGTheme.BuiltInTheme.Dark, "Arial");
+        MGTheme dark = new(MGTheme.BuiltInTheme.Dark, "Sans");
 
         Assert.Equal(10, compact.FontSettings.DefaultFontSize);
         Assert.True(compact.FontSettings.DefaultFontSize < dark.FontSettings.DefaultFontSize);

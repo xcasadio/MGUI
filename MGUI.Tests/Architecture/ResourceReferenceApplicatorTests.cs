@@ -15,7 +15,7 @@ public class ResourceReferenceApplicatorTests
     [Fact]
     public void Static_Resource_Is_Applied_Once()
     {
-        MGResources resources = new(new MGTheme("Arial"));
+        MGResources resources = new(new MGTheme("Sans"));
         resources.AddStaticResource("Accent", 5);
 
         TestTarget target = new();
@@ -32,7 +32,7 @@ public class ResourceReferenceApplicatorTests
     [Fact]
     public void Dynamic_Resource_Reapplies_On_Override_And_Fallback_Changes()
     {
-        MGResources desktop = new(new MGTheme("Arial"));
+        MGResources desktop = new(new MGTheme("Sans"));
         desktop.AddStaticResource("Accent", 5);
 
         MGResources subtree = new(desktop, UIResourceScope.Subtree);
@@ -55,7 +55,7 @@ public class ResourceReferenceApplicatorTests
     [Fact]
     public void Dynamic_Resource_Can_Update_Nested_Target_Path()
     {
-        MGResources resources = new(new MGTheme("Arial"));
+        MGResources resources = new(new MGTheme("Sans"));
         resources.AddStaticResource("Accent", 5);
 
         TestTarget target = new();
@@ -191,7 +191,7 @@ public class ResourceReferenceApplicatorTests
     [Fact]
     public void MGResources_ForwardsStaticResourceLookupChanged_FromParent_AndStopsWhenReparented()
     {
-        MGResources root = new(new MGTheme("Arial"));
+        MGResources root = new(new MGTheme("Sans"));
         MGResources child = new(root, UIResourceScope.Subtree);
 
         int callCount = 0;

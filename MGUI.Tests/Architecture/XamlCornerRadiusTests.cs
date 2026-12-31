@@ -47,7 +47,7 @@ public class XamlCornerRadiusTests
         content.Children.Add(contentBorder);
         window.Content = content;
 
-        MGResources resources = new(new MGTheme("Arial"));
+        MGResources resources = new(new MGTheme("Sans"));
         typeof(Element)
             .GetMethod("ProcessStyles", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(MGResources) }, null)!
             .Invoke(window, new object[] { resources });

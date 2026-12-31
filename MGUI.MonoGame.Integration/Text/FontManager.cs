@@ -37,7 +37,7 @@ namespace MGUI.Shared.Text
         public FontManager(ContentManager Content, string DefaultFontFamily)
         {
             this.DefaultFontFamily = DefaultFontFamily;
-            List<string> BuiltInFontFamilyNames = new() { "Arial" };
+            List<string> BuiltInFontFamilyNames = new() { "Sans" };
             _FontsByFamily = BuiltInFontFamilyNames.Select(x => new FontSet(Content, x)).ToDictionary(x => x.Name);
         }
 

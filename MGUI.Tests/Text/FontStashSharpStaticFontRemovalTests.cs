@@ -23,13 +23,13 @@ public class FontStashSharpStaticFontRemovalTests
 
     private static FontStashSharpTextEngine CreateEngine(out SpriteFontBase staticFont)
     {
-        string ttfPath = Path.Combine(AppContext.BaseDirectory, "Fonts", "arial.ttf");
+        string ttfPath = Path.Combine(AppContext.BaseDirectory, "Fonts", "LiberationSans-Regular.ttf");
         byte[] ttfData = File.ReadAllBytes(ttfPath);
 
         var engine = new FontStashSharpTextEngine();
         var fontSystem = new FontSystem();
         fontSystem.AddFont(ttfData);
-        engine.AddFontSystem("Arial", CustomFontStyles.Normal, fontSystem, ttfData);
+        engine.AddFontSystem("Sans", CustomFontStyles.Normal, fontSystem, ttfData);
 
         staticFont = fontSystem.GetFont(40);
         return engine;
