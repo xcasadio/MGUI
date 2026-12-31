@@ -14,7 +14,7 @@ namespace MGUI.Core.UI;
 /// </summary>
 public class MGTreeViewItem : MGSingleContentHost
 {
-    internal sealed class TreeViewExpanderToggleButton : MGToggleButton
+    private sealed class TreeViewExpanderToggleButton : MGToggleButton
     {
         public TreeViewExpanderToggleButton(MGWindow window, bool isChecked)
             : base(window, isChecked)
@@ -203,7 +203,7 @@ public class MGTreeViewItem : MGSingleContentHost
     public event EventHandler Collapsed;
 
     private MGBorder IndentationBorder { get; set; }
-    internal TreeViewExpanderToggleButton ExpanderButton { get; private set; }
+    private TreeViewExpanderToggleButton ExpanderButton { get; set; }
     private MGBorder HeaderContainer { get; set; }
     internal MGStackPanel ChildrenPanel { get; private set; }
     private MGDockPanel HeaderPanel { get; set; }

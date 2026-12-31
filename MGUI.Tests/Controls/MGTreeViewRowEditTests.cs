@@ -193,14 +193,15 @@ public class MGTreeViewRowEditTests
         MGTreeViewItem parent = harness.Item("P");
         harness.TreeView.AddItem(parent);
         harness.Show();
-        Assert.Equal(Visibility.Hidden, parent.ExpanderButton.Visibility);
+        MGToggleButton triangle = parent.TraverseVisualTree<MGToggleButton>().First();
+        Assert.Equal(Visibility.Hidden, triangle.Visibility);
         MGTreeViewItem child = harness.Item("C");
 
         parent.InsertItem(0, child);
-        Assert.Equal(Visibility.Visible, parent.ExpanderButton.Visibility);
+        Assert.Equal(Visibility.Visible, triangle.Visibility);
 
         parent.RemoveItem(child);
-        Assert.Equal(Visibility.Hidden, parent.ExpanderButton.Visibility);
+        Assert.Equal(Visibility.Hidden, triangle.Visibility);
     }
 
     private sealed class Harness
