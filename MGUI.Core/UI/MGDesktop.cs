@@ -846,7 +846,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
             ShowFocusWhileNavigating(actionEvent.Context.Source != InputActionSource.Mouse);
         }
 
-        var handled = NavigationService.TryDispatchNavigationAction(navigationAction, GetNavigationFocusSource(actionEvent.Context.Source), actionEvent.Context.Key);
+        var handled = NavigationService.TryDispatchNavigationAction(navigationAction, GetNavigationFocusSource(actionEvent.Context.Source), actionEvent.Context.Key, actionEvent.Context.IsRepeat);
         ApplyQueuedFocusChange();
         return handled;
     }

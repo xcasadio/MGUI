@@ -20,6 +20,9 @@ public class FocusMarkTests
     private static readonly GamePadState HoldingA = new(Vector2.Zero, Vector2.Zero, 0f, 0f, Buttons.A);
     private static readonly Point Nowhere = new(700, 500);
 
+    /// <summary>1.6 seconds, well past the first repeat of a held gamepad button.</summary>
+    private const int HeldFrames = 100;
+
     private readonly GraphTestRuntime _runtime = new(new Rectangle(0, 0, 800, 600));
     private readonly MGDesktop _desktop;
     private readonly MGWindow _window;
@@ -295,6 +298,113 @@ public class FocusMarkTests
 
         PressMapped(key, InputAction.Submit);
         Assert.Equal(1, clicks());
+    }
+
+    /// <summary>The press that gives the focus does nothing more while it is held: a gamepad button repeats after 350 ms.</summary>
+    [Fact]
+    public void AConfirmHeldOnTheGamepad_ThatGaveTheFocus_DoesNotRunTheButton_UntilItIsPressedAgain()
+    {
+        var clicks = CountClicks(_first);
+
+        HoldOnTheGamepad(HoldingA);
+        AssertOnlyMarked(_first);
+        Assert.Equal(0, clicks());
+
+        PressOnTheGamepad(NoButton);
+        PressOnTheGamepad(HoldingA);
+        Assert.Equal(1, clicks());
+    }
+
+    [Fact]
+    public void ADirectionHeldOnTheGamepad_ThatGaveTheFocus_DoesNotMoveIt_UntilItIsPressedAgain()
+    {
+        HoldOnTheGamepad(HoldingDown);
+        AssertOnlyMarked(_first);
+
+        PressOnTheGamepad(NoButton);
+        PressOnTheGamepad(HoldingDown);
+        AssertOnlyMarked(_second);
+    }
+
+    /// <summary>Another button is another press, even while the one that gave the focus is still down.</summary>
+    [Fact]
+    public void AnotherButton_ActsWhileTheOneThatGaveTheFocusIsHeld()
+    {
+        var clicks = CountClicks(_first);
+        HoldOnTheGamepad(HoldingDown);
+
+        HoldOnTheGamepad(new GamePadState(Vector2.Zero, Vector2.Zero, 0f, 0f, Buttons.DPadDown | Buttons.A), 1);
+
+        Assert.Equal(1, clicks());
+        AssertOnlyMarked(_first);
+    }
+
+    [Fact]
+    public void AConfirmHeldOnTheGamepad_OnAButtonAlreadyMarked_KeepsRepeating()
+    {
+        FocusFirst();
+        var clicks = CountClicks(_first);
+
+        HoldOnTheGamepad(HoldingA);
+
+        Assert.True(clicks() > 1);
+    }
+
+    [Theory]
+    [InlineData(Keys.Enter)]
+    [InlineData(Keys.Space)]
+    [InlineData(Keys.Down)]
+    [InlineData(Keys.Tab)]
+    public void AKeyHeld_ThatGaveTheFocus_DoesNothingMore(Keys key)
+    {
+        var clicks = CountClicks(_first);
+
+        for (var i = 0; i < HeldFrames; i++)
+        {
+            Frame(key);
+        }
+
+        AssertOnlyMarked(_first);
+        Assert.Equal(0, clicks());
+    }
+
+    /// <summary>An application that maps its own keys sends their repeats itself.</summary>
+    [Theory]
+    [InlineData(Keys.J, InputAction.NavigateDown)]
+    [InlineData(Keys.F8, InputAction.NavigateDown)]
+    [InlineData(Keys.J, InputAction.Submit)]
+    [InlineData(Keys.F8, InputAction.Submit)]
+    public void TheRepeatsOfAMappedPress_ThatGaveTheFocus_DoNothing_UntilItIsPressedAgain(Keys key, InputAction action)
+    {
+        _desktop.UseRawNavigationInput = false;
+        var clicks = CountClicks(_first);
+
+        PressMapped(key, action);
+        RepeatMapped(key, action);
+        RepeatMapped(key, action);
+        AssertOnlyMarked(_first);
+        Assert.Equal(0, clicks());
+
+        PressMapped(key, action);
+        if (action == InputAction.Submit)
+        {
+            Assert.Equal(1, clicks());
+        }
+        else
+        {
+            AssertOnlyMarked(_second);
+        }
+    }
+
+    [Fact]
+    public void TheRepeatOfAMappedDirection_MovesAFocusItDidNotGive()
+    {
+        _desktop.UseRawNavigationInput = false;
+        FocusFirst();
+
+        RepeatMapped(Keys.J, InputAction.NavigateDown);
+
+        AssertOnlyMarked(_second);
     }
 
     /// <summary>A default choice has the focus from the start: one press is enough, even when the player only used the mouse before.</summary>
@@ -605,15 +715,29 @@ public class FocusMarkTests
         return () => clicks;
     }
 
-    private void PressMapped(Keys key, InputAction action)
+    private void PressMapped(Keys key, InputAction action) => SendMapped(key, action, isRepeat: false);
+
+    private void RepeatMapped(Keys key, InputAction action) => SendMapped(key, action, isRepeat: true);
+
+    private void SendMapped(Keys key, InputAction action, bool isRepeat)
     {
         Frame(key);
-        InputActionContext context = new(InputActionSource.Keyboard, InputActionPhase.Pressed, TimeSpan.FromMilliseconds(_elapsedMs), false, key);
+        InputActionContext context = new(InputActionSource.Keyboard, isRepeat ? InputActionPhase.Repeated : InputActionPhase.Pressed,
+            TimeSpan.FromMilliseconds(_elapsedMs), isRepeat, key);
         _desktop.TryHandleInputAction(new InputActionEvent(action, context));
         Frame();
     }
 
     private void PressDownOnTheGamepad() => PressOnTheGamepad(HoldingDown);
+
+    private void HoldOnTheGamepad(GamePadState held, int frames = HeldFrames)
+    {
+        _desktop.InputTracker.GamePad.StateOverride = held;
+        for (var i = 0; i < frames; i++)
+        {
+            Frame();
+        }
+    }
 
     private void PressOnTheGamepad(GamePadState held)
     {

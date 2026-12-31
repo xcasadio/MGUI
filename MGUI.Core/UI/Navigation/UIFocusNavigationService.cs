@@ -304,18 +304,20 @@ public class UIFocusNavigationService
     /// keyboard path (<see cref="TryDispatchNavigationAction(BaseKeyPressedEventArgs)"/>) before dispatching,
     /// so a key that a focused <see cref="MGTextBox"/> reserves for editing (e.g. arrow keys, Tab when
     /// <c>AcceptsTab</c>) is never reinterpreted as navigation on either path.</summary>
-    internal bool TryDispatchNavigationAction(UINavigationAction action, KeyboardFocusSource source, Keys? key)
-        => TryDispatchNavigationAction(action, source, key, out _);
-
-    internal bool TryDispatchNavigationAction(UINavigationAction action, KeyboardFocusSource source, Keys? key, out IKeyboardHandlerHost handledBy)
+    /// <param name="isRepeat">True for the repeat of a press that is still held.</param>
+    internal bool TryDispatchNavigationAction(UINavigationAction action, KeyboardFocusSource source, Keys? key, bool isRepeat = false)
     {
         if (ShouldPreserveTextEntryKey(key))
         {
-            handledBy = null;
             return false;
         }
 
-        return TryDispatchNavigationAction(action, source, out handledBy);
+        if (IsRepeatOfAPressThatGaveTheFocus(PressedActionsThatGaveTheFocus, action, action, isRepeat))
+        {
+            return TryConsumeRepeat();
+        }
+
+        return TryDispatchNavigationAction(action, source, out _);
     }
 
     internal bool TryDispatchNavigationAction(UINavigationAction action, KeyboardFocusSource source, out IKeyboardHandlerHost handledBy)
@@ -361,6 +363,12 @@ public class UIFocusNavigationService
                 continue;
             }
 
+            if (IsRepeatOfAPressThatGaveTheFocus(PressedButtonsThatGaveTheFocus, button, action, !Desktop.InputTracker.GamePad.WasPressed(button)))
+            {
+                handledAny |= TryConsumeRepeat();
+                continue;
+            }
+
             if (HasPressOnlyGivenTheFocus(action) || TryBringFocusBackIntoView(action))
             {
                 Desktop.HasHandledNavigationInput = true;
@@ -401,9 +409,48 @@ public class UIFocusNavigationService
     /// <summary>True when the focus has just been given for the press that asks for this move or this confirm: the press ends there, as in
     /// <see cref="NavigateTo(NavigationDirection)"/> with nothing focused. It neither moves nor runs a choice the player has not seen (ADR-0062).</summary>
     private bool HasPressOnlyGivenTheFocus(UINavigationAction action)
-        => AutoFocusedElement != null && AutoFocusedElement == Desktop.FocusedKeyboardHandler
-           && action is UINavigationAction.MoveNext or UINavigationAction.MovePrevious or UINavigationAction.MoveUp or UINavigationAction.MoveDown
-               or UINavigationAction.MoveLeft or UINavigationAction.MoveRight or UINavigationAction.Submit;
+        => AutoFocusedElement != null && AutoFocusedElement == Desktop.FocusedKeyboardHandler && IsMoveOrConfirm(action);
+
+    private static bool IsMoveOrConfirm(UINavigationAction action)
+        => action is UINavigationAction.MoveNext or UINavigationAction.MovePrevious or UINavigationAction.MoveUp or UINavigationAction.MoveDown
+            or UINavigationAction.MoveLeft or UINavigationAction.MoveRight or UINavigationAction.Submit;
+
+    /// <summary>The gamepad buttons, and the actions an application sends, whose last press found nothing focused.</summary>
+    private readonly HashSet<GamePadButton> PressedButtonsThatGaveTheFocus = new();
+    private readonly HashSet<UINavigationAction> PressedActionsThatGaveTheFocus = new();
+
+    /// <summary>True for the repeats of a move or a confirm whose press found nothing focused: a button held a little long neither runs nor leaves the
+    /// element that press marked, until it is pressed again (ADR-0062). A press is only remembered here.</summary>
+    private bool IsRepeatOfAPressThatGaveTheFocus<T>(HashSet<T> presses, T press, UINavigationAction action, bool isRepeat)
+    {
+        if (isRepeat)
+        {
+            return presses.Contains(press);
+        }
+
+        if (IsMoveOrConfirm(action) && (Desktop.FocusedKeyboardHandler == null || Desktop.FocusedKeyboardHandler == AutoFocusedElement))
+        {
+            presses.Add(press);
+        }
+        else
+        {
+            presses.Remove(press);
+        }
+
+        return false;
+    }
+
+    /// <summary>A repeat that does nothing is still for the interface, once an element has the focus.</summary>
+    private bool TryConsumeRepeat()
+    {
+        if (Desktop.FocusedKeyboardHandler == null)
+        {
+            return false;
+        }
+
+        Desktop.HasHandledNavigationInput = true;
+        return true;
+    }
 
     private MGElement QueueAutoFocus(bool preferWindowDefault)
     {
