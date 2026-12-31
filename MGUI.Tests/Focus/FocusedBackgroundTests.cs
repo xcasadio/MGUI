@@ -182,6 +182,63 @@ public class FocusedBackgroundTests
         Assert.Equal(Color.Orange, Drawn(button));
     }
 
+    private const string FromAResource = "{DynamicResource Mark}";
+    private const string FromABinding = "{data:MGBinding Path=Mark}";
+
+    [Theory]
+    [InlineData(FromAResource)]
+    [InlineData(FromABinding)]
+    public void AStyleRefresh_KeepsAResourceOrABinding_WhenAStyleGivesTheBackground(string mark)
+    {
+        _desktop.Resources.AddStaticResource("Mark", new MGSolidFillBrush(Color.Orange));
+        _desktop.Resources.AddImplicitStyle(Style(("Background", "Green")));
+        var button = Load("<Button Name='B' FocusedBackground='" + mark + "' />", new Model());
+        AssertBrushes(button, Color.Green, Color.Orange);
+
+        button.SelfOrParentWindow.RefreshStyles();
+        AssertBrushes(button, Color.Green, Color.Orange);
+
+        _desktop.Resources.RemoveImplicitStyle(MGElementType.Button);
+        _desktop.Resources.AddImplicitStyle(Style(("Background", "Blue")));
+        button.SelfOrParentWindow.RefreshStyles();
+        AssertBrushes(button, Color.Blue, Color.Orange);
+    }
+
+    [Theory]
+    [InlineData(FromAResource)]
+    [InlineData(FromABinding)]
+    public void AStyleThatNoLongerSetsIt_GivesTheFocusBackToTheResourceOrTheBinding(string mark)
+    {
+        _desktop.Resources.AddStaticResource("Mark", new MGSolidFillBrush(Color.Orange));
+        _desktop.Resources.AddImplicitStyle(Style(("FocusedBackground", "Yellow")));
+        var button = Load("<Button Name='B' Background='Red' FocusedBackground='" + mark + "' />", new Model());
+
+        _desktop.Resources.RemoveImplicitStyle(MGElementType.Button);
+        button.SelfOrParentWindow.RefreshStyles();
+
+        AssertBrushes(button, Color.Red, Color.Orange);
+    }
+
+    [Fact]
+    public void AStyleRefresh_BeforeTheResourceExists_LeavesItsPlace()
+    {
+        _desktop.Resources.AddImplicitStyle(Style(("Background", "Green")));
+        _desktop.Resources.AddStaticResource("Mark", new MGSolidFillBrush(Color.Orange));
+        var button = Load("<Button Name='B' FocusedBackground='{DynamicResource Mark}' />");
+        _desktop.Resources.RemoveStaticResource("Mark");
+        button.SelfOrParentWindow.RefreshStyles();
+
+        _desktop.Resources.AddStaticResource("Mark", new MGSolidFillBrush(Color.Yellow));
+
+        AssertBrushes(button, Color.Green, Color.Yellow);
+    }
+
+    private static void AssertBrushes(MGButton button, Color normal, Color focused)
+    {
+        Assert.Equal(normal, Assert.IsType<MGSolidFillBrush>(button.BackgroundBrush.NormalValue).Color);
+        Assert.Equal(focused, Assert.IsType<MGSolidFillBrush>(button.BackgroundBrush.FocusedValue).Color);
+    }
+
     private static XamlStyle Style(params (string Property, string Value)[] setters)
         => new() { TargetType = MGElementType.Button, Setters = setters.Select(x => new XamlSetter { Property = x.Property, Value = x.Value }).ToList() };
 

@@ -1197,8 +1197,10 @@ public abstract class Element : XAMLBindableBase
     }
 
     /// <summary>True when an attribute, a style, a binding or a resource gives <see cref="FocusedBackground"/>, which <see cref="Background"/> then leaves alone.</summary>
-    private bool SetsFocusedBackground => FocusedBackground != null
-        || Bindings.Any(x => x.TargetPath == nameof(FocusedBackground)) || ResourceReferences.Any(x => x.TargetPath == nameof(FocusedBackground));
+    private bool SetsFocusedBackground => FocusedBackground != null || HasFocusedBackgroundReference;
+
+    private bool HasFocusedBackgroundReference
+        => Bindings.Any(x => x.TargetPath == nameof(FocusedBackground)) || ResourceReferences.Any(x => x.TargetPath == nameof(FocusedBackground));
 
     protected void ApplyBackground(MGElement Element)
     {
@@ -1479,7 +1481,7 @@ public abstract class Element : XAMLBindableBase
             ? new HashSet<string>(VisualStates.Select(x => x.Name), StringComparer.OrdinalIgnoreCase)
             : null;
         StyleScope = new ElementStyleScope(GetType(), ElementType, StyleNames, IsStyleable, UsesResourceStyles, InlineStyles,
-            ModifiedPropertyNames.Count > 0 ? ModifiedPropertyNames : null, OwnTransitionPaths, OwnVisualStateNames);
+            ModifiedPropertyNames.Count > 0 ? ModifiedPropertyNames : null, OwnTransitionPaths, OwnVisualStateNames, HasFocusedBackgroundReference);
 
         //  Recursively process all children
         foreach (var Child in GetChildren())

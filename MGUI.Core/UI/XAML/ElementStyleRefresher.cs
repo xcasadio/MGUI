@@ -59,7 +59,18 @@ internal static class ElementStyleRefresher
         OnElement(nameof(Element.MinHeight), LayoutInvalidation, UIPilotProperty.MinHeight, UIValueSlot.Whole,
             (element, value, source) => element.SetMinHeight((int)value, source)),
         new(nameof(Element.Background), UIInvalidationKind.Draw, (_, _) => true,
-            (_, element, value, source) => Element.ApplyExplicitBackground(element, ((FillBrush)value).ToFillBrush(element.GetDesktop(), element), source),
+            (scope, element, value, source) =>
+            {
+                var Brush = ((FillBrush)value).ToFillBrush(element.GetDesktop(), element);
+                if (scope.HasFocusedBackgroundReference)
+                {
+                    element.SetBackgroundSlot(UIValueSlot.Normal, Brush, source);
+                }
+                else
+                {
+                    Element.ApplyExplicitBackground(element, Brush, source);
+                }
+            },
             (_, element) => new[] { (element, UIPilotProperty.Background, UIValueSlot.Normal), (element, UIPilotProperty.Background, UIValueSlot.Focused) }),
         OnElement(nameof(Element.DisabledBackground), UIInvalidationKind.Draw, UIPilotProperty.Background, UIValueSlot.Disabled,
             (element, value, source) => element.SetBackgroundSlot(UIValueSlot.Disabled, ((FillBrush)value).ToFillBrush(element.GetDesktop(), element), source)),
@@ -308,7 +319,7 @@ internal static class ElementStyleRefresher
 
         if (RefreshesFocusedBackground)
         {
-            RefreshBackgroundOverFocus(Element, StyledProperties?.Contains(nameof(XAML.Element.FocusedBackground)) == true);
+            RefreshBackgroundOverFocus(Element, Scope, StyledProperties?.Contains(nameof(XAML.Element.FocusedBackground)) == true);
         }
 
         Element.RefreshedStyleProperties = StyledProperties ?? NoProperties;
@@ -322,7 +333,7 @@ internal static class ElementStyleRefresher
 
     /// <summary>The <c>Background</c> attribute of an element covers the focused slot only when nothing sets a <c>FocusedBackground</c>, as at parse time
     /// (<see cref="XAML.Element.ApplyBackground"/>).</summary>
-    private static void RefreshBackgroundOverFocus(MGElement Element, bool IsFocusedBackgroundStyled)
+    private static void RefreshBackgroundOverFocus(MGElement Element, ElementStyleScope Scope, bool IsFocusedBackgroundStyled)
     {
         const UIValueSourceKind Local = UIValueSourceKind.LocalValue;
         if (!Element.TryGetResolvedContribution(UIPilotProperty.Background, UIValueSlot.Normal, Local, out UIResolvedValue<IFillBrush> Normal)
@@ -336,8 +347,7 @@ internal static class ElementStyleRefresher
         {
             Element.ClearPilotSource(UIPilotProperty.Background, UIValueSlot.Focused, Local);
         }
-        else if (!IsFocusedBackgroundStyled && !HasFocused
-                 && !Element.TryGetResolvedContribution(UIPilotProperty.Background, UIValueSlot.Focused, UIValueSourceKind.LocalBinding, out UIResolvedValue<IFillBrush> _))
+        else if (!IsFocusedBackgroundStyled && !HasFocused && !Scope.HasFocusedBackgroundReference)
         {
             Element.SetBackgroundSlot(UIValueSlot.Focused, Normal.Value.Copy(), Normal.Source);
         }
