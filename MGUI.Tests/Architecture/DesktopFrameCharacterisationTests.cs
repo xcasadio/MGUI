@@ -239,8 +239,14 @@ public class DesktopFrameCharacterisationTests
         //  that is the only difference, on the lines of the button.
         List<string> withoutTheFocusMark = lines
             .Select(line => line.Replace("Primary = Focused", "Primary = Normal").Replace("IsFocused = True", "IsFocused = False")).ToList();
-        Assert.Equal(39, lines.Zip(withoutTheFocusMark).Count(pair => pair.First != pair.Second));
         FrozenJournal.Assert("mouse scenario with focus", 151, "7FAD4FBC3C5C75D3", withoutTheFocusMark);
+
+        //  Which lines: the three that give the state of the button, in each of the 13 frames, and nothing before "button=" on the line that also gives the window's.
+        List<(string With, string Without)> changed = lines.Zip(withoutTheFocusMark).Where(pair => pair.First != pair.Second).ToList();
+        Assert.Equal(Enumerable.Range(0, 13).SelectMany(frame => new[] { $"f{frame} Btn.begin", $"f{frame} Btn.end", $"f{frame} after" }),
+            changed.Select(pair => string.Join(' ', pair.With.Split(' ').Take(2))));
+        Assert.All(changed.Where(pair => pair.With.Contains(" after ")), pair => Assert.Equal(pair.Without.Split(" button=")[0], pair.With.Split(" button=")[0]));
+        FrozenJournal.Assert("mouse scenario with focus, as it is now", 151, "125952B5510881C1", lines);
     }
 
     //  ---- Update: nested windows -------------------------------------------------------------------------------------------------------
