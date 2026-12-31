@@ -16,12 +16,15 @@ that already moves a window translates the bounds of its elements without arrang
 `MGStackPanel` shifts a child, and its content, instead of arranging it when the child keeps its size and only its position changes
 (`MGElement.TryShiftLayout`), and only when the shift is proven to give the rectangles of a computation from scratch:
 
-- every element of the subtree is of one of the listed exact types (`MGStackPanel`, `MGDockPanel`, `MGGrid`, `MGBorder`, `MGTextBlock`,
-  `MGImage`, `MGRectangle`, `MGSpacer`, `MGSeparator`, `MGContentPresenter`, `MGTreeViewItem` and its triangle button), so that a subclass
+- every element of the subtree is of one of the listed exact types (`MGStackPanel`, `MGDockPanel`, `MGBorder`, `MGTextBlock`, `MGImage`,
+  `MGRectangle`, `MGSpacer`, `MGSeparator`, `MGContentPresenter`, `MGTreeViewItem` and its triangle button), so that a subclass
   or a kind of element that keeps absolute positions is arranged;
 - every element that a full pass would reach is valid;
 - the desktop uses no layout transition (ADR-0011);
 - no element of the subtree has a subscriber of `OnLayoutUpdated` other than itself.
+
+`MGGrid` is not listed: the widths of its columns follow the measurements made by each arrangement, so a shifted grid could keep widths
+that a computation from scratch does not give (found by random trees, seed 181 of `StackPanelShiftRandomTests`).
 
 Every other case is arranged in full, as before. A shift does not raise `OnLayoutUpdated`, like a window move; `OnLayoutBoundsChanged` is
 raised. A translated rectangle that is empty stays empty, for a shift as for a window move.
@@ -30,7 +33,7 @@ raised. A translated rectangle that is empty stays empty, for a shift as for a w
 
 ## Consequences
 
-- Removing or inserting a row costs a translation of the following rows.
+- Removing or inserting a row in a scrolled tree costs a translation of the following rows and a walk of each to check its kinds.
 - A new kind of element inside rows is arranged in full until it is added to the list, with a test that compares it to a computation from
   scratch (`MGUI.Tests/Architecture/StackPanelShiftTests`).
 - A shift walks the subtree of each shifted child twice (check, then translation).

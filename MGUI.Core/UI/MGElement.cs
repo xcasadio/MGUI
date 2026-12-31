@@ -3854,9 +3854,10 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
         return true;
     }
 
-    //  Exact types: a subclass may arrange its content from its absolute position.
+    //  Exact types: a subclass may arrange its content from its absolute position. Not a grid: the widths of its columns follow the
+    //  measurements of each arrangement, which a translation does not make.
     private static bool IsShiftSafe(Type Type)
-        => Type == typeof(Containers.MGStackPanel) || Type == typeof(Containers.MGDockPanel) || Type == typeof(Containers.Grids.MGGrid)
+        => Type == typeof(Containers.MGStackPanel) || Type == typeof(Containers.MGDockPanel)
            || Type == typeof(MGBorder) || Type == typeof(MGTextBlock) || Type == typeof(MGImage) || Type == typeof(MGRectangle)
            || Type == typeof(MGSpacer) || Type == typeof(MGSeparator) || Type == typeof(MGContentPresenter)
            || Type == typeof(MGTreeViewItem) || MGTreeViewItem.IsExpanderButtonType(Type);

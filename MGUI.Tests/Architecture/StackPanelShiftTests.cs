@@ -97,14 +97,18 @@ public class StackPanelShiftTests
         stack.TryAddChild(new MGSpacer(harness.Window, 10, 8));
         stack.TryAddChild(new MGSeparator(harness.Window, Orientation.Horizontal));
         harness.Settle();
+        MGElement last = stack.Children[^1];
         int top = grid.LayoutBounds.Top;
         int gridPasses = grid.LayoutPassCount;
+        int lastPasses = last.LayoutPassCount;
 
         stack.TryRemoveChild(first);
         harness.Settle();
 
         Assert.True(grid.LayoutBounds.Top < top);
-        Assert.Equal(gridPasses, grid.LayoutPassCount);
+        //  A grid is arranged in full, the others are shifted.
+        Assert.True(grid.LayoutPassCount > gridPasses);
+        Assert.Equal(lastPasses, last.LayoutPassCount);
         harness.AssertSameAsFromScratch();
     }
 
