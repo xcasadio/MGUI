@@ -847,8 +847,24 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
         NotifyItemSelected(null);
     }
 
+    //  A row asked into view before the frame that places it: applied by the next update that finds the rows laid out.
+    private MGTreeViewItem _PendingScrollItem;
+
+    public override void UpdateSelf(ElementUpdateArgs UA)
+    {
+        base.UpdateSelf(UA);
+
+        if (_PendingScrollItem != null && ScrollViewer.Content?.IsLayoutValid == true)
+        {
+            var Item = _PendingScrollItem;
+            _PendingScrollItem = null;
+            ScrollToPlacedItem(Item);
+        }
+    }
+
     /// <summary>
-    /// Scrolls the tree view to make the specified item visible.
+    /// Scrolls the tree view to make the specified item visible. A row already in view does not move it. When rows changed since the last
+    /// layout, the view scrolls after the next one.
     /// </summary>
     /// <param name="item">The item to scroll into view.</param>
     public void ScrollIntoView(MGTreeViewItem item)
@@ -858,18 +874,31 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
             return;
         }
 
+        if (ScrollViewer.Content?.IsLayoutValid != true || !item.IsLayoutValid)
+        {
+            _PendingScrollItem = item;
+            return;
+        }
+
+        _PendingScrollItem = null;
+        ScrollToPlacedItem(item);
+    }
+
+    private void ScrollToPlacedItem(MGTreeViewItem item)
+    {
         if (ScrollViewer.MaxVerticalOffset <= 0)
         {
             return;
         }
 
+        //  Offsets are measured from the top of the content, the rectangles of the rows from the top of the window.
         var pendingOffset = ScrollViewer.PendingVerticalOffset;
         var bounds = item.LayoutBounds;
-        float itemTop = bounds.Y;
-        float itemBottom = bounds.Bottom;
         float contentTop = ScrollViewer.Content?.LayoutBounds.Top ?? 0;
-        var viewportTop = contentTop + pendingOffset;
+        float itemTop = bounds.Y - contentTop;
+        float itemBottom = bounds.Bottom - contentTop;
         float viewportHeight = ScrollViewer.ContentViewport.Height;
+        var viewportTop = pendingOffset;
         var viewportBottom = viewportTop + viewportHeight;
         var invalidBounds = bounds.Height <= 0;
         var newOffset = viewportTop;
