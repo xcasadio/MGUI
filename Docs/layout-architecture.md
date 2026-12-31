@@ -119,6 +119,19 @@ Tests du resolveur et des anchors : `MGUI.Tests/Architecture/ResponsiveMetricsRe
 
 Une fenetre n'est mise en page que dans son update. Un hote qui change des elements apres `MGDesktop.Update()` (un ecran de jeu qui pose ses elements depuis son etat a chaque image) appelle `MGDesktop.ValidateLayout()` avant `MGDesktop.Draw` : les fenetres invalidees (fenetre d'overlay, fenetres racines, leurs fenetres modales et imbriquees) sont mises en page tout de suite, sans entree ni animation, et le dessin montre l'etat de l'image. L'update suivant les trouve valides et ne refait rien ; il recalcule le survol comme apres sa propre mise en page. Sans changement, l'appel n'alloue rien (ADR-0043, tests `MGUI.Tests/Architecture/DesktopValidateLayoutTests.cs`). Le survol est teste sur les rectangles qu'ecrit l'update des elements, apres la mise en page : l'update qui suit une mise en page refait donc ce test, et un element deplace sous une souris immobile est survole sans attendre un mouvement (ADR-0044, tests `MGUI.Tests/Architecture/WindowHoverAfterLayoutTests.cs`).
 
+## Decalage d'un enfant deja mis en page
+
+Un enfant de `MGStackPanel` dont la mise en page est valide et dont la nouvelle place garde sa taille est **decale** (ses rectangles et ceux de son
+contenu sont translates, comme pour une fenetre deplacee) au lieu d'etre arrange de nouveau. Le decalage n'a lieu que si tout le sous-arbre est
+d'un type de la liste prouvee (`MGElement.IsShiftSafe`), si le bureau n'utilise aucune transition de mise en page et si aucun element n'a d'abonne
+`OnLayoutUpdated` autre que lui-meme ; sinon le calcul complet reste. `OnLayoutUpdated` n'est pas leve, `OnLayoutBoundsChanged` l'est. Un nouveau
+type d'element s'ajoute a la liste avec un test d'equivalence dans `MGUI.Tests/Architecture/StackPanelShiftTests` (ADR-0063). Une `MGGrid` n'est pas dans
+la liste : les largeurs de ses colonnes suivent les mesures de chaque arrangement.
+
+Sous une hauteur illimitee (au moins 1 000 000, celle qu'un `MGScrollViewer` offre a son contenu), une mesure est gardee quand seule cette hauteur
+change : meme largeur, hauteur demandee sous ce seuil, sous-arbre fait des seuls types ci-dessus, aucune transition de mise en page. Sous une
+hauteur bornee la mesure reste complete.
+
 ## Image du bureau sans allocation
 
 Apres une image de chauffe, `MGDesktop.Update()` et `MGDesktop.Draw(IUIDrawTransaction)` n'allouent rien pour un bureau fait de fenetres (`MGWindow` avec ou sans barre de titre, `MGBorder`, `MGResizeGrip`, bouton de fermeture au repos ou survole) dont le contenu est fait de `MGStackPanel`, `MGDockPanel`, `MGGrid`, `MGTextBlock` et `MGSlider`, et pour un `MGDockHost` a un seul groupe d'onglets :

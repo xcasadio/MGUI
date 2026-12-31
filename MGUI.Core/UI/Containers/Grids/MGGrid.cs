@@ -4,6 +4,7 @@ using MGUI.Shared.Helpers;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Shared.Input.Mouse;
 
@@ -1106,6 +1107,12 @@ public class MGGrid : MGMultiContentHost
     {
         base.OnWindowMoved(Source, Offset);
 
+        //  A grid without a place keeps the columns, rows and cells of its last layout, as a layout in full leaves them.
+        if (LayoutBounds == Rectangle.Empty)
+        {
+            return;
+        }
+
         foreach (var Column in Columns)
         {
             Column.Left += Offset.X;
@@ -1116,9 +1123,14 @@ public class MGGrid : MGMultiContentHost
             Row.Top += Offset.Y;
         }
 
-        foreach (var KVP in _CellBounds.ToList())
+        //  Written through a reference: no copy of the dictionary, and its enumeration stays valid.
+        foreach (var Cell in _CellBounds.Keys)
         {
-            _CellBounds[KVP.Key] = KVP.Value.GetTranslated(Offset);
+            ref var CellBounds = ref CollectionsMarshal.GetValueRefOrNullRef(_CellBounds, Cell);
+            if (CellBounds != Rectangle.Empty)
+            {
+                CellBounds = CellBounds.GetTranslated(Offset);
+            }
         }
     }
 

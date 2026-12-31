@@ -191,7 +191,7 @@ public class MGStackPanel : MGMultiContentHost
 
     private void UpdateChildLayoutIfNeeded(MGElement child, Rectangle childBounds)
     {
-        if (!child.IsLayoutValid || child.AllocatedBounds != childBounds)
+        if (!child.IsLayoutValid || (child.AllocatedBounds != childBounds && !child.TryShiftLayout(childBounds)))
         {
             child.UpdateLayout(childBounds);
         }

@@ -51,6 +51,9 @@ public class MGTreeViewItem : MGSingleContentHost
         }
     }
 
+    /// <summary>True for the private button of the triangle, which a layout may shift like the other parts of a row.</summary>
+    internal static bool IsExpanderButtonType(Type type) => type == typeof(TreeViewExpanderToggleButton);
+
     internal static bool ShouldToggleExpansionOnHeaderClick(bool hasItems, int clickCount)
         => hasItems && clickCount == 1;
 
@@ -205,7 +208,7 @@ public class MGTreeViewItem : MGSingleContentHost
     private MGBorder IndentationBorder { get; set; }
     private TreeViewExpanderToggleButton ExpanderButton { get; set; }
     private MGBorder HeaderContainer { get; set; }
-    private MGStackPanel ChildrenPanel { get; set; }
+    internal MGStackPanel ChildrenPanel { get; private set; }
     private MGDockPanel HeaderPanel { get; set; }
 
     private void ApplyExpanderButtonVisuals()
@@ -270,9 +273,10 @@ public class MGTreeViewItem : MGSingleContentHost
                 case System.Collections.Specialized.NotifyCollectionChangedAction.Add:
                     if (e.NewItems != null)
                     {
+                        var index = e.NewStartingIndex;
                         foreach (MGTreeViewItem item in e.NewItems)
                         {
-                            ChildrenPanel.TryAddChild(item);
+                            ChildrenPanel.TryInsertChild(index++, item);
                             if (OwnerTreeView != null)
                             {
                                 OwnerTreeView.RegisterItemRecursive(item);
@@ -298,6 +302,7 @@ public class MGTreeViewItem : MGSingleContentHost
         }
 
         UpdateExpanderVisibility();
+        OwnerTreeView?.InvalidateVisibleItems();
     }
 
     internal void UpdateIndentation()
@@ -348,6 +353,7 @@ public class MGTreeViewItem : MGSingleContentHost
     {
         var newVisibility = IsExpanded ? Visibility.Visible : Visibility.Collapsed;
         ChildrenPanel.Visibility = newVisibility;
+        OwnerTreeView?.InvalidateVisibleItems();
 
         LayoutChanged(this, true);
     }
@@ -467,7 +473,18 @@ public class MGTreeViewItem : MGSingleContentHost
     /// <param name="item">The item to add as a child.</param>
     /// <exception cref="ArgumentNullException">Thrown when item is null.</exception>
     /// <exception cref="InvalidOperationException">Thrown when attempting to add this item as its own child or when creating a circular reference.</exception>
-    public void AddItem(MGTreeViewItem item)
+    public void AddItem(MGTreeViewItem item) => InsertItem(item?.ParentItem == this ? _Items.Count - 1 : _Items.Count, item);
+
+    /// <summary>
+    /// Inserts a child item under this item at <paramref name="index"/>. An item that already has a parent leaves it first, so an index of
+    /// this item's own children counts without the moved child.
+    /// </summary>
+    /// <param name="index">The position among the children, from 0 to the number of children the item is inserted among.</param>
+    /// <param name="item">The item to add as a child.</param>
+    /// <exception cref="ArgumentNullException">Thrown when item is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the index is outside the children. Nothing is changed.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when attempting to add this item as its own child or when creating a circular reference.</exception>
+    public void InsertItem(int index, MGTreeViewItem item)
     {
         if (item == null)
         {
@@ -484,12 +501,18 @@ public class MGTreeViewItem : MGSingleContentHost
             throw new InvalidOperationException("Cannot create circular reference in tree");
         }
 
+        var childCount = item.ParentItem == this ? _Items.Count - 1 : _Items.Count;
+        if (index < 0 || index > childCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
         if (item.ParentItem != null)
         {
             item.ParentItem.RemoveItem(item);
         }
 
-        _Items.Add(item);
+        _Items.Insert(index, item);
         item.ParentItem = this;
         item.Level = Level + 1;
         item._OwnerTreeView = OwnerTreeView;
@@ -498,7 +521,6 @@ public class MGTreeViewItem : MGSingleContentHost
         if (OwnerTreeView != null)
         {
             OwnerTreeView.RegisterItemRecursive(item);
-            OwnerTreeView.RebuildVisibleItemsCache();
         }
     }
 
@@ -629,8 +651,6 @@ public class MGTreeViewItem : MGSingleContentHost
         {
             ToggleExpansion();
         }
-
-        OwnerTreeView?.RebuildVisibleItemsCache();
     }
 
     private void OnHeaderPanelDoubleClick(object sender, Shared.Input.Mouse.BaseMouseClickedEventArgs e)
@@ -649,8 +669,6 @@ public class MGTreeViewItem : MGSingleContentHost
         {
             OwnerTreeView?.RaiseItemDoubleClicked(this);
         }
-
-        OwnerTreeView?.RebuildVisibleItemsCache();
     }
 
     private void TrackHeaderBodySequence(Shared.Input.Mouse.BaseMouseClickedEventArgs e, bool clickedExpander)
