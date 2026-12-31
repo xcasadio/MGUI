@@ -126,6 +126,106 @@ public class FocusMarkTests
         AssertOnlyMarked(_second);
     }
 
+    [Theory]
+    [InlineData(Keys.LeftShift)]
+    [InlineData(Keys.LeftControl)]
+    [InlineData(Keys.RightAlt)]
+    [InlineData(Keys.LeftWindows)]
+    [InlineData(Keys.NumLock)]
+    [InlineData(Keys.F5)]
+    [InlineData(Keys.LeftControl, Keys.S)]
+    [InlineData(Keys.LeftAlt, Keys.F4)]
+    [InlineData(Keys.LeftControl, Keys.LeftShift, Keys.S)]
+    public void AModifierOrAShortcut_GivesNoFocus_WhenNothingHasIt(params Keys[] keys)
+    {
+        for (var i = 1; i <= keys.Length; i++)
+        {
+            Frame(keys[..i]);
+            Assert.Null(_desktop.FocusedKeyboardHandler);
+        }
+
+        for (var i = keys.Length - 1; i >= 0; i--)
+        {
+            Frame(keys[..i]);
+            Assert.Null(_desktop.FocusedKeyboardHandler);
+        }
+
+        Frame();
+        Assert.Null(_desktop.FocusedKeyboardHandler);
+
+        //  The next key that is for the interface gives it.
+        Frame(Keys.Enter);
+        AssertOnlyMarked(_first);
+    }
+
+    [Fact]
+    public void AKeyThatGoesUp_GivesNoFocus_WhenNothingHasIt()
+    {
+        //  The mouse moves on the frame the key goes down.
+        _mouse = new Point(690, 490);
+        Frame(Keys.W);
+        Frame(Keys.W);
+        Assert.Null(_desktop.FocusedKeyboardHandler);
+
+        Frame();
+        Frame();
+
+        Assert.Null(_desktop.FocusedKeyboardHandler);
+    }
+
+    [Theory]
+    [InlineData(Keys.Tab)]
+    [InlineData(Keys.LeftShift, Keys.Tab)]
+    [InlineData(Keys.Down)]
+    [InlineData(Keys.Up)]
+    [InlineData(Keys.Enter)]
+    [InlineData(Keys.Space)]
+    [InlineData(Keys.A)]
+    public void AKeyForTheInterface_GivesTheFocus_WhenNothingHasIt(params Keys[] keys)
+    {
+        Frame(keys);
+        Frame();
+
+        Assert.NotNull(_desktop.FocusedKeyboardHandler);
+        AssertOnlyMarked(_desktop.FocusedKeyboardHandler);
+    }
+
+    [Fact]
+    public void TheGamepad_GivesTheFocus_WhenNothingHasIt()
+    {
+        PressDownOnTheGamepad();
+
+        Assert.NotNull(_desktop.FocusedKeyboardHandler);
+        AssertOnlyMarked(_desktop.FocusedKeyboardHandler);
+    }
+
+    /// <summary>A shortcut that closes the window that has the focus does not leave the keyboard without a target.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AWindowClosedByAShortcut_GivesTheFocusToTheOneBelow_OnlyWhenItHadIt(bool hasFocus)
+    {
+        var dialog = new MGWindow(_desktop, 300, 0, 200, 200);
+        MGButton close = new(dialog);
+        dialog.SetContent(close);
+        _desktop.Windows.Add(dialog);
+        Frame();
+        Frame();
+        if (hasFocus)
+        {
+            Click(close);
+            Assert.Same(close, _desktop.FocusedKeyboardHandler);
+        }
+
+        Frame(Keys.LeftControl);
+        Frame(Keys.LeftControl, Keys.W);
+        Assert.True(dialog.TryCloseWindow());
+        Frame(Keys.LeftControl);
+        Frame();
+
+        Assert.Same(hasFocus ? _first : null, _desktop.FocusedKeyboardHandler);
+    }
+
     [Fact]
     public void AKeyHeldDuringAClick_ThenReleased_DoesNotShowTheFocusOfTheClick()
     {

@@ -19,6 +19,7 @@ How modern engines do it: Unity's `Selectable` has one appearance per state (Hig
 1. **When.** `MGDesktop.IsFocusShown` tells it.
    - A focus given by the keyboard, the gamepad or code is shown until the focus moves, whatever the mouse does. For code this goes further than the suggestion of the W3C, which looks at the previous element: code gives the focus to say what the next key acts on, mostly in something it has just opened.
    - A focus given by a click is not shown until a key is pressed for the element, then it stays. A modifier, a lock or a function key, a key pressed with Ctrl, Alt or the Windows key, and a key that goes up are not for the element: Ctrl+S shows nothing.
+   - **With nothing focused, the same keys and the gamepad give the focus** to the default, the last or the first element of the window. The others give none: a player who holds Shift, or presses F5 or Ctrl+S, does not see a button take the focus. A window that had the focus and closes still leaves it to the one below, even when a shortcut closed it.
    - **A focus given back comes back as it was**, shown or not: when a menu or a color popup closes, and through `MGElement.RestoreFocus(wasFocusShown)` for the screens and the dialogs of an application. It is also shown when the keyboard or the gamepad closes them. A player who only uses the mouse never sees a frame on the button that opened a screen.
    - Whether to show it is decided when the focus is asked for, not one update later when it moves: a movement of the mouse in between changes nothing.
    - `ActiveInputMode` keeps its meaning.
@@ -45,6 +46,7 @@ How modern engines do it: Unity's `Selectable` has one appearance per state (Hig
   </Button>
   ```
 
+- A screen opened with a function key or a shortcut, that gives the focus to nothing, has none until the next key. A screen meant for the keyboard gives the focus itself when it opens. A nested or modal window still gets the focus when it opens.
 - The default button of a message box and a text box focused by code show their focus before any key.
 - A checked toggle button and a button with `IsSelected` draw their selected state: the focus does not show on them. Changing that order is another decision.
 - An animation of the `Background.Focused` color needs a solid brush. On these four controls the theme no longer gives one: set `FocusedBackground` to a color first.

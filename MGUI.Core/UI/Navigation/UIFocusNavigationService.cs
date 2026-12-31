@@ -388,7 +388,17 @@ public class UIFocusNavigationService
         return handledAny;
     }
 
+    /// <summary>With nothing focused, gives the focus once the keyboard or the gamepad drives the interface: a modifier, a shortcut or a key that goes
+    /// up gives none (ADR-0062).</summary>
     internal void QueueAutoFocusIfNeeded(bool preferWindowDefault)
+    {
+        if (Desktop.IsNavigating)
+        {
+            QueueAutoFocus(preferWindowDefault);
+        }
+    }
+
+    private void QueueAutoFocus(bool preferWindowDefault)
     {
         if (Desktop.ActiveInputMode == UIInputMode.Pointer || Desktop.QueuedFocusedKeyboardHandler != null || Desktop.FocusedKeyboardHandler != null || GetHoveredNavigationTarget() != null)
         {
@@ -430,14 +440,16 @@ public class UIFocusNavigationService
             Desktop.ClearQueuedFocusedKeyboardHandler();
         }
 
-        if (Desktop.FocusedKeyboardHandler?.SelfOrParentWindow == window)
+        //  A window that had the focus leaves it to the one below, even when a shortcut closed it.
+        var hadFocus = Desktop.FocusedKeyboardHandler?.SelfOrParentWindow == window;
+        if (hadFocus)
         {
             Desktop.ClearFocusedKeyboardHandler();
         }
 
-        if (Desktop.ActiveInputMode != UIInputMode.Pointer)
+        if (hadFocus || Desktop.IsNavigating)
         {
-            QueueAutoFocusIfNeeded(false);
+            QueueAutoFocus(false);
         }
     }
 

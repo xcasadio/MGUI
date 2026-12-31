@@ -182,7 +182,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         return false;
     }
 
-    /// <summary>True when a key went down that is for the element that has the focus: neither a modifier, a lock or a function key, nor a key pressed
+    /// <summary>True when a key went down that is for the interface, so for the element that has the focus: neither a modifier, a lock or a function key, nor a key pressed
     /// with Ctrl, Alt or the Windows key, which are shortcuts (ADR-0062).</summary>
     internal static bool HasFocusShowingKey(KeyboardTracker keyboard)
     {
@@ -630,8 +630,8 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
     }
 
     /// <summary>True from a key or a button that is for the interface until the mouse acts. Unlike <see cref="ActiveInputMode"/>, a modifier, a shortcut
-    /// or a key that goes up does not count.</summary>
-    private bool _isNavigating;
+    /// or a key that goes up does not count: with nothing focused, none of them gives the focus.</summary>
+    internal bool IsNavigating { get; private set; }
 
     private bool _isFocusShown;
 
@@ -642,7 +642,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
 
     private void ShowFocusWhileNavigating(bool isNavigating)
     {
-        _isNavigating = isNavigating;
+        IsNavigating = isNavigating;
         _isFocusShown |= isNavigating;
     }
 
@@ -916,7 +916,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
     public bool UseRawNavigationInput { get; set; } = true;
 
     private bool _IsNavigationInputSuspended;
-    /// <summary>While true, the built-in raw keyboard/gamepad navigation path dispatches nothing, whatever <see cref="UseRawNavigationInput"/> says, so a focus that exists stays where it is. The input mode and auto-focus still run: with nothing focused, a key or a button gives the focus.
+    /// <summary>While true, the built-in raw keyboard/gamepad navigation path dispatches nothing, whatever <see cref="UseRawNavigationInput"/> says, so a focus that exists stays where it is. The input mode and auto-focus still run: with nothing focused, a key for the interface or a button gives the focus (ADR-0062).
     /// Unlike that property, this says nothing about who reads the inputs: it is a pause, for a host that stops navigation for a while (ADR-0025).<para/>
     /// An input held when this turns false fires nothing until it is released. Set it between two calls to <see cref="Update()"/>.</summary>
     public bool IsNavigationInputSuspended
@@ -1365,7 +1365,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
             return;
         }
 
-        _QueuedFocusedKeyboardHandler = new(target, source, IsQueuingDirectionalMove, isShown || _isNavigating);
+        _QueuedFocusedKeyboardHandler = new(target, source, IsQueuingDirectionalMove, isShown || IsNavigating);
     }
 
     internal void ClearQueuedFocusedKeyboardHandler() => _QueuedFocusedKeyboardHandler = null;
@@ -1892,7 +1892,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
             var hasMouseActivity = HasMouseActivity(InputTracker.Mouse);
             ActiveInputMode = ResolveInputMode(hasMouseActivity, hasNavigationActivity, isTextEntryFocused, ActiveInputMode);
             ShowFocusWhileNavigating(!hasMouseActivity
-                && (_isNavigating || (hasNavigationActivity && (InputTracker.GamePad.HasActivity() || HasFocusShowingKey(InputTracker.Keyboard)))));
+                && (IsNavigating || (hasNavigationActivity && (InputTracker.GamePad.HasActivity() || HasFocusShowingKey(InputTracker.Keyboard)))));
             QueueAutoFocusIfNeeded(true);
             ApplyQueuedFocusChange();
         }
