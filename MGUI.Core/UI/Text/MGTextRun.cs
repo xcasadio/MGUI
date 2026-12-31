@@ -106,6 +106,11 @@ public record struct MGTextRunConfig(bool IsBold, bool IsItalic = false, float O
             case FTActionType.Space:
                 return this;
 
+            //  Block: a text run with a width
+            case FTActionType.BeginBlock:
+            case FTActionType.EndBlock:
+                return this;
+
             //  ToolTip
             case FTActionType.SetToolTip:
                 return this;
@@ -237,7 +242,7 @@ public abstract class MGTextRun
                 {
                     FTTokenizer.ParseImageValue(Action.Parameter.Substring(1));
                 }
-                else if (Action.ActionType == FTActionType.Space)
+                else if (Action.ActionType is FTActionType.Space or FTActionType.BeginBlock)
                 {
                     FTTokenizer.ParseSpaceValue(Action.Parameter);
                 }
@@ -316,6 +321,16 @@ public abstract class MGTextRun
                 //  A fixed space is an image with no texture and no height (MGUI ADR-0052)
                 yield return new MGTextRunImage(null, FTTokenizer.ParseSpaceValue(CurrentAction.Parameter), 0, CurrentToolTipId, CurrentActionId);
             }
+            else if (CurrentAction.ActionType == FTActionType.BeginBlock)
+            {
+                //  The text of a block is the literal that follows its opening tag, if it is not empty (MGUI ADR-0061)
+                var HasContent = i + 1 < Actions.Count && Actions[i + 1].ActionType == FTActionType.StringLiteral;
+                yield return new MGTextRunText(HasContent ? Actions[i + 1].Parameter : "", CurrentState, CurrentToolTipId, CurrentActionId, FTTokenizer.ParseSpaceValue(CurrentAction.Parameter));
+                if (HasContent)
+                {
+                    i++;
+                }
+            }
             else if (CurrentAction.ActionType == FTActionType.SetToolTip)
             {
                 if (!string.IsNullOrEmpty(CurrentToolTipId))
@@ -354,11 +369,23 @@ public class MGTextRunText : MGTextRun
     public readonly string Text;
     public readonly MGTextRunConfig Settings;
 
+    /// <summary>The width, in layout pixels, that a <c>[block=n]</c> keeps for its text (MGUI ADR-0061), or 0 for an ordinary text.<para/>
+    /// A block is never broken, takes at least this width with its text aligned to the right, and counts as one visible character.</summary>
+    public readonly int BlockWidth;
+    public bool IsBlock => BlockWidth > 0;
+
     public MGTextRunText(string Text, MGTextRunConfig Settings, string ToolTipId, string ActionId)
+        : this(Text, Settings, ToolTipId, ActionId, 0)
+    {
+    }
+
+    /// <param name="BlockWidth">See <see cref="BlockWidth"/></param>
+    public MGTextRunText(string Text, MGTextRunConfig Settings, string ToolTipId, string ActionId, int BlockWidth)
         : base(TextRunType.Text, ToolTipId, ActionId)
     {
         this.Text = Text;
         this.Settings = Settings;
+        this.BlockWidth = Math.Max(0, BlockWidth);
     }
 
     public string FirstWord(params char[] WordDelimiters) => new string(Text.TakeWhile(x => !WordDelimiters.Contains(x)).ToArray());

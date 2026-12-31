@@ -220,11 +220,19 @@ internal sealed class FormattedTextLayout
                 //  The remaining words of the run are all of them: the whole run is one piece
                 var Text = this.Runs.GetText(Run);
                 AddPiece(RunIndex, Text, false);
-                CommittedRunsWidth += Measure(Text, Run.Settings.IsBold, Run.Settings.IsItalic).X;
+                CommittedRunsWidth += MeasureRunText(Run, Text).X;
             }
             else
             {
-                LayoutWrappedRun(Slot);
+                if (Run.BlockWidth > 0)
+                {
+                    LayoutWrappedBlock(Slot);
+                }
+                else
+                {
+                    LayoutWrappedRun(Slot);
+                }
+
                 if (IsTerminated)
                 {
                     return;
@@ -259,7 +267,7 @@ internal sealed class FormattedTextLayout
         for (var i = 0; i < Runs.Count; i++)
         {
             ref var Run = ref Runs[i];
-            if (Run.Kind != ScannedRunKind.Text || Run.Length > 0)
+            if (Run.Kind != ScannedRunKind.Text || Run.Length > 0 || Run.BlockWidth > 0)
             {
                 Wrappable[WrappableCount] = i;
                 Cursor[WrappableCount] = 0;
@@ -268,14 +276,16 @@ internal sealed class FormattedTextLayout
             }
         }
 
-        //  The last word of a text run continues in the next run when that one is a text run too, and neither of the two words is a delimiter
+        //  The last word of a text run continues in the next run when that one is a text run too, and neither of the two words is a delimiter. A block is one word, whatever its
+        //  characters are (ADR-0061).
         for (var Slot = 0; Slot + 1 < WrappableCount; Slot++)
         {
             ref var Current = ref Runs[Wrappable[Slot]];
             ref var Next = ref Runs[Wrappable[Slot + 1]];
             if (Current.Kind == ScannedRunKind.Text && Next.Kind == ScannedRunKind.Text)
             {
-                LinksToNext[Slot] = !IsDelimiter(Runs.Chars[Current.Start + Current.Length - 1]) && !IsDelimiter(Runs.Chars[Next.Start]);
+                LinksToNext[Slot] = (Current.BlockWidth > 0 || !IsDelimiter(Runs.Chars[Current.Start + Current.Length - 1])) &&
+                                    (Next.BlockWidth > 0 || !IsDelimiter(Runs.Chars[Next.Start]));
             }
         }
     }
@@ -356,35 +366,10 @@ internal sealed class FormattedTextLayout
                 else
                 {
                     //  This chunk of text is wider than an entire line, so it is split up into several pieces
-                    double MaxLineSuffixWidth = 0;
-                    for (var k = 0; k < ChainCount; k++)
+                    LayoutLongChain(Slot);
+                    if (IsTerminated)
                     {
-                        ref var ChainRunRef = ref Runs[ChainRun[k]];
-                        MaxLineSuffixWidth = k == 0
-                            ? Measure(MultiLineWordSuffixText.AsSpan(), ChainRunRef.Settings.IsBold, ChainRunRef.Settings.IsItalic).X
-                            : Math.Max(MaxLineSuffixWidth, Measure(MultiLineWordSuffixText.AsSpan(), ChainRunRef.Settings.IsBold, ChainRunRef.Settings.IsItalic).X);
-                    }
-
-                    if (MaxLineSuffixWidth >= MaxLineWidth)
-                    {
-                        if (CurrentPieceCount > 0)
-                        {
-                            FlushLine(false);
-                        }
-
-                        IsTerminated = true;
                         return;
-                    }
-
-                    for (var k = 0; k < ChainCount; k++)
-                    {
-                        LayoutLongWord(k, MaxLineSuffixWidth);
-                    }
-
-                    //  The words are in lines now: they are not remaining words of their runs any more
-                    for (var k = 1; k < ChainCount; k++)
-                    {
-                        Cursor[Slot + k] += ChainLength[k];
                     }
 
                     Position += WordLength;
@@ -403,6 +388,128 @@ internal sealed class FormattedTextLayout
         Cursor[Slot] = Position;
     }
 
+    /// <summary>Puts a block in the line, or in the next one with the words that touch it (ADR-0061). It is never broken: a block wider than a line has its own, and overflows.</summary>
+    private void LayoutWrappedBlock(int Slot)
+    {
+        if (Cursor[Slot] != 0)
+        {
+            //  An earlier run took it with its last word (see LayoutLongChain)
+            return;
+        }
+
+        FindChain(Slot, 0, Runs[Wrappable[Slot]].Length);
+        var Width = MeasureChainWord(0).X;
+        var ProjectedWidth = CommittedRunsWidth;
+        double TotalWidth = 0;
+        for (var k = 0; k < ChainCount; k++)
+        {
+            var WordWidth = MeasureChainWord(k).X;
+            ProjectedWidth += WordWidth;
+            TotalWidth += WordWidth;
+        }
+
+        if (HangingSpaceCount > 0 || !(ProjectedWidth <= MaxLineWidth))
+        {
+            if (CurrentPieceCount > 0)
+            {
+                FlushLine(false);
+            }
+
+            if ((float)TotalWidth > MaxLineWidth)
+            {
+                LayoutLongChain(Slot);
+                Cursor[Slot] = 1;
+                return;
+            }
+        }
+
+        AddPiece(Wrappable[Slot], ChainWordText(0), false);
+        CurrentX += Width;
+        CommittedRunsWidth += Width;
+        Cursor[Slot] = 1;
+    }
+
+    /// <summary>Puts the words of a chain wider than a line in several lines. The first one is a word of the run in <paramref name="Slot"/>, whose cursor the caller moves.</summary>
+    private void LayoutLongChain(int Slot)
+    {
+        double MaxLineSuffixWidth = 0;
+        var HasBlock = false;
+        for (var k = 0; k < ChainCount; k++)
+        {
+            ref var Run = ref Runs[ChainRun[k]];
+            if (Run.BlockWidth > 0)
+            {
+                HasBlock = true;
+            }
+            else
+            {
+                MaxLineSuffixWidth = Math.Max(MaxLineSuffixWidth, Measure(MultiLineWordSuffixText.AsSpan(), Run.Settings.IsBold, Run.Settings.IsItalic).X);
+            }
+        }
+
+        if (MaxLineSuffixWidth >= MaxLineWidth)
+        {
+            if (CurrentPieceCount > 0)
+            {
+                FlushLine(false);
+            }
+
+            IsTerminated = true;
+            return;
+        }
+
+        for (var k = 0; k < ChainCount; k++)
+        {
+            if (Runs[ChainRun[k]].BlockWidth == 0)
+            {
+                LayoutLongWord(k, MaxLineSuffixWidth);
+            }
+            else if (LayoutBlockOfLongChain(k))
+            {
+                break;
+            }
+        }
+
+        //  The words are in lines now: they are not remaining words of their runs any more
+        for (var k = 1; k < ChainCount; k++)
+        {
+            Cursor[Slot + k] += Runs[ChainRun[k]].BlockWidth > 0 ? 1 : ChainLength[k];
+        }
+
+        if (HasBlock)
+        {
+            //  What follows is placed after the block, which may overflow. Without a block, the width of the last piece is not counted, as it never was.
+            CommittedRunsWidth = CurrentX;
+        }
+    }
+
+    /// <summary>Puts the block at <paramref name="k"/> of the chain in a line, with every word that touches it after when a line holds them all: its punctuation stays beside it.</summary>
+    /// <returns>True if the rest of the chain was put in the line too.</returns>
+    private bool LayoutBlockOfLongChain(int k)
+    {
+        double RestWidthSum = 0;
+        for (var i = k; i < ChainCount; i++)
+        {
+            RestWidthSum += MeasureChainWord(i).X;
+        }
+
+        var RestWidth = (float)RestWidthSum;
+        var TakesTheRest = RestWidth <= MaxLineWidth;
+        var Count = TakesTheRest ? ChainCount : k + 1;
+        if (CurrentPieceCount > 0 && CurrentX + (TakesTheRest ? RestWidth : MeasureChainWord(k).X) > MaxLineWidth)
+        {
+            FlushLine(false);
+        }
+
+        for (var i = k; i < Count; i++)
+        {
+            AddPiece(ChainRun[i], ChainWordText(i), false);
+            CurrentX += MeasureChainWord(i).X;
+        }
+
+        return TakesTheRest;
+    }
+
     /// <summary>The word at <paramref name="Start"/> of the run in <paramref name="Slot"/>, then the first remaining word of each following run as long as the word before continues in it.</summary>
     private void FindChain(int Slot, int Start, int Length)
     {
@@ -414,7 +521,7 @@ internal sealed class FormattedTextLayout
             ChainSlot++;
             ref var Next = ref Runs[Wrappable[ChainSlot]];
             var NextText = Runs.GetText(Next);
-            AddToChain(Wrappable[ChainSlot], Cursor[ChainSlot], GetWordLength(NextText, Cursor[ChainSlot]));
+            AddToChain(Wrappable[ChainSlot], Cursor[ChainSlot], Next.BlockWidth > 0 ? Next.Length : GetWordLength(NextText, Cursor[ChainSlot]));
         }
     }
 
@@ -449,7 +556,14 @@ internal sealed class FormattedTextLayout
     private Vector2 MeasureChainWord(int k)
     {
         ref var Run = ref Runs[ChainRun[k]];
-        return Measure(ChainWordText(k), Run.Settings.IsBold, Run.Settings.IsItalic);
+        return MeasureRunText(Run, ChainWordText(k));
+    }
+
+    /// <summary>The size of a text of <paramref name="Run"/>: at least as wide as its block, if it is one.</summary>
+    private Vector2 MeasureRunText(in ScannedRun Run, ReadOnlySpan<char> Text)
+    {
+        var Size = Text.IsEmpty ? Vector2.Zero : Measure(Text, Run.Settings.IsBold, Run.Settings.IsItalic);
+        return Run.BlockWidth > 0 ? new Vector2(Math.Max(Run.BlockWidth, Size.X), Size.Y) : Size;
     }
 
     /// <summary>Puts a word of the chain wider than a line in pieces. Mirrors the branch of <see cref="MGTextLine.ParseLines(ITextMeasurer, double, bool, IEnumerable{MGTextRun}, bool)"/>
@@ -467,7 +581,9 @@ internal sealed class FormattedTextLayout
         var PendingLength = 0;
 
         var WordWidth = Measure(Word, Bold, Italic).X;
-        if (CurrentX + WordWidth + MaxLineSuffixWidth <= MaxLineWidth)
+        //  No hyphen is put beside a block: a word that ends at one needs no room for it
+        var EndsAtBlock = k + 1 < ChainCount && Runs[ChainRun[k + 1]].BlockWidth > 0;
+        if (CurrentX + WordWidth + (EndsAtBlock ? 0 : MaxLineSuffixWidth) <= MaxLineWidth)
         {
             PendingLength = Word.Length;
             CurrentX += WordWidth;
@@ -488,7 +604,12 @@ internal sealed class FormattedTextLayout
                 }
                 else
                 {
-                    AddPiece(RunIndex, Word.Slice(PendingStart, PendingLength), true);
+                    //  Nothing of the word follows a block on its line: no hyphen either, which would read as a sign beside a number
+                    if (PendingLength > 0 || !IsBlockPiece(Pieces[^1]))
+                    {
+                        AddPiece(RunIndex, Word.Slice(PendingStart, PendingLength), true);
+                    }
+
                     FlushLine(false);
 
                     PendingStart = CharIndex;
@@ -525,7 +646,7 @@ internal sealed class FormattedTextLayout
     private static bool IsDelimiter(char Value) => Value == ' ' || Value == '-';
 
     /// <summary>True when the line being built (its pieces, then <paramref name="Unwrapped"/>, the text of the run not in a piece yet) holds something other than spaces, an image
-    /// included: a space that does not fit on it hangs, while the spaces of a line made only of spaces (the leading spaces of a paragraph) keep wrapping as they always did.</summary>
+    /// and a block included: a space that does not fit on it hangs, while the spaces of a line made only of spaces (the leading spaces of a paragraph) keep wrapping as they always did.</summary>
     private bool LineHasContent(ReadOnlySpan<char> Unwrapped)
     {
         if (ContainsNonSpace(Unwrapped))
@@ -536,7 +657,7 @@ internal sealed class FormattedTextLayout
         for (var i = 0; i < CurrentPieceCount; i++)
         {
             var Piece = Pieces[CurrentFirstPiece + i];
-            if ((Piece.RunIndex >= 0 && Runs[Piece.RunIndex].Kind == ScannedRunKind.Image) || ContainsNonSpace(GetPieceText(Piece)))
+            if ((Piece.RunIndex >= 0 && Runs[Piece.RunIndex].Kind == ScannedRunKind.Image) || IsBlockPiece(Piece) || ContainsNonSpace(GetPieceText(Piece)))
             {
                 return true;
             }
@@ -544,6 +665,8 @@ internal sealed class FormattedTextLayout
 
         return false;
     }
+
+    private bool IsBlockPiece(FormattedTextPiece Piece) => Piece.RunIndex >= 0 && Runs[Piece.RunIndex].BlockWidth > 0;
 
     private static bool ContainsNonSpace(ReadOnlySpan<char> Text)
     {
@@ -636,7 +759,11 @@ internal sealed class FormattedTextLayout
             {
                 //  An empty piece belongs to the empty run of an empty line, whose settings are not those of the text.
                 Vector2 Size;
-                if (Piece.Length == 0)
+                if (IsBlockPiece(Piece))
+                {
+                    Size = MeasureRunText(Runs[Piece.RunIndex], GetPieceText(Piece));
+                }
+                else if (Piece.Length == 0)
                 {
                     Size = Vector2.Zero;
                 }
@@ -661,7 +788,7 @@ internal sealed class FormattedTextLayout
         var TotalHeight = Math.Max(Math.Max(MinLineHeight, TextHeight), ImageHeight);
 
         var IsIgnoreable = IgnoreEmptySpaceLines && HasPreviousLine && !PreviousLineEndsInLinebreak &&
-                           CurrentPieceCount == 1 && Pieces[CurrentFirstPiece].RunIndex >= 0 && Runs[Pieces[CurrentFirstPiece].RunIndex].Kind == ScannedRunKind.Text &&
+                           CurrentPieceCount == 1 && Pieces[CurrentFirstPiece].RunIndex >= 0 && Runs[Pieces[CurrentFirstPiece].RunIndex].Kind == ScannedRunKind.Text && !IsBlockPiece(Pieces[CurrentFirstPiece]) &&
                            Pieces[CurrentFirstPiece].Length == 1 && Chars[Pieces[CurrentFirstPiece].Start] == ' ';
         HasPreviousLine = true;
         PreviousLineEndsInLinebreak = EndsInLinebreak;

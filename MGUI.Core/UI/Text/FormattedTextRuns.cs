@@ -24,6 +24,9 @@ internal struct ScannedRun
     /// <summary>Text runs: the settings of the run.</summary>
     public MGTextRunConfig Settings;
 
+    /// <summary>Text runs: the width that a <c>[block=n]</c> keeps for the run (<see cref="MGTextRunText.BlockWidth"/>), or 0.</summary>
+    public int BlockWidth;
+
     public string ToolTipId;
     public string ActionId;
 
@@ -48,7 +51,7 @@ internal sealed class FormattedTextRuns
     public int Count { get; private set; }
     public int CharCount { get; private set; }
 
-    /// <summary>The number of characters of the text runs (the line breaks are not counted).</summary>
+    /// <summary>The number of characters of the text runs (the line breaks are not counted, and a block counts as one: see <see cref="ScannedRun.BlockWidth"/>).</summary>
     public int TextLength { get; private set; }
 
     /// <summary>True when a run has an action: the text block then tracks mouse clicks.</summary>
@@ -115,7 +118,7 @@ internal sealed class FormattedTextRuns
     }
 
     /// <summary>Adds a text run over the <paramref name="Length"/> characters that were appended last.</summary>
-    public void AddText(int Start, int Length, in MGTextRunConfig Settings, string ToolTipId, string ActionId)
+    public void AddText(int Start, int Length, in MGTextRunConfig Settings, string ToolTipId, string ActionId, int BlockWidth = 0)
     {
         ref var Run = ref Add(ScannedRunKind.Text);
         Run.Start = Start;
@@ -123,7 +126,8 @@ internal sealed class FormattedTextRuns
         Run.Settings = Settings;
         Run.ToolTipId = ToolTipId;
         Run.ActionId = ActionId;
-        TextLength += Length;
+        Run.BlockWidth = BlockWidth;
+        TextLength += BlockWidth > 0 ? 1 : Length;
         HasAction |= Run.HasAction;
     }
 
@@ -175,7 +179,7 @@ internal sealed class FormattedTextRuns
             switch (Run.Kind)
             {
                 case ScannedRunKind.Text:
-                    Result.Add(new MGTextRunText(new string(CharBuffer, Run.Start, Run.Length), CopyBrushes(Run.Settings), Run.ToolTipId, Run.ActionId));
+                    Result.Add(new MGTextRunText(new string(CharBuffer, Run.Start, Run.Length), CopyBrushes(Run.Settings), Run.ToolTipId, Run.ActionId, Run.BlockWidth));
                     break;
                 case ScannedRunKind.LineBreak:
                     Result.Add(new MGTextRunLineBreak(Run.LineBreakCharacterCount));

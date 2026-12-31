@@ -40,8 +40,13 @@ public enum FTActionType
 
     LineBreak,
 
-    /// <summary>A <c>[space=n]</c> tag (MGUI ADR-0052): an image run with no texture, n pixels wide. Last of the enumeration, so no other value moves.</summary>
-    Space
+    /// <summary>A <c>[space=n]</c> tag (MGUI ADR-0052): an image run with no texture, n pixels wide.</summary>
+    Space,
+
+    /// <summary>A <c>[block=n]</c> tag (MGUI ADR-0061): its text follows as at most one <see cref="StringLiteral"/>, then <see cref="EndBlock"/>. The two values of a block are the last of the
+    /// enumeration, so no other value moves.</summary>
+    BeginBlock,
+    EndBlock
 
     //Could also support a tag like [size=14] (or [scale=1.5]) but could be annoying when measuring and wrapping text
     //Could also support \t as 'TabBreak'? Treat it as a set amount of spaces, such as 4
@@ -146,6 +151,12 @@ public class FTParser
         //  Space
         Definitions.Add(new(FTActionType.Space, FTTokenType.SpaceValue,
             FTTokenType.OpenTag, FTTokenType.SpaceOpenTagType, FTTokenType.SpaceValue, FTTokenType.CloseTag));
+
+        //  Block
+        Definitions.Add(new(FTActionType.BeginBlock, FTTokenType.BlockValue,
+            FTTokenType.OpenTag, FTTokenType.BlockOpenTagType, FTTokenType.BlockValue, FTTokenType.CloseTag));
+        Definitions.Add(new(FTActionType.EndBlock, FTTokenType.BlockCloseTagType,
+            FTTokenType.OpenTag, FTTokenType.BlockCloseTagType, FTTokenType.CloseTag));
 
         //  ToolTip
         Definitions.Add(new(FTActionType.SetToolTip, FTTokenType.ToolTipValue,

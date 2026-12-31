@@ -3831,7 +3831,7 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
     #region Layout Shift
     //  A laid out element whose new place has the size it already has can be translated, with its content, instead of arranged again. Only what
     //  is proven to end with the rectangles of a computation from scratch is translated: the kinds of element listed below, with no layout
-    //  transition on the desktop, and no subscriber of OnLayoutUpdated other than the element itself (ADR-0061).
+    //  transition on the desktop, and no subscriber of OnLayoutUpdated other than the element itself (ADR-0062).
 
     /// <summary>Moves this element and its content to <paramref name="Bounds"/> without arranging them, when that gives the same result as
     /// arranging them. <see cref="OnLayoutUpdated"/> is not raised, as when a window moves; <see cref="OnLayoutBoundsChanged"/> is.</summary>

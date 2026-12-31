@@ -78,7 +78,7 @@ public record class MGTextLine
             this.WordDelimiters = WordDelimiters.ToList().AsReadOnly();
             this.OriginalRuns = OriginalRuns.ToList().AsReadOnly();
 
-            WrappableRuns = OriginalRuns.Where(x => x.RunType != TextRunType.Text || (!string.IsNullOrEmpty(((MGTextRunText)x).Text)))
+            WrappableRuns = OriginalRuns.Where(x => x.RunType != TextRunType.Text || ((MGTextRunText)x).IsBlock || (!string.IsNullOrEmpty(((MGTextRunText)x).Text)))
                 .Select(Run => new WrappableRun(this, Run)).ToList().AsReadOnly();
 
             for (var i = 0; i < WrappableRuns.Count; i++)
@@ -91,7 +91,7 @@ public record class MGTextLine
                     WrappableRunWord LastWordOfCurrent = Current.OriginalWords[^1];
                     WrappableRunWord FirstWordOfNext = Next.OriginalWords[0];
 
-                    if (!IsDelimiterWord(LastWordOfCurrent.Text) && !IsDelimiterWord(FirstWordOfNext.Text))
+                    if ((Current.IsBlock || !IsDelimiterWord(LastWordOfCurrent.Text)) && (Next.IsBlock || !IsDelimiterWord(FirstWordOfNext.Text)))
                     {
                         LastWordOfCurrent.HasNext = true;
                     }
@@ -123,6 +123,7 @@ public record class MGTextLine
 
         public TextRunType RunType => OriginalRun.RunType;
         public bool IsText => RunType == TextRunType.Text;
+        public bool IsBlock => OriginalRun is MGTextRunText { IsBlock: true };
         public bool IsLineBreak => RunType == TextRunType.LineBreak;
         public bool IsImage => RunType == TextRunType.Image;
 
@@ -136,7 +137,8 @@ public record class MGTextLine
 
             if (OriginalRun is MGTextRunText TextRun)
             {
-                var Words = TextRun.Text.SplitAndKeepDelimiters(Group.WordDelimiters).ToList();
+                //  A block is one word, whatever its characters are (ADR-0061)
+                var Words = TextRun.IsBlock ? new List<string> { TextRun.Text ?? "" } : TextRun.Text.SplitAndKeepDelimiters(Group.WordDelimiters).ToList();
                 OriginalWords = Words.Select(x => new WrappableRunWord(this, x, TextRun.Settings, false)).ToList();
             }
             else
@@ -155,7 +157,7 @@ public record class MGTextLine
             }
             else
             {
-                return new MGTextRunText(Text, ((MGTextRunText)OriginalRun).Settings, OriginalRun.ToolTipId, OriginalRun.ActionId);
+                return new MGTextRunText(Text, ((MGTextRunText)OriginalRun).Settings, OriginalRun.ToolTipId, OriginalRun.ActionId, ((MGTextRunText)OriginalRun).BlockWidth);
             }
         }
 
@@ -195,6 +197,9 @@ public record class MGTextLine
         public bool IsBold => Settings.IsBold;
         public bool IsItalic => Settings.IsItalic;
 
+        /// <summary>The size of the word: at least as wide as its block, if it is one.</summary>
+        public Vector2 Measure(ITextMeasurer Measurer) => MeasureRunText(Measurer, (MGTextRunText)Run.OriginalRun, Text);
+
         public WrappableRunWord(WrappableRun Run, string Text, MGTextRunConfig Settings, bool HasNext)
         {
             this.Run = Run;
@@ -221,6 +226,18 @@ public record class MGTextLine
         public WrappableRunWord GetNextWord() => Run.GetNext(this);
 
         public override string ToString() => $"{Text} ({nameof(HasNext)}={HasNext})";
+    }
+
+    /// <summary>The size of a text of <paramref name="Run"/>: at least as wide as its block, if it is one.</summary>
+    private static Vector2 MeasureRunText(ITextMeasurer Measurer, MGTextRunText Run, string Text)
+    {
+        if (!Run.IsBlock)
+        {
+            return Measurer.MeasureText(Text, Run.Settings.IsBold, Run.Settings.IsItalic);
+        }
+
+        var Size = string.IsNullOrEmpty(Text) ? Vector2.Zero : Measurer.MeasureText(Text, Run.Settings.IsBold, Run.Settings.IsItalic);
+        return new Vector2(Math.Max(Run.BlockWidth, Size.X), Size.Y);
     }
 
     /// <param name="IgnoreEmptySpaceLines">If true, lines consisting of only a single space character will be ignored, unless it is the first line or if it immediately follows a linebreak.<para/>
@@ -307,7 +324,7 @@ public record class MGTextLine
                 }
             }
 
-            return CurrentLine.Any(x => x.RunType == TextRunType.Image || (x is MGTextRunText Text && Text.Text.Any(c => c != ' ')));
+            return CurrentLine.Any(x => x.RunType == TextRunType.Image || (x is MGTextRunText Text && (Text.IsBlock || Text.Text.Any(c => c != ' '))));
         }
 
         bool FlushLine(out MGTextLine Line, bool EndsInLinebreakCharacter, int LineBreakCharacterCount = 1)
@@ -335,7 +352,7 @@ public record class MGTextLine
             // discarded because it was built word-by-word and can differ from the per-run whole-string
             // measurement after kerning adjustments.
             var TextRunSizes = CurrentLine.Where(x => x.RunType == TextRunType.Text).Cast<MGTextRunText>()
-                .Select(x => Measurer.MeasureText(x.Text, x.Settings.IsBold, x.Settings.IsItalic)).ToList();
+                .Select(x => MeasureRunText(Measurer, x, x.Text)).ToList();
 
             // The hanging spaces are the last characters of the line's last text runs: their width is taken out, their height kept.
             var HangingLeft = HangingSpaceCount;
@@ -363,7 +380,7 @@ public record class MGTextLine
             HangingSpaceCount = 0;
 
             var IsIgnoreable = IgnoreEmptySpaceLines && PreviousLine != null && !PreviousLine.EndsInLinebreakCharacter &&
-                               Line.Runs.Count == 1 && Line.Runs.First() is MGTextRunText TextRun && TextRun.Text == " ";
+                               Line.Runs.Count == 1 && Line.Runs.First() is MGTextRunText { IsBlock: false } TextRun && TextRun.Text == " ";
             PreviousLine = Line;
             return !IsIgnoreable;
         }
@@ -413,7 +430,7 @@ public record class MGTextLine
                 {
                     string Text = Run.GetAllRemainingText();
                     CurrentLine.Add(Run.AsTextRun(Text));
-                    CommittedRunsWidth += Measurer.MeasureText(Text, TextRun.Settings.IsBold, TextRun.Settings.IsItalic).X;
+                    CommittedRunsWidth += MeasureRunText(Measurer, TextRun, Text).X;
                     foreach (var c in Text)
                     {
                         CurrentIndicesMap.Add(CurrentIndexInOriginalText);
@@ -423,6 +440,7 @@ public record class MGTextLine
                 else
                 {
                     StringBuilder UnwrappedText = new();
+                    var IsBlockInLine = false; // The block is in UnwrappedText, which may stay empty
                     while (Run.RemainingWords.Any())
                     {
                         WrappableRunWord Current = Run.RemainingWords[0];
@@ -432,8 +450,7 @@ public record class MGTextLine
                         //  Measure the next chunk to calculate word-wrapping on
                         //  This may be several consecutive items.
                         //  EX: "Hello[b]World" results in 2 runs: Run1="Hello", Run2="World" but there is no word delimiter (space) between them so it's a single word "HelloWorld"
-                        var Measurements = CurrentAndNext.Select((Word, Index) =>
-                            Measurer.MeasureText(Word.Text, Word.IsBold, Word.IsItalic)).ToList();
+                        var Measurements = CurrentAndNext.Select(Word => Word.Measure(Measurer)).ToList();
                         var CurrentWidth = Measurements[0].X;
                         var TotalWidth = Measurements.Sum(x => x.X);
 
@@ -454,7 +471,7 @@ public record class MGTextLine
                             // Intra-run: whole-string measurement eliminates kerning divergence
                             var Candidate = UnwrappedText.ToString() + string.Concat(CurrentAndNext.Select(w => w.Text));
                             ProjectedWidth = CommittedRunsWidth
-                                             + Measurer.MeasureText(Candidate, Current.IsBold, Current.IsItalic).X;
+                                             + MeasureRunText(Measurer, TextRun, Candidate).X;
                         }
                         else
                         {
@@ -465,7 +482,7 @@ public record class MGTextLine
                             {
                                 var GroupText = (IsFirstGroup ? UnwrappedText.ToString() : "")
                                                 + string.Concat(G.Select(w => w.Text));
-                                ProjectedWidth += Measurer.MeasureText(GroupText, G.First().IsBold, G.First().IsItalic).X;
+                                ProjectedWidth += MeasureRunText(Measurer, (MGTextRunText)G.Key.OriginalRun, GroupText).X;
                                 IsFirstGroup = false;
                             }
                         }
@@ -479,10 +496,11 @@ public record class MGTextLine
                                 CurrentIndexInOriginalText++;
                             }
                             CurrentX += CurrentWidth;
+                            IsBlockInLine = Run.IsBlock;
 
                             Run.RemainingWords.RemoveAt(0);
                         }
-                        else if (Current.Text == " " && (HangingSpaceCount > 0 || LineHasContent(UnwrappedText)))
+                        else if (Current.Text == " " && !Run.IsBlock && (HangingSpaceCount > 0 || LineHasContent(UnwrappedText)))
                         {
                             // A space at a soft wrap hangs at the end of the line (ADR-0051)
                             UnwrappedText.Append(Current.Text);
@@ -516,13 +534,15 @@ public record class MGTextLine
                                     CurrentIndexInOriginalText++;
                                 }
                                 CurrentX += CurrentWidth;
+                                IsBlockInLine = Run.IsBlock;
 
                                 Run.RemainingWords.RemoveAt(0);
                             }
                             else
                             {
                                 //  This chunk of text is wider than an entire line, so it must be split up into several pieces
-                                double MaxLineSuffixWidth = string.IsNullOrEmpty(MultiLineWordSuffix) ? 0 : CurrentAndNext.Max(x => Measurer.MeasureText(MultiLineWordSuffix, x.IsBold, x.IsItalic).X);
+                                double MaxLineSuffixWidth = string.IsNullOrEmpty(MultiLineWordSuffix) ? 0 :
+                                    CurrentAndNext.Where(x => !x.Run.IsBlock).Select(x => Measurer.MeasureText(MultiLineWordSuffix, x.IsBold, x.IsItalic).X).DefaultIfEmpty(0).Max();
                                 if (MaxLineSuffixWidth >= MaxLineWidth)
                                 {
                                     if (CurrentLine.Any() && FlushLine(out Line, false))
@@ -539,10 +559,42 @@ public record class MGTextLine
 
                                 foreach (IGrouping<WrappableRun, WrappableRunWord> WordsByRun in CurrentAndNext.GroupBy(x => x.Run))
                                 {
+                                    if (WordsByRun.Key.IsBlock)
+                                    {
+                                        //  A block is never broken (ADR-0061). It takes with it every word that touches it after, when a line holds them all: its punctuation stays beside it.
+                                        List<WrappableRunWord> Rest = CurrentAndNext.SkipWhile(x => x.Run != WordsByRun.Key).ToList();
+                                        var RestWidth = Rest.Sum(x => x.Measure(Measurer).X);
+                                        var TakesTheRest = RestWidth <= MaxLineWidth;
+                                        if (CurrentLine.Any() && CurrentX + (TakesTheRest ? RestWidth : Rest[0].Measure(Measurer).X) > MaxLineWidth && FlushLine(out Line, false))
+                                        {
+                                            yield return Line;
+                                        }
+
+                                        foreach (WrappableRunWord Word in TakesTheRest ? Rest : Rest.Take(1))
+                                        {
+                                            CurrentLine.Add(Word.Run.AsTextRun(Word.Text));
+                                            foreach (char c in Word.Text)
+                                            {
+                                                CurrentIndicesMap.Add(CurrentIndexInOriginalText);
+                                                CurrentIndexInOriginalText++;
+                                            }
+                                            CurrentX += Word.Measure(Measurer).X;
+                                        }
+
+                                        if (TakesTheRest)
+                                        {
+                                            break;
+                                        }
+
+                                        continue;
+                                    }
+
                                     foreach (WrappableRunWord Word in WordsByRun)
                                     {
                                         var WordSize = Measurer.MeasureText(Word.Text, Word.IsBold, Word.IsItalic);
-                                        if (CurrentX + WordSize.X + MaxLineSuffixWidth <= MaxLineWidth)
+                                        //  No hyphen is put beside a block: a word that ends at one needs no room for it
+                                        var EndsAtBlock = Word.HasNext && Word.GetNextWord().Run.IsBlock;
+                                        if (CurrentX + WordSize.X + (EndsAtBlock ? 0 : MaxLineSuffixWidth) <= MaxLineWidth)
                                         {
                                             UnwrappedText.Append(Word.Text);
                                             foreach (char c in Word.Text)
@@ -570,16 +622,21 @@ public record class MGTextLine
                                                 }
                                                 else
                                                 {
-                                                    if (!string.IsNullOrEmpty(MultiLineWordSuffix))
+                                                    //  Nothing of the word follows a block on its line: no hyphen either, which would read as a sign beside a number
+                                                    if (UnwrappedText.Length > 0 || CurrentLine[^1] is not MGTextRunText { IsBlock: true })
                                                     {
-                                                        UnwrappedText.Append(MultiLineWordSuffix);
-                                                        foreach (var c in MultiLineWordSuffix)
+                                                        if (!string.IsNullOrEmpty(MultiLineWordSuffix))
                                                         {
-                                                            CurrentIndicesMap.Add(CurrentIndexInOriginalText);
+                                                            UnwrappedText.Append(MultiLineWordSuffix);
+                                                            foreach (var c in MultiLineWordSuffix)
+                                                            {
+                                                                CurrentIndicesMap.Add(CurrentIndexInOriginalText);
+                                                            }
                                                         }
+
+                                                        CurrentLine.Add(WordsByRun.Key.AsTextRun(UnwrappedText.ToString()));
                                                     }
 
-                                                    CurrentLine.Add(WordsByRun.Key.AsTextRun(UnwrappedText.ToString()));
                                                     if (FlushLine(out Line, false))
                                                     {
                                                         yield return Line;
@@ -603,15 +660,21 @@ public record class MGTextLine
                                 {
                                     Word.Run.RemainingWords.Remove(Word);
                                 }
+
+                                if (CurrentAndNext.Any(x => x.Run.IsBlock))
+                                {
+                                    //  What follows is placed after the block, which may overflow. Without a block, the width of the last piece is not counted, as it never was.
+                                    CommittedRunsWidth = CurrentX;
+                                }
                             }
                         }
                     }
 
-                    if (UnwrappedText.ToString().Length > 0)
+                    if (UnwrappedText.Length > 0 || IsBlockInLine)
                     {
                         var CommittedText = UnwrappedText.ToString();
                         CurrentLine.Add(Run.AsTextRun(CommittedText));
-                        CommittedRunsWidth += Measurer.MeasureText(CommittedText, TextRun.Settings.IsBold, TextRun.Settings.IsItalic).X;
+                        CommittedRunsWidth += MeasureRunText(Measurer, TextRun, CommittedText).X;
                     }
                 }
             }

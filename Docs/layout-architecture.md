@@ -125,7 +125,7 @@ Un enfant de `MGStackPanel` dont la mise en page est valide et dont la nouvelle 
 contenu sont translates, comme pour une fenetre deplacee) au lieu d'etre arrange de nouveau. Le decalage n'a lieu que si tout le sous-arbre est
 d'un type de la liste prouvee (`MGElement.IsShiftSafe`), si le bureau n'utilise aucune transition de mise en page et si aucun element n'a d'abonne
 `OnLayoutUpdated` autre que lui-meme ; sinon le calcul complet reste. `OnLayoutUpdated` n'est pas leve, `OnLayoutBoundsChanged` l'est. Un nouveau
-type d'element s'ajoute a la liste avec un test d'equivalence dans `MGUI.Tests/Architecture/StackPanelShiftTests` (ADR-0061).
+type d'element s'ajoute a la liste avec un test d'equivalence dans `MGUI.Tests/Architecture/StackPanelShiftTests` (ADR-0062).
 
 ## Image du bureau sans allocation
 

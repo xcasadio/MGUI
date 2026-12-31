@@ -59,10 +59,16 @@ public enum FTTokenType
 
     LineBreak,
 
-    /// <summary>The type of a <c>[space=n]</c> tag (MGUI ADR-0052). Last of the enumeration, so no other value moves.</summary>
+    /// <summary>The type of a <c>[space=n]</c> tag (MGUI ADR-0052).</summary>
     SpaceOpenTagType,
     /// <summary>The width of a <c>[space=n]</c> tag, a whole number from 1 to 9999.</summary>
-    SpaceValue
+    SpaceValue,
+
+    /// <summary>The type of a <c>[block=n]</c> tag (MGUI ADR-0061). The three values of a block are the last of the enumeration, so no other value moves.</summary>
+    BlockOpenTagType,
+    BlockCloseTagType,
+    /// <summary>The width of a <c>[block=n]</c> tag, a whole number from 1 to 9999.</summary>
+    BlockValue
 }
 
 /// <summary>Describes a pattern to look for when tokenizing a piece of formatted text.</summary>
@@ -158,7 +164,8 @@ public class FTTokenizer
             FTTokenType.ImageOpenTagType,
             FTTokenType.ToolTipOpenTagType,
             FTTokenType.ActionOpenTagType,
-            FTTokenType.SpaceOpenTagType
+            FTTokenType.SpaceOpenTagType,
+            FTTokenType.BlockOpenTagType
         };
 
         List<FTTokenType> CloseTagTypes = new() {
@@ -170,7 +177,8 @@ public class FTTokenizer
             FTTokenType.BackgroundCloseTagType,
             FTTokenType.ShadowCloseTagType,
             FTTokenType.ToolTipCloseTagType,
-            FTTokenType.ActionCloseTagType
+            FTTokenType.ActionCloseTagType,
+            FTTokenType.BlockCloseTagType
         };
 
         List<FTTokenType> TagValues = new() {
@@ -182,7 +190,8 @@ public class FTTokenizer
             FTTokenType.ImageValue,
             FTTokenType.ToolTipValue,
             FTTokenType.ActionValue,
-            FTTokenType.SpaceValue
+            FTTokenType.SpaceValue,
+            FTTokenType.BlockValue
         };
 
         var EscapedOpenTag = Regex.Escape(OpenTagChar.ToString());
@@ -282,6 +291,15 @@ public class FTTokenizer
             Enumerable.Empty<FTTokenType?>())
         );
 
+        Definitions.Add(new(FTTokenType.BlockOpenTagType, $@"^{Word("block")}(?=\=)",
+            AsEnumerable<FTTokenType?>(FTTokenType.OpenTag),
+            Enumerable.Empty<FTTokenType?>())
+        );
+        Definitions.Add(new(FTTokenType.BlockCloseTagType, $@"^(\\|\/){Word("block")}(?={EscapedCloseTag})",
+            AsEnumerable<FTTokenType?>(FTTokenType.OpenTag),
+            Enumerable.Empty<FTTokenType?>())
+        );
+
         var ToolTipTypePattern = $@"({Word("tooltip")}|{Word("tt")})";
         Definitions.Add(new(FTTokenType.ToolTipOpenTagType, $@"^{ToolTipTypePattern}",
             AsEnumerable<FTTokenType?>(FTTokenType.OpenTag),
@@ -354,6 +372,11 @@ public class FTTokenizer
             Enumerable.Empty<FTTokenType?>())
         );
 
+        Definitions.Add(new(FTTokenType.BlockValue, $@"^={SpaceValuePattern}(?={EscapedCloseTag})",
+            AsEnumerable<FTTokenType?>(FTTokenType.BlockOpenTagType),
+            Enumerable.Empty<FTTokenType?>())
+        );
+
         //  Invalid Token
         Definitions.Add(new(FTTokenType.InvalidToken, @"^.*",
             Enumerable.Empty<FTTokenType?>(),
@@ -423,10 +446,10 @@ public class FTTokenizer
 
     //  The name to reference the texture by, followed by an optional target size X Y
     //  EX: "[img=Gold.png 32x16]" would reference a texture by name="Gold.png", and draw it with Width=32, Height=16
-    /// <summary>The width of a <c>[space=n]</c> tag: 1 to 4 ASCII digits, no leading zero (MGUI ADR-0052).</summary>
+    /// <summary>The width of a <c>[space=n]</c> or of a <c>[block=n]</c>: 1 to 4 ASCII digits, no leading zero (MGUI ADR-0052, ADR-0061).</summary>
     private const string SpaceValuePattern = "[1-9][0-9]{0,3}";
 
-    /// <summary>The width of the value of a <c>[space=n]</c> tag, the '=' included.</summary>
+    /// <summary>The width of the value of a <c>[space=n]</c> or of a <c>[block=n]</c>, the '=' included.</summary>
     internal static int ParseSpaceValue(string Value) => int.Parse(Value.AsSpan(1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture);
 
     private static readonly string ImageValuePattern = $@"(?<SourceName>.+?)( (?<Width>[0-9]{{1,4}})( |,|x|X)(?<Height>[0-9]{{1,4}}))?{CloseTagOrEndOfStringLookahead}";
@@ -523,6 +546,7 @@ public class FTTokenizer
         StringBuilder CurrentStringLiteral = new();
 
         FTTokenType? PreviousToken = null;
+        var NoBlockCloseBefore = 0;
         while (Index < Text.Length)
         {
             var Match = LiteralRegex.Match(Text, Index);
@@ -554,6 +578,20 @@ public class FTTokenizer
                     TagTokens = TokenizeTag(CurrentStringLiteral.Length > 0 ? FTTokenType.StringLiteral : PreviousToken, Text, Index, TagEndSearchStop);
                 }
 
+                //  A block is read whole, its content as text: without its closing tag it is text, and a closing tag read here closes nothing (MGUI ADR-0061)
+                var IsBlock = TagTokens != null && TagTokens[1].TokenType == FTTokenType.BlockOpenTagType;
+                var ContentEnd = 0;
+                var AfterBlock = 0;
+                if (IsBlock && (TagEndSearchStop + 1 < NoBlockCloseBefore || !FormattedTextBlockTag.TryFindClose(Text, TagEndSearchStop + 1, out ContentEnd, out AfterBlock)))
+                {
+                    NoBlockCloseBefore = Math.Max(NoBlockCloseBefore, ContentEnd);
+                    TagTokens = null;
+                }
+                else if (TagTokens != null && TagTokens[1].TokenType == FTTokenType.BlockCloseTagType)
+                {
+                    TagTokens = null;
+                }
+
                 if (TagTokens == null)
                 {
                     CurrentStringLiteral.Append(Text[Index]);
@@ -576,8 +614,32 @@ public class FTTokenizer
                     yield return Item;
                 }
 
-                Index = TagEndSearchStop + 1;
                 PreviousToken = FTTokenType.CloseTag;
+                if (!IsBlock)
+                {
+                    Index = TagEndSearchStop + 1;
+                    continue;
+                }
+
+                var ContentPosition = TagEndSearchStop + 1;
+                var PendingBackslashes = 0;
+                StringBuilder Content = new();
+                while (FormattedTextBlockTag.TryReadChar(Text, ContentEnd, ref ContentPosition, ref PendingBackslashes, out var ContentChar))
+                {
+                    Content.Append(ContentChar);
+                }
+
+                if (Content.Length > 0)
+                {
+                    yield return new FTTokenMatch(FTTokenType.StringLiteral, Content.ToString(), "");
+                }
+
+                foreach (var Item in TokenizeTag(PreviousToken, Text, ContentEnd, AfterBlock - 1))
+                {
+                    yield return Item;
+                }
+
+                Index = AfterBlock;
             }
         }
 
