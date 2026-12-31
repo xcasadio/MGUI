@@ -6304,13 +6304,28 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
         selfMeasurement = default;
         fullMeasurement = default;
         return AvailableSize.Height >= UnboundedHeight
-               && TryGetUnboundedHeightMeasurement(RecentMeasurementsSelfOnly, AvailableSize.Width, out selfMeasurement)
-               && TryGetUnboundedHeightMeasurement(RecentMeasurementsFull, AvailableSize.Width, out fullMeasurement)
+               && TryGetUnboundedHeightMeasurement(RecentMeasurementsSelfOnly, AvailableSize.Width, out var SelfIndex)
+               && TryGetUnboundedHeightMeasurement(RecentMeasurementsFull, AvailableSize.Width, out var FullIndex)
                && SelfOrParentWindow?.Desktop?.HasLayoutTransitions == false
-               && CanReuseUnboundedHeightMeasurement();
+               && CanReuseUnboundedHeightMeasurement()
+               && Raise(RecentMeasurementsSelfOnly, SelfIndex, AvailableSize, out selfMeasurement)
+               && Raise(RecentMeasurementsFull, FullIndex, AvailableSize, out fullMeasurement);
     }
 
-    private static bool TryGetUnboundedHeightMeasurement(List<ElementMeasurement> Measurements, int Width, out ElementMeasurement Result)
+    //  The entry now stands for the offered height, so the next layouts find it without walking the content again. A greater height with
+    //  the same requested size also answers for the former one.
+    private static bool Raise(List<ElementMeasurement> Measurements, int Index, Size AvailableSize, out ElementMeasurement Result)
+    {
+        Result = Measurements[Index];
+        if (Result.AvailableSize.Height < AvailableSize.Height)
+        {
+            Result = Measurements[Index] = Result with { AvailableSize = AvailableSize };
+        }
+
+        return true;
+    }
+
+    private static bool TryGetUnboundedHeightMeasurement(List<ElementMeasurement> Measurements, int Width, out int Index)
     {
         for (var i = 0; i < Measurements.Count; i++)
         {
@@ -6318,12 +6333,12 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
             if (Measurement.AvailableSize.Width == Width && Measurement.AvailableSize.Height >= UnboundedHeight
                 && Measurement.RequestedSize.Height < UnboundedHeight)
             {
-                Result = Measurement;
+                Index = i;
                 return true;
             }
         }
 
-        Result = default;
+        Index = -1;
         return false;
     }
 
