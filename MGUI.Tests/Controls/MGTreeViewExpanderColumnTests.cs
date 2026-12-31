@@ -1,5 +1,6 @@
 using System;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Styling;
 using MGUI.Shared.Input.Mouse;
 using MGUI.Shared.Rendering;
@@ -203,6 +204,41 @@ public class MGTreeViewExpanderColumnTests
 
         MGTreeView treeView = window.GetElementByName<MGTreeView>("Tree");
         Assert.Equal(24, treeView.ExpanderButtonSize);
+    }
+
+    [Fact]
+    public void An_Extra_Selected_Row_Is_Painted_Like_The_Selected_One_Without_Being_It()
+    {
+        Harness harness = Harness.Create();
+        MGTreeViewItem first = new(harness.Window) { Header = "First" };
+        MGTreeViewItem second = new(harness.Window) { Header = "Second" };
+        harness.TreeView.AddItem(first);
+        harness.TreeView.AddItem(second);
+        harness.TreeView.SelectionBackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(Color.Orange));
+        harness.Show();
+
+        harness.TreeView.SelectItem(first);
+        second.IsExtraSelected = true;
+
+        Assert.Same(first, harness.TreeView.SelectedItem);
+        Assert.Equal(Color.Orange, HeaderColor(second));
+
+        // Selecting and leaving the row keeps what the host asked for.
+        harness.TreeView.SelectItem(second);
+        harness.TreeView.SelectItem(first);
+        Assert.Equal(Color.Orange, HeaderColor(second));
+
+        second.IsExtraSelected = false;
+        Assert.NotEqual(Color.Orange, HeaderColor(second));
+        Assert.Equal(Color.Orange, HeaderColor(first));
+    }
+
+    private static Color? HeaderColor(MGTreeViewItem item)
+    {
+        var panel = (MGElement)typeof(MGTreeViewItem)
+            .GetProperty("HeaderPanel", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(item)!;
+        return (panel.BackgroundBrush?.NormalValue as MGSolidFillBrush)?.Color;
     }
 
     private sealed class Harness

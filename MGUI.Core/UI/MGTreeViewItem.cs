@@ -570,6 +570,26 @@ public class MGTreeViewItem : MGSingleContentHost
         }
     }
 
+    private bool _isExtraSelected;
+
+    /// <summary>
+    /// Paints this item like the selected one without being the <see cref="MGTreeView.SelectedItem"/> of its tree, for a host
+    /// that holds several objects selected. The tree never changes it: the host sets it and clears it.
+    /// </summary>
+    public bool IsExtraSelected
+    {
+        get => _isExtraSelected;
+        set
+        {
+            if (_isExtraSelected != value)
+            {
+                _isExtraSelected = value;
+                RefreshSelectionVisual();
+                NotifyPropertyChanged(nameof(IsExtraSelected));
+            }
+        }
+    }
+
     /// <summary>
     /// Sets the selection state of this item.
     /// </summary>
@@ -587,7 +607,7 @@ public class MGTreeViewItem : MGSingleContentHost
 
     internal void RefreshSelectionVisual()
     {
-        if (IsSelected && OwnerTreeView != null)
+        if ((IsSelected || IsExtraSelected) && OwnerTreeView != null)
         {
             if (!_HasStoredSelectionVisualState)
             {

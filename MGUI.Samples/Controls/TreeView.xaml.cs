@@ -20,6 +20,12 @@ namespace MGUI.Samples.Controls
             largeIndentTree.SelectionBackgroundBrush = selectionBrush;
             largeIndentTree.SelectionForeground = Color.Black;
 
+            // A row painted like the selected one, for a host that holds several objects selected.
+            if (selectionTree.Items.Count > 1)
+            {
+                selectionTree.Items[1].IsExtraSelected = true;
+            }
+
             selectionTree.SelectionChanged += (sender, item) =>
             {
                 string label = item?.Header?.ToString() ?? "none";
