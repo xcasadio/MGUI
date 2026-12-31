@@ -269,6 +269,10 @@ public abstract class Element : XAMLBindableBase
     public FillBrush DisabledBackground { get; set; }
     [Category("Appearance")]
     public FillBrush SelectedBackground { get; set; }
+    /// <summary>The background while the element shows the keyboard or gamepad focus. When it is null, <see cref="Background"/> is drawn, and the theme's
+    /// when that is null too. Not to be confused with <see cref="BackgroundFocusedColor"/>, the color laid over the background under the mouse.</summary>
+    [Category("Appearance")]
+    public FillBrush FocusedBackground { get; set; }
     [Category("Appearance")]
     public XAMLColor? BackgroundFocusedColor { get; set; }
 
@@ -1016,6 +1020,7 @@ public abstract class Element : XAMLBindableBase
         yield return (Overlay, Element.OverlayBrush, $"{nameof(MGElement.OverlayBrush)}");
         yield return (DisabledBackground, Element.BackgroundBrush?.DisabledValue, $"{nameof(MGElement.BackgroundBrush)}.{nameof(VisualStateFillBrush.DisabledValue)}");
         yield return (SelectedBackground, Element.BackgroundBrush?.SelectedValue, $"{nameof(MGElement.BackgroundBrush)}.{nameof(VisualStateFillBrush.SelectedValue)}");
+        yield return (FocusedBackground, Element.BackgroundBrush?.FocusedValue, $"{nameof(MGElement.BackgroundBrush)}.{nameof(VisualStateFillBrush.FocusedValue)}");
     }
 
     /// <summary>Returns a list of non-<see cref="MGElement"/> objects that support <see cref="DataBinding"/>s in XAML.<para/>
@@ -1058,6 +1063,7 @@ public abstract class Element : XAMLBindableBase
         { nameof(TextBlock.Foreground), $"{nameof(MGTextBlock.Foreground)}.{nameof(VisualStateFillBrush.NormalValue)}" },
         { nameof(Overlay), $"{nameof(MGElement.OverlayBrush)}" },
         { nameof(SelectedBackground), $"{nameof(MGElement.BackgroundBrush)}.{nameof(VisualStateFillBrush.SelectedValue)}" },
+        { nameof(FocusedBackground), $"{nameof(MGElement.BackgroundBrush)}.{nameof(VisualStateFillBrush.FocusedValue)}" },
         { nameof(DisabledBackground), $"{nameof(MGElement.BackgroundBrush)}.{nameof(VisualStateFillBrush.DisabledValue)}" },
         { nameof(TextForeground), $"{nameof(MGElement.DefaultTextForeground)}.{nameof(VisualStateSetting<XNAColor>.NormalValue)}" },
         { nameof(SelectedTextForeground), $"{nameof(MGElement.DefaultTextForeground)}.{nameof(VisualStateSetting<XNAColor>.SelectedValue)}" },
@@ -1190,13 +1196,39 @@ public abstract class Element : XAMLBindableBase
         element.SetBackgroundSlot(UIValueSlot.Focused, explicitBackground.Copy(), source);
     }
 
+    /// <summary>True when an attribute, a style, a binding or a resource gives <see cref="FocusedBackground"/>, which <see cref="Background"/> then leaves alone.</summary>
+    private bool SetsFocusedBackground => FocusedBackground != null || HasFocusedBackgroundReference;
+
+    private bool HasFocusedBackgroundReference
+        => Bindings.Any(x => x.TargetPath == nameof(FocusedBackground)) || ResourceReferences.Any(x => x.TargetPath == nameof(FocusedBackground));
+
     protected void ApplyBackground(MGElement Element)
     {
         var Desktop = Element.GetDesktop();
 
         if (Background != null)
         {
-            ApplyExplicitBackground(Element, Background.ToFillBrush(Desktop, Element), ResolveXamlSource(nameof(Background), UIInvalidationKind.Draw));
+            var Source = ResolveXamlSource(nameof(Background), UIInvalidationKind.Draw);
+            if (Source.Kind == UIValueSourceKind.LocalValue)
+            {
+                //  Named, so that a style refresh can tell the attribute from a value set by code.
+                Source = UIValueResolutionSource.LocalValue(UIInvalidationKind.Draw, nameof(Background));
+            }
+
+            var Brush = Background.ToFillBrush(Desktop, Element);
+            if (!SetsFocusedBackground)
+            {
+                ApplyExplicitBackground(Element, Brush, Source);
+            }
+            else
+            {
+                Element.SetBackgroundSlot(UIValueSlot.Normal, Brush, Source);
+            }
+        }
+
+        if (FocusedBackground != null)
+        {
+            Element.SetBackgroundSlot(UIValueSlot.Focused, FocusedBackground.ToFillBrush(Desktop, Element), ResolveXamlSource(nameof(FocusedBackground), UIInvalidationKind.Draw));
         }
 
         if (DisabledBackground != null)
@@ -1449,7 +1481,7 @@ public abstract class Element : XAMLBindableBase
             ? new HashSet<string>(VisualStates.Select(x => x.Name), StringComparer.OrdinalIgnoreCase)
             : null;
         StyleScope = new ElementStyleScope(GetType(), ElementType, StyleNames, IsStyleable, UsesResourceStyles, InlineStyles,
-            ModifiedPropertyNames.Count > 0 ? ModifiedPropertyNames : null, OwnTransitionPaths, OwnVisualStateNames);
+            ModifiedPropertyNames.Count > 0 ? ModifiedPropertyNames : null, OwnTransitionPaths, OwnVisualStateNames, HasFocusedBackgroundReference);
 
         //  Recursively process all children
         foreach (var Child in GetChildren())

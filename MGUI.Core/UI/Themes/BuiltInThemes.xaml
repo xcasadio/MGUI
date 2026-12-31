@@ -5,33 +5,42 @@
         <ThemeBackgroundDefinition.Value>
           <ThemeVisualStateFillBrushDefinition NormalValue="rgb(0,108,214)"
                                                SelectedValue="rgb(0,108,214)"
-                                               FocusedValue="rgb(41,132,221)"
                                                DisabledValue="rgb(0,108,214) * 0.5"
                                                FocusedColor="White * 0.12"
                                                PressedModifierType="Darken"
-                                               PressedModifier="0.06" />
+                                               PressedModifier="0.06">
+            <ThemeVisualStateFillBrushDefinition.FocusedValue>
+              <BorderedFillBrush BorderThickness="2" BorderBrush="rgb(255,205,60)" FillBrush="rgb(0,108,214)" />
+            </ThemeVisualStateFillBrushDefinition.FocusedValue>
+          </ThemeVisualStateFillBrushDefinition>
         </ThemeBackgroundDefinition.Value>
       </ThemeBackgroundDefinition>
       <ThemeBackgroundDefinition ElementType="ProgressButton">
         <ThemeBackgroundDefinition.Value>
           <ThemeVisualStateFillBrushDefinition NormalValue="rgb(0,108,214)"
                                                SelectedValue="rgb(0,108,214)"
-                                               FocusedValue="rgb(41,132,221)"
                                                DisabledValue="rgb(0,108,214) * 0.5"
                                                FocusedColor="White * 0.12"
                                                PressedModifierType="Darken"
-                                               PressedModifier="0.06" />
+                                               PressedModifier="0.06">
+            <ThemeVisualStateFillBrushDefinition.FocusedValue>
+              <BorderedFillBrush BorderThickness="2" BorderBrush="rgb(255,205,60)" FillBrush="rgb(0,108,214)" />
+            </ThemeVisualStateFillBrushDefinition.FocusedValue>
+          </ThemeVisualStateFillBrushDefinition>
         </ThemeBackgroundDefinition.Value>
       </ThemeBackgroundDefinition>
       <ThemeBackgroundDefinition ElementType="ComboBox">
         <ThemeBackgroundDefinition.Value>
           <ThemeVisualStateFillBrushDefinition NormalValue="rgb(0,108,214)"
                                                SelectedValue="rgb(0,108,214)"
-                                               FocusedValue="rgb(41,132,221)"
                                                DisabledValue="rgb(0,108,214) * 0.5"
                                                FocusedColor="White * 0.12"
                                                PressedModifierType="Darken"
-                                               PressedModifier="0.06" />
+                                               PressedModifier="0.06">
+            <ThemeVisualStateFillBrushDefinition.FocusedValue>
+              <BorderedFillBrush BorderThickness="2" BorderBrush="rgb(255,205,60)" FillBrush="rgb(0,108,214)" />
+            </ThemeVisualStateFillBrushDefinition.FocusedValue>
+          </ThemeVisualStateFillBrushDefinition>
         </ThemeBackgroundDefinition.Value>
       </ThemeBackgroundDefinition>
       <ThemeBackgroundDefinition ElementType="ContextMenu">
@@ -160,11 +169,14 @@
         <ThemeBackgroundDefinition.Value>
           <ThemeVisualStateFillBrushDefinition NormalValue="rgb(0,59,118)"
                                                SelectedValue="rgb(0,108,214)"
-                                               FocusedValue="rgb(41,91,140)"
                                                DisabledValue="rgb(0,59,118) * 0.5"
                                                FocusedColor="White * 0.12"
                                                PressedModifierType="Darken"
-                                               PressedModifier="0.06" />
+                                               PressedModifier="0.06">
+            <ThemeVisualStateFillBrushDefinition.FocusedValue>
+              <BorderedFillBrush BorderThickness="2" BorderBrush="rgb(255,205,60)" FillBrush="rgb(41,91,140)" />
+            </ThemeVisualStateFillBrushDefinition.FocusedValue>
+          </ThemeVisualStateFillBrushDefinition>
         </ThemeBackgroundDefinition.Value>
       </ThemeBackgroundDefinition>
       <ThemeBackgroundDefinition ElementType="ToolTip">
@@ -490,22 +502,28 @@
         <ThemeBackgroundDefinition.Value>
           <ThemeVisualStateFillBrushDefinition NormalValue="rgb(238,241,244)"
                                                SelectedValue="rgb(238,241,244)"
-                                               FocusedValue="rgb(243,245,247)"
                                                DisabledValue="rgb(238,241,244) * 0.5"
                                                FocusedColor="White * 0.18"
                                                PressedModifierType="Darken"
-                                               PressedModifier="0.06" />
+                                               PressedModifier="0.06">
+            <ThemeVisualStateFillBrushDefinition.FocusedValue>
+              <BorderedFillBrush BorderThickness="2" BorderBrush="rgb(0,90,180)" FillBrush="rgb(243,245,247)" />
+            </ThemeVisualStateFillBrushDefinition.FocusedValue>
+          </ThemeVisualStateFillBrushDefinition>
         </ThemeBackgroundDefinition.Value>
       </ThemeBackgroundDefinition>
       <ThemeBackgroundDefinition ElementType="ComboBox">
         <ThemeBackgroundDefinition.Value>
           <ThemeVisualStateFillBrushDefinition NormalValue="rgb(238,241,244)"
                                                SelectedValue="rgb(238,241,244)"
-                                               FocusedValue="rgb(243,245,247)"
                                                DisabledValue="rgb(238,241,244) * 0.5"
                                                FocusedColor="White * 0.18"
                                                PressedModifierType="Darken"
-                                               PressedModifier="0.06" />
+                                               PressedModifier="0.06">
+            <ThemeVisualStateFillBrushDefinition.FocusedValue>
+              <BorderedFillBrush BorderThickness="2" BorderBrush="rgb(0,90,180)" FillBrush="rgb(243,245,247)" />
+            </ThemeVisualStateFillBrushDefinition.FocusedValue>
+          </ThemeVisualStateFillBrushDefinition>
         </ThemeBackgroundDefinition.Value>
       </ThemeBackgroundDefinition>
       <ThemeBackgroundDefinition ElementType="ContextMenu">
@@ -624,11 +642,14 @@
         <ThemeBackgroundDefinition.Value>
           <ThemeVisualStateFillBrushDefinition NormalValue="rgb(238,241,244)"
                                                SelectedValue="rgb(152,171,191)"
-                                               FocusedValue="rgb(198,209,220)"
                                                DisabledValue="rgb(238,241,244) * 0.5"
                                                FocusedColor="White * 0.18"
                                                PressedModifierType="Darken"
-                                               PressedModifier="0.06" />
+                                               PressedModifier="0.06">
+            <ThemeVisualStateFillBrushDefinition.FocusedValue>
+              <BorderedFillBrush BorderThickness="2" BorderBrush="rgb(0,90,180)" FillBrush="rgb(198,209,220)" />
+            </ThemeVisualStateFillBrushDefinition.FocusedValue>
+          </ThemeVisualStateFillBrushDefinition>
         </ThemeBackgroundDefinition.Value>
       </ThemeBackgroundDefinition>
       <ThemeBackgroundDefinition ElementType="ToolTip">
@@ -1039,34 +1060,43 @@
       <ThemeBackgroundDefinition ElementType="Button">
         <ThemeBackgroundDefinition.Value>
           <ThemeVisualStateFillBrushDefinition NormalValue="rgb(58,58,58)"
-                                               FocusedValue="rgb(68,68,68)"
                                                SelectedValue="rgb(58,58,58)"
                                                DisabledValue="rgb(58,58,58) * 0.55"
                                                FocusedColor="White * 0.05"
                                                PressedModifierType="Darken"
-                                               PressedModifier="0.10" />
+                                               PressedModifier="0.10">
+            <ThemeVisualStateFillBrushDefinition.FocusedValue>
+              <BorderedFillBrush BorderThickness="2" BorderBrush="rgb(120,180,240)" FillBrush="rgb(68,68,68)" />
+            </ThemeVisualStateFillBrushDefinition.FocusedValue>
+          </ThemeVisualStateFillBrushDefinition>
         </ThemeBackgroundDefinition.Value>
       </ThemeBackgroundDefinition>
       <ThemeBackgroundDefinition ElementType="ToggleButton">
         <ThemeBackgroundDefinition.Value>
           <ThemeVisualStateFillBrushDefinition NormalValue="rgb(58,58,58)"
                                                SelectedValue="rgb(58,121,187)"
-                                               FocusedValue="rgb(68,68,68)"
                                                DisabledValue="rgb(58,58,58) * 0.55"
                                                FocusedColor="White * 0.05"
                                                PressedModifierType="Darken"
-                                               PressedModifier="0.10" />
+                                               PressedModifier="0.10">
+            <ThemeVisualStateFillBrushDefinition.FocusedValue>
+              <BorderedFillBrush BorderThickness="2" BorderBrush="rgb(120,180,240)" FillBrush="rgb(68,68,68)" />
+            </ThemeVisualStateFillBrushDefinition.FocusedValue>
+          </ThemeVisualStateFillBrushDefinition>
         </ThemeBackgroundDefinition.Value>
       </ThemeBackgroundDefinition>
       <ThemeBackgroundDefinition ElementType="ComboBox">
         <ThemeBackgroundDefinition.Value>
           <ThemeVisualStateFillBrushDefinition NormalValue="rgb(51,51,51)"
-                                               FocusedValue="rgb(58,58,58)"
                                                SelectedValue="rgb(51,51,51)"
                                                DisabledValue="rgb(51,51,51) * 0.55"
                                                FocusedColor="White * 0.05"
                                                PressedModifierType="Darken"
-                                               PressedModifier="0.08" />
+                                               PressedModifier="0.08">
+            <ThemeVisualStateFillBrushDefinition.FocusedValue>
+              <BorderedFillBrush BorderThickness="2" BorderBrush="rgb(120,180,240)" FillBrush="rgb(58,58,58)" />
+            </ThemeVisualStateFillBrushDefinition.FocusedValue>
+          </ThemeVisualStateFillBrushDefinition>
         </ThemeBackgroundDefinition.Value>
       </ThemeBackgroundDefinition>
       <ThemeBackgroundDefinition ElementType="TextBox">

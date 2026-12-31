@@ -10,7 +10,7 @@ internal sealed class ElementStyleScope
 {
     public ElementStyleScope(Type DefinitionType, MGElementType ElementType, string StyleNames, bool IsStyleable, bool UsesResourceStyles,
         IReadOnlyList<Style> InlineStyles, IReadOnlyCollection<string> StyledPropertyNames,
-        IReadOnlyCollection<string> OwnTransitionPaths, IReadOnlyCollection<string> OwnVisualStateNames)
+        IReadOnlyCollection<string> OwnTransitionPaths, IReadOnlyCollection<string> OwnVisualStateNames, bool HasFocusedBackgroundReference)
     {
         this.DefinitionType = DefinitionType ?? throw new ArgumentNullException(nameof(DefinitionType));
         this.ElementType = ElementType;
@@ -21,6 +21,7 @@ internal sealed class ElementStyleScope
         this.StyledPropertyNames = StyledPropertyNames;
         this.OwnTransitionPaths = OwnTransitionPaths;
         this.OwnVisualStateNames = OwnVisualStateNames;
+        this.HasFocusedBackgroundReference = HasFocusedBackgroundReference;
     }
 
     /// <summary>The XAML definition type, which decides the properties a setter can reach (a <see cref="TextBlock"/>'s foreground, a border facade).</summary>
@@ -54,4 +55,8 @@ internal sealed class ElementStyleScope
     /// <see cref="UIVisualStateCollection"/>, null when it declares none. <see cref="MGElement.RefreshStyles"/> never touches a state of one of these
     /// names, even when a style declares the same name: the element's own declaration always wins.</summary>
     public IReadOnlyCollection<string> OwnVisualStateNames { get; }
+
+    /// <summary>True when a binding or a resource gives <see cref="Element.FocusedBackground"/>, whether it has a value yet or not:
+    /// <see cref="Element.Background"/> then never fills the focused slot, neither at parse time nor in a refresh.</summary>
+    public bool HasFocusedBackgroundReference { get; }
 }
