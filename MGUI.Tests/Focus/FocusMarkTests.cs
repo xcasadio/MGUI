@@ -300,6 +300,80 @@ public class FocusMarkTests
         Assert.Equal(1, clicks());
     }
 
+    /// <summary>Same rule for the button under the mouse, which holds back the automatic focus: the first press marks it, and not the first of the window.</summary>
+    [Theory]
+    [InlineData(Keys.Enter)]
+    [InlineData(Keys.Space)]
+    public void AConfirmUnderAHoveredButton_OnlyMarksIt_AndTheNextPressRunsIt(Keys key)
+    {
+        var clicks = CountClicks(_second);
+        MoveMouse(CenterOf(_second));
+
+        for (var i = 0; i < HeldFrames; i++)
+        {
+            Frame(key);
+        }
+
+        AssertOnlyMarked(_second);
+        Assert.True(_desktop.IsFocusShown);
+        Frame();
+        Assert.Equal(0, clicks());
+
+        Frame(key);
+        Frame();
+        Assert.Equal(1, clicks());
+        AssertOnlyMarked(_second);
+    }
+
+    [Fact]
+    public void AConfirmOfTheGamepadUnderAHoveredButton_OnlyMarksIt_EvenHeld_AndTheNextPressRunsIt()
+    {
+        var clicks = CountClicks(_second);
+        MoveMouse(CenterOf(_second));
+
+        HoldOnTheGamepad(HoldingA);
+        AssertOnlyMarked(_second);
+        Assert.Equal(0, clicks());
+
+        PressOnTheGamepad(NoButton);
+        PressOnTheGamepad(HoldingA);
+        Assert.Equal(1, clicks());
+    }
+
+    [Theory]
+    [InlineData(Keys.J)]
+    [InlineData(Keys.F8)]
+    public void AMappedConfirmUnderAHoveredButton_OnlyMarksIt_AndTheNextPressRunsIt(Keys key)
+    {
+        _desktop.UseRawNavigationInput = false;
+        var clicks = CountClicks(_second);
+        MoveMouse(CenterOf(_second));
+
+        PressMapped(key, InputAction.Submit);
+        RepeatMapped(key, InputAction.Submit);
+        AssertOnlyMarked(_second);
+        Assert.Equal(0, clicks());
+
+        PressMapped(key, InputAction.Submit);
+        Assert.Equal(1, clicks());
+    }
+
+    [Fact]
+    public void AConfirm_RunsTheButtonThatHasTheFocus_NotTheOneUnderTheMouse()
+    {
+        FocusFirst();
+        var clicks = CountClicks(_first);
+        var hoveredClicks = CountClicks(_second);
+        MoveMouse(CenterOf(_second));
+
+        Frame(Keys.Enter);
+        Frame();
+
+        Assert.Equal(1, clicks());
+        Assert.Equal(0, hoveredClicks());
+        AssertOnlyMarked(_first);
+    }
+
     /// <summary>The press that gives the focus does nothing more while it is held: a gamepad button repeats after 350 ms.</summary>
     [Fact]
     public void AConfirmHeldOnTheGamepad_ThatGaveTheFocus_DoesNotRunTheButton_UntilItIsPressedAgain()

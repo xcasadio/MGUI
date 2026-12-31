@@ -518,8 +518,22 @@ public class UIFocusNavigationService
             UINavigationAction.MoveDown => NavigateTo(NavigationDirection.Down, source),
             UINavigationAction.MoveLeft => NavigateTo(NavigationDirection.Left, source),
             UINavigationAction.MoveRight => NavigateTo(NavigationDirection.Right, source),
+            UINavigationAction.Submit => TryFocusHoveredTarget(source),
             _ => false
         };
+
+    /// <summary>With nothing focused, a confirm gives the focus to the element under the mouse and stops there: the next press runs it, as for the
+    /// element the automatic focus chooses when the mouse is over nothing (ADR-0062).</summary>
+    private bool TryFocusHoveredTarget(KeyboardFocusSource source)
+    {
+        if (Desktop.FocusedKeyboardHandler != null || GetHoveredNavigationTarget() is not { } hovered)
+        {
+            return false;
+        }
+
+        hovered.Focus(source);
+        return true;
+    }
 
     /// <summary>The single implementation of auto-focus resolution for a root: <see cref="MGDesktop"/> delegates here
     /// rather than keeping its own copy, so the rule cannot drift between the two.</summary>
