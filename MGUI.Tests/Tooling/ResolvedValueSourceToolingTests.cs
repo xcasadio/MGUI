@@ -116,7 +116,7 @@ public class ResolvedValueSourceToolingTests
             "BackgroundBrush", "BackgroundBrush.NormalValue", "BackgroundBrush.SelectedValue", "BackgroundBrush.DisabledValue", "BackgroundBrush.FocusedValue", "BackgroundBrush.FocusedColor",
             "DefaultTextForeground", "DefaultTextForeground.NormalValue", "DefaultTextForeground.SelectedValue", "DefaultTextForeground.DisabledValue", "DefaultTextForeground.FocusedValue",
             "Foreground.NormalValue", "Foreground.SelectedValue", "Foreground.DisabledValue", "Foreground.FocusedValue",
-            "Background", "SelectedBackground", "DisabledBackground", "TextForeground", "SelectedTextForeground", "DisabledTextForeground", "Foreground",
+            "Background", "SelectedBackground", "FocusedBackground", "DisabledBackground", "TextForeground", "SelectedTextForeground", "DisabledTextForeground", "Foreground",
         }, UIToolingService.ResolvedValueSourcePropertyPaths);
 
         // Every listed path names a pilot (key, slot) that the store read understands, on a suitable element.

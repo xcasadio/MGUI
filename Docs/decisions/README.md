@@ -74,3 +74,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0059 | A window carries what was put on its title bar to the parts of a new template | Accepted | 2026-12-26 |
 | ADR-0060 | A context menu template declares the window chrome only, the menu owns its scroll viewer and items panel | Accepted | 2026-12-26 |
 | ADR-0061 | A block of text keeps its width and is never broken | Proposed | 2026-12-29 |
+| ADR-0062 | The element that has the focus shows it, and a screen can choose how | Proposed | 2026-12-31 |

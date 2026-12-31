@@ -423,6 +423,7 @@ public static class UIToolingService
         "Foreground.FocusedValue",
         "Background",
         "SelectedBackground",
+        "FocusedBackground",
         "DisabledBackground",
         "TextForeground",
         "SelectedTextForeground",

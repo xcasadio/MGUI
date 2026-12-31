@@ -1,5 +1,6 @@
 using MGUI.Core.UI.Animation;
 using MGUI.Core.UI.Animation.States;
+using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Styling;
 using System.Collections.Concurrent;
 using System.ComponentModel;
@@ -64,6 +65,8 @@ internal static class ElementStyleRefresher
             (element, value, source) => element.SetBackgroundSlot(UIValueSlot.Disabled, ((FillBrush)value).ToFillBrush(element.GetDesktop(), element), source)),
         OnElement(nameof(Element.SelectedBackground), UIInvalidationKind.Draw, UIPilotProperty.Background, UIValueSlot.Selected,
             (element, value, source) => element.SetBackgroundSlot(UIValueSlot.Selected, ((FillBrush)value).ToFillBrush(element.GetDesktop(), element), source)),
+        OnElement(nameof(Element.FocusedBackground), UIInvalidationKind.Draw, UIPilotProperty.Background, UIValueSlot.Focused,
+            (element, value, source) => element.SetBackgroundSlot(UIValueSlot.Focused, ((FillBrush)value).ToFillBrush(element.GetDesktop(), element), source)),
         OnElement(nameof(Element.BackgroundFocusedColor), UIInvalidationKind.Draw, UIPilotProperty.Background, UIValueSlot.FocusedColor,
             (element, value, source) => element.SetBackgroundFocusedColor(((XAMLColor)value).ToXNAColor(), source)),
         OnElement(nameof(Element.TextForeground), UIInvalidationKind.Draw, UIPilotProperty.DefaultTextForeground, UIValueSlot.Normal,
@@ -235,6 +238,14 @@ internal static class ElementStyleRefresher
             }
         }
 
+        // Background and FocusedBackground share the focused slot: the one that ends up holding it goes last.
+        var RefreshesFocusedBackground = PropertyNames.Remove(nameof(XAML.Element.FocusedBackground));
+        if (RefreshesFocusedBackground)
+        {
+            var IsStillStyled = ImplicitValues.ContainsKey(nameof(XAML.Element.FocusedBackground)) || ExplicitValues.ContainsKey(nameof(XAML.Element.FocusedBackground));
+            PropertyNames.Insert(IsStillStyled ? PropertyNames.Count : 0, nameof(XAML.Element.FocusedBackground));
+        }
+
         HashSet<string> StyledProperties = null;
         foreach (var PropertyName in PropertyNames)
         {
@@ -295,12 +306,40 @@ internal static class ElementStyleRefresher
             }
         }
 
+        if (RefreshesFocusedBackground)
+        {
+            RefreshBackgroundOverFocus(Element, StyledProperties?.Contains(nameof(XAML.Element.FocusedBackground)) == true);
+        }
+
         Element.RefreshedStyleProperties = StyledProperties ?? NoProperties;
 
         // Hot refresh of the style-owned transitions and visual states (ADR-0008, decision 9). Kept out of the setter pass above.
         if (Scope.IsStyleable)
         {
             RefreshStyleAnimations(Element, Scope, Pass);
+        }
+    }
+
+    /// <summary>The <c>Background</c> attribute of an element covers the focused slot only when nothing sets a <c>FocusedBackground</c>, as at parse time
+    /// (<see cref="XAML.Element.ApplyBackground"/>).</summary>
+    private static void RefreshBackgroundOverFocus(MGElement Element, bool IsFocusedBackgroundStyled)
+    {
+        const UIValueSourceKind Local = UIValueSourceKind.LocalValue;
+        if (!Element.TryGetResolvedContribution(UIPilotProperty.Background, UIValueSlot.Normal, Local, out UIResolvedValue<IFillBrush> Normal)
+            || Normal.Source.Name != nameof(XAML.Element.Background))
+        {
+            return;
+        }
+
+        var HasFocused = Element.TryGetResolvedContribution(UIPilotProperty.Background, UIValueSlot.Focused, Local, out UIResolvedValue<IFillBrush> Focused);
+        if (IsFocusedBackgroundStyled && HasFocused && Focused.Source.Name == nameof(XAML.Element.Background))
+        {
+            Element.ClearPilotSource(UIPilotProperty.Background, UIValueSlot.Focused, Local);
+        }
+        else if (!IsFocusedBackgroundStyled && !HasFocused
+                 && !Element.TryGetResolvedContribution(UIPilotProperty.Background, UIValueSlot.Focused, UIValueSourceKind.LocalBinding, out UIResolvedValue<IFillBrush> _))
+        {
+            Element.SetBackgroundSlot(UIValueSlot.Focused, Normal.Value.Copy(), Normal.Source);
         }
     }
 

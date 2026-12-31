@@ -233,7 +233,14 @@ public class DesktopFrameCharacterisationTests
     [Fact]
     public void AWindowWithAFocusedButtonUnderAScriptedMouse_RaisesTheSameEventsInTheSameOrder()
     {
-        FrozenJournal.Assert("mouse scenario with focus", 151, "7FAD4FBC3C5C75D3", RunMouseScenario(true));
+        List<string> lines = RunMouseScenario(true);
+
+        //  Frozen when a focused button showed its focus outside the pointer mode only. Since ADR-0062 a focus given by code shows from the start:
+        //  that is the only difference, on the lines of the button.
+        List<string> withoutTheFocusMark = lines
+            .Select(line => line.Replace("Primary = Focused", "Primary = Normal").Replace("IsFocused = True", "IsFocused = False")).ToList();
+        Assert.Equal(39, lines.Zip(withoutTheFocusMark).Count(pair => pair.First != pair.Second));
+        FrozenJournal.Assert("mouse scenario with focus", 151, "7FAD4FBC3C5C75D3", withoutTheFocusMark);
     }
 
     //  ---- Update: nested windows -------------------------------------------------------------------------------------------------------

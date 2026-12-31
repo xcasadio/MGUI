@@ -4083,7 +4083,8 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
             IsHovered,
             IsSelfOrAncestorOf(displayingWindow.HoveredElement),
             hasKeyboardFocus,
-            shouldDisplayFocusedState);
+            //  The mouse over the focused element shows as over any other one, except while the keyboard or the gamepad drives.
+            shouldDisplayFocusedState && desktop.ActiveInputMode != UIInputMode.Pointer);
         VisualState = new(newPVS, newSVS);
         _animationSlot?.VisualStatesOrNull?.Refresh();
         SyncBorderHighlightRun();

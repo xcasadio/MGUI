@@ -599,7 +599,11 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
         }
     }
 
-    internal bool ShouldDisplayFocusedState => ActiveInputMode != UIInputMode.Pointer;
+    /// <summary>The focus shows itself, whatever the last device was, until a click gives it to another element: the mouse moving does not hide
+    /// which element the next key acts on (ADR-0062).</summary>
+    private bool _isFocusShownInPointerMode;
+
+    internal bool ShouldDisplayFocusedState => ActiveInputMode != UIInputMode.Pointer || _isFocusShownInPointerMode;
 
     private sealed class FocusScopeEntry
     {
@@ -1379,6 +1383,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
                 LastFocusChangeSource = value != null && QueuedFocusedKeyboardHandler == value && QueuedFocusedKeyboardHandlerSource.HasValue
                     ? QueuedFocusedKeyboardHandlerSource.Value
                     : KeyboardFocusSource.Programmatic;
+                _isFocusShownInPointerMode = LastFocusChangeSource != KeyboardFocusSource.Pointer;
                 if (Previous is ITextEntryHost PreviousTextEntryHost)
                 {
                     PreviousTextEntryHost.ReadonlyChanged -= TextBox_ReadonlyChanged;
@@ -1834,6 +1839,7 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
             var isTextEntryFocused = focusCandidate is ITextEntryHost focusedTextEntryHost && !focusedTextEntryHost.IsReadonly;
             var hasNavigationActivity = HasKeyboardActivity(InputTracker.Keyboard) || InputTracker.GamePad.HasActivity();
             ActiveInputMode = ResolveInputMode(HasMouseActivity(InputTracker.Mouse), hasNavigationActivity, isTextEntryFocused, ActiveInputMode);
+            _isFocusShownInPointerMode |= ActiveInputMode != UIInputMode.Pointer;
             QueueAutoFocusIfNeeded(true);
             ApplyQueuedFocusChange();
         }
