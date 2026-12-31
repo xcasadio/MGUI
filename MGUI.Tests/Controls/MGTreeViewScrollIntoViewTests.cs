@@ -85,6 +85,53 @@ public class MGTreeViewScrollIntoViewTests
         harness.AssertInView(added);
     }
 
+    public enum Leaving
+    {
+        Nothing,
+        TheRow,
+        ItsParent,
+        TheSelection,
+    }
+
+    //  The scroll waits for the layout; what leaves before it must not move the view.
+    [Theory]
+    [InlineData(Leaving.Nothing)]
+    [InlineData(Leaving.TheRow)]
+    [InlineData(Leaving.ItsParent)]
+    [InlineData(Leaving.TheSelection)]
+    public void A_Waiting_Scroll_Is_Forgotten_With_Its_Row(Leaving leaving)
+    {
+        Harness harness = Harness.Create();
+        MGTreeViewItem parent = harness.Row("Parent");
+        MGTreeViewItem child = harness.Row("Child");
+        parent.AddItem(child);
+        parent.IsExpanded = true;
+        harness.Tree.AddItem(parent);
+        harness.Settle();
+        Assert.Equal(0, harness.Tree.ScrollViewer.VerticalOffset);
+
+        //  A change in the same frame makes the scroll wait.
+        harness.Tree.AddItem(harness.Row("Other"));
+        harness.Tree.SelectItem(child);
+        switch (leaving)
+        {
+            case Leaving.TheRow: parent.RemoveItem(child); break;
+            case Leaving.ItsParent: harness.Tree.RemoveItem(parent); break;
+            case Leaving.TheSelection: harness.Tree.ClearSelection(); break;
+        }
+
+        harness.Settle();
+
+        if (leaving == Leaving.Nothing)
+        {
+            harness.AssertInView(child);
+        }
+        else
+        {
+            Assert.Equal(0, harness.Tree.ScrollViewer.VerticalOffset);
+        }
+    }
+
     private sealed class Harness
     {
         private readonly GraphTestRuntime _runtime = new(new Rectangle(0, 0, 640, 480));

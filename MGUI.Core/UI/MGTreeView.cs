@@ -817,6 +817,11 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
         }
 
         _SelectedItem = item;
+        if (item == null)
+        {
+            _PendingScrollItem = null;
+        }
+
         if (_SelectedItem != null)
         {
             _SelectedItem.SetSelected(true);
@@ -858,8 +863,23 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
         {
             var Item = _PendingScrollItem;
             _PendingScrollItem = null;
-            ScrollToPlacedItem(Item);
+
+            //  The row, or a row above it, may have left the tree since it was asked into view.
+            if (IsInTree(Item))
+            {
+                ScrollToPlacedItem(Item);
+            }
         }
+    }
+
+    private bool IsInTree(MGTreeViewItem item)
+    {
+        while (item.ParentItem != null)
+        {
+            item = item.ParentItem;
+        }
+
+        return _Items.Contains(item);
     }
 
     /// <summary>

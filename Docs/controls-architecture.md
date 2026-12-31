@@ -133,7 +133,7 @@ Templates dans `MGControlTemplateCatalog` : `GraphViewTemplateName`, `GraphNodeT
 `MGTreeView` et `MGTreeViewItem` construisent une ligne par element (pas de virtualisation) et se modifient ligne par ligne :
 
 - `AddItem` ajoute a la fin ; `InsertItem(index, item)` place la ligne a `index` parmi les enfants (ou parmi les racines sur l'arbre). Un index hors limites leve `ArgumentOutOfRangeException` et rien ne change ; sur un element, un enfant deplace parmi ses freres se compte sans lui. Sur un element, une ligne qui a deja un parent le quitte d'abord.
-- `ScrollIntoView` (appele par `SelectItem`) ne deplace pas la vue quand la ligne est deja visible. Quand des lignes ont change depuis la derniere mise en page, la vue defile apres la suivante, dans la meme image a l'ecran.
+- `ScrollIntoView` (appele par `SelectItem`) ne deplace pas la vue quand la ligne est deja visible. Quand des lignes ont change depuis la derniere mise en page, la vue defile apres la suivante, dans la meme image a l'ecran. La demande en attente est oubliee quand la ligne, ou une ligne au-dessus d'elle, quitte l'arbre, et quand la selection est videe.
 - `RemoveItem` retire une ligne ; le triangle suit le premier enfant qui entre et le dernier qui sort.
 - La liste des lignes visibles, lue par le clavier et le defilement, est marquee perimee par chaque ajout, retrait, ouverture ou fermeture, et refaite a sa prochaine lecture : un lot d'ajouts ne la refait qu'une fois.
 
