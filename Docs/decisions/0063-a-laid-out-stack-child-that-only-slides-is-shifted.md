@@ -1,4 +1,4 @@
-# ADR-0062: A laid out stack child that only slides is shifted instead of arranged again
+# ADR-0063: A laid out stack child that only slides is shifted instead of arranged again
 
 - **Status**: Accepted
 - **Date**: 2026-12-31
