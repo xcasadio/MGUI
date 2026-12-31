@@ -128,6 +128,14 @@ Double-clic sur un `MGGraphCommentBox` -> `MGGraphView.TryBeginCommentEdit` : le
 
 Templates dans `MGControlTemplateCatalog` : `GraphViewTemplateName`, `GraphNodeTemplateName`, `GraphPortTemplateName`, `GraphCommentBoxTemplateName`. Chrome dans `MGThemeGraphSettings` (`MGTheme.Graph`). Details des parts et tokens : `Docs/graph-view-v1-guide.md`.
 
+## TreeView : edition des lignes
+
+`MGTreeView` et `MGTreeViewItem` construisent une ligne par element (pas de virtualisation) et se modifient ligne par ligne :
+
+- `AddItem` ajoute a la fin ; `InsertItem(index, item)` place la ligne a `index` parmi les enfants (ou parmi les racines sur l'arbre). Un index hors limites leve `ArgumentOutOfRangeException` et rien ne change ; sur un element, un enfant deplace parmi ses freres se compte sans lui. Sur un element, une ligne qui a deja un parent le quitte d'abord.
+- `RemoveItem` retire une ligne ; le triangle suit le premier enfant qui entre et le dernier qui sort.
+- La liste des lignes visibles, lue par le clavier et le defilement, est marquee perimee par chaque ajout, retrait, ouverture ou fermeture, et refaite a sa prochaine lecture : un lot d'ajouts ne la refait qu'une fois.
+
 ## ColorPicker
 
 Environ 40 fichiers dans `MGUI.Core/UI/Color/`. Utilisation : `Docs/mgui_colorpicker_usage_guide.md`.

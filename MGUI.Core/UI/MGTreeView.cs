@@ -45,6 +45,7 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
     private readonly ObservableCollection<MGTreeViewItem> _Items;
     private MGTreeViewItem _SelectedItem;
     private readonly List<MGTreeViewItem> _VisibleItemsCache;
+    private bool _AreVisibleItemsStale;
     private int _IndentSize = MGControlTemplateCatalog.DefaultTreeViewIndentSize;
     private int _ExpanderButtonSize = MGControlTemplateCatalog.DefaultTreeViewExpanderButtonSize;
     private VisualStateFillBrush _SelectionBackgroundBrush;
@@ -404,7 +405,7 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
         {
             if (e.Key is Keys.Down or Keys.Up or Keys.Home or Keys.End or Keys.Left or Keys.Right or Keys.Enter or Keys.Space)
             {
-                var firstItem = _VisibleItemsCache?.FirstOrDefault();
+                var firstItem = VisibleItems.FirstOrDefault();
                 if (firstItem != null)
                 {
                     SelectItem(firstItem);
@@ -451,7 +452,6 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
                         SelectItem(firstChild);
                     }
                 }
-                RebuildVisibleItemsCache();
                 e.SetHandledBy(this, true);
                 break;
             case Keys.Left:
@@ -464,12 +464,11 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
                     SelectItem(SelectedItem.ParentItem);
                 }
 
-                RebuildVisibleItemsCache();
                 e.SetHandledBy(this, true);
                 break;
             case Keys.Home:
             {
-                var first = _VisibleItemsCache?.FirstOrDefault();
+                var first = VisibleItems.FirstOrDefault();
                 if (first != null)
                 {
                     SelectItem(first);
@@ -480,7 +479,7 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
             }
             case Keys.End:
             {
-                var last = _VisibleItemsCache?.LastOrDefault();
+                var last = VisibleItems.LastOrDefault();
                 if (last != null)
                 {
                     SelectItem(last);
@@ -492,7 +491,6 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
             case Keys.Space:
             case Keys.Enter:
                 SelectedItem.ToggleExpansion();
-                RebuildVisibleItemsCache();
                 e.SetHandledBy(this, true);
                 break;
         }
@@ -500,7 +498,8 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
 
     public override bool TryHandleNavigationAction(UINavigationAction action)
     {
-        if (_VisibleItemsCache.Count == 0)
+        var visibleItems = VisibleItems;
+        if (visibleItems.Count == 0)
         {
             return false;
         }
@@ -509,7 +508,7 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
         {
             if (action is UINavigationAction.MoveDown or UINavigationAction.MoveUp or UINavigationAction.Home or UINavigationAction.End or UINavigationAction.MoveLeft or UINavigationAction.MoveRight or UINavigationAction.Submit)
             {
-                var firstItem = _VisibleItemsCache.FirstOrDefault();
+                var firstItem = visibleItems.FirstOrDefault();
                 if (firstItem != null)
                 {
                     SelectItem(firstItem);
@@ -527,14 +526,14 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
             case UINavigationAction.Home:
             case UINavigationAction.End:
             {
-                var currentIndex = _VisibleItemsCache.IndexOf(SelectedItem);
-                var nextIndex = GetNextVisibleNavigationIndex(currentIndex, _VisibleItemsCache.Count, action);
+                var currentIndex = IndexOfVisibleItem(SelectedItem);
+                var nextIndex = GetNextVisibleNavigationIndex(currentIndex, visibleItems.Count, action);
                 if (nextIndex < 0)
                 {
                     return false;
                 }
 
-                SelectItem(_VisibleItemsCache[nextIndex]);
+                SelectItem(visibleItems[nextIndex]);
                 return true;
             }
             case UINavigationAction.MoveRight:
@@ -550,7 +549,6 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
                         SelectItem(firstChild);
                     }
                 }
-                RebuildVisibleItemsCache();
                 return true;
             case UINavigationAction.MoveLeft:
                 if (SelectedItem.IsExpanded)
@@ -562,11 +560,9 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
                     SelectItem(SelectedItem.ParentItem);
                 }
 
-                RebuildVisibleItemsCache();
                 return true;
             case UINavigationAction.Submit:
                 SelectedItem.ToggleExpansion();
-                RebuildVisibleItemsCache();
                 return true;
             default:
                 return false;
@@ -583,9 +579,10 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
                 case System.Collections.Specialized.NotifyCollectionChangedAction.Add:
                     if (e.NewItems != null)
                     {
+                        var index = e.NewStartingIndex;
                         foreach (MGTreeViewItem item in e.NewItems)
                         {
-                            ItemsPanel.TryAddChild(item);
+                            ItemsPanel.TryInsertChild(index++, item);
                         }
                     }
                     break;
@@ -603,14 +600,39 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
                     break;
             }
         }
-        RebuildVisibleItemsCache();
+        InvalidateVisibleItems();
     }
 
-    /// <summary>
-    /// Rebuilds the cache of visible items in the tree view.
-    /// </summary>
-    internal void RebuildVisibleItemsCache()
+    /// <summary>Marks the list of visible rows stale: it is rebuilt at its next read, so that many edits rebuild it once.</summary>
+    internal void InvalidateVisibleItems() => _AreVisibleItemsStale = true;
+
+    /// <summary>The rows that are shown, in display order: the root items, and the children of every expanded item.</summary>
+    internal IReadOnlyList<MGTreeViewItem> VisibleItems
     {
+        get
+        {
+            if (_AreVisibleItemsStale)
+            {
+                RebuildVisibleItems();
+            }
+
+            return _VisibleItemsCache;
+        }
+    }
+
+    /// <summary>How many times the list of visible rows was rebuilt.</summary>
+    internal int VisibleItemsRebuildCount { get; private set; }
+
+    private int IndexOfVisibleItem(MGTreeViewItem item)
+    {
+        _ = VisibleItems;
+        return _VisibleItemsCache.IndexOf(item);
+    }
+
+    private void RebuildVisibleItems()
+    {
+        _AreVisibleItemsStale = false;
+        VisibleItemsRebuildCount++;
         _VisibleItemsCache.Clear();
         foreach (var rootItem in Items)
         {
@@ -627,18 +649,31 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
     /// </summary>
     /// <param name="item">The item to add as a root-level item.</param>
     /// <exception cref="ArgumentNullException">Thrown when item is null.</exception>
-    public void AddItem(MGTreeViewItem item)
+    public void AddItem(MGTreeViewItem item) => InsertItem(_Items.Count, item);
+
+    /// <summary>
+    /// Inserts a root-level item into the tree view at <paramref name="index"/>.
+    /// </summary>
+    /// <param name="index">The position among the root items, from 0 to their number.</param>
+    /// <param name="item">The item to add as a root-level item.</param>
+    /// <exception cref="ArgumentNullException">Thrown when item is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the index is outside the root items. Nothing is changed.</exception>
+    public void InsertItem(int index, MGTreeViewItem item)
     {
         if (item == null)
         {
             throw new ArgumentNullException(nameof(item));
         }
 
-        _Items.Add(item);
+        if (index < 0 || index > _Items.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
+        _Items.Insert(index, item);
         item.ParentItem = null;
         item.Level = 0;
         RegisterItemRecursive(item);
-        RebuildVisibleItemsCache();
     }
 
     /// <summary>
@@ -672,8 +707,8 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
     {
         if (sender is MGTreeViewItem item)
         {
+            InvalidateVisibleItems();
             ItemExpanded?.Invoke(this, item);
-            RebuildVisibleItemsCache();
         }
     }
 
@@ -684,8 +719,8 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
     {
         if (sender is MGTreeViewItem item)
         {
+            InvalidateVisibleItems();
             ItemCollapsed?.Invoke(this, item);
-            RebuildVisibleItemsCache();
         }
     }
 
@@ -725,7 +760,7 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
             return null;
         }
 
-        var index = _VisibleItemsCache.IndexOf(current);
+        var index = IndexOfVisibleItem(current);
         if (index == -1)
         {
             return null;
@@ -751,7 +786,7 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
             return null;
         }
 
-        var index = _VisibleItemsCache.IndexOf(current);
+        var index = IndexOfVisibleItem(current);
         if (index == -1)
         {
             return null;
@@ -823,11 +858,6 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
             return;
         }
 
-        if (!_VisibleItemsCache.Contains(item))
-        {
-            RebuildVisibleItemsCache();
-        }
-
         if (ScrollViewer.MaxVerticalOffset <= 0)
         {
             return;
@@ -856,7 +886,7 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
         }
         else
         {
-            var index = _VisibleItemsCache.IndexOf(item);
+            var index = IndexOfVisibleItem(item);
             if (index >= 0)
             {
                 var estimatedHeight = item.ActualHeight > 0 ? item.ActualHeight : (_VisibleItemsCache.FirstOrDefault()?.ActualHeight ?? 24);
