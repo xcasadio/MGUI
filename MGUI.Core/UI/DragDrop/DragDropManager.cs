@@ -1,3 +1,4 @@
+using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework;
 
 namespace MGUI.Core.UI.DragDrop;
@@ -80,8 +81,10 @@ public class DragDropManager
         if (CurrentDropTarget != target)
         {
             // An element is updated after its children: it does not take the target from a descendant under the pointer.
-            // The descendant gives it up through NotifyDragLeave when the pointer leaves it.
-            if (CurrentDropTarget != null && target.IsSelfOrAncestorOf(CurrentDropTarget))
+            // The descendant gives it up through NotifyDragLeave when the pointer leaves it. A descendant that moved
+            // from under a pointer that stayed (scroll, rebuilt view) raises no leave: it is tested here.
+            if (CurrentDropTarget != null && target.IsSelfOrAncestorOf(CurrentDropTarget)
+                && IsStillUnder(CurrentDropTarget, position))
             {
                 return;
             }
@@ -116,7 +119,8 @@ public class DragDropManager
             return;
         }
 
-        if (target != null && target.AllowDrop)
+        // The current target may have left the pointer since the last move: nothing is dropped on it.
+        if (target != null && target.AllowDrop && (target != CurrentDropTarget || IsStillUnder(target, position)))
         {
             if (CurrentDropTarget != target)
             {
@@ -142,6 +146,25 @@ public class DragDropManager
             CurrentDropTarget = null;
         }
         EndDrag();
+    }
+
+    // True while the element is displayed and the position is inside it.
+    private static bool IsStillUnder(MGElement target, Point position)
+    {
+        for (MGElement element = target; element != null; element = element.Parent)
+        {
+            if (element.Visibility != Visibility.Visible)
+            {
+                return false;
+            }
+
+            if (element.Parent == null)
+            {
+                return element is MGWindow && ((IMouseViewport)target).IsInside(position.ToVector2());
+            }
+        }
+
+        return false;
     }
 
     private void EndDrag()

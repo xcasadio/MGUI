@@ -1,6 +1,7 @@
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.DragDrop;
+using MonoGame.Extended;
 using MGUI.Shared.Rendering;
 using MGUI.Tests.Graph;
 using Microsoft.Xna.Framework;
@@ -17,6 +18,7 @@ public class NestedDropTargetTests
     private readonly MGButton _inner;
     private readonly List<MGElement> _dropped = new();
     private int _elapsedMs;
+    private Point _lastMouse;
 
     public NestedDropTargetTests()
     {
@@ -55,6 +57,54 @@ public class NestedDropTargetTests
         Assert.Same(_outer, Assert.Single(_dropped));
     }
 
+    [Fact]
+    public void AnInnerTargetMovedFromUnderThePointer_NoLongerTakesTheDrop()
+    {
+        Point point = StartDragOverTheInnerTarget();
+
+        MoveTheInnerTargetDown();
+        Frame(point + new Point(1, 0), ButtonState.Pressed);
+        Frame(point + new Point(1, 0), ButtonState.Released);
+        Frame(point + new Point(1, 0), ButtonState.Released);
+
+        Assert.Same(_outer, Assert.Single(_dropped));
+    }
+
+    [Fact]
+    public void AReleaseWithoutAMove_DoesNotDropOnATargetThatLeftThePointer()
+    {
+        Point point = StartDragOverTheInnerTarget();
+
+        MoveTheInnerTargetDown();
+        Frame(point, ButtonState.Released);
+        Frame(point, ButtonState.Released);
+
+        Assert.DoesNotContain(_inner, _dropped);
+    }
+
+    private Point StartDragOverTheInnerTarget()
+    {
+        Point start = new(700, 500);
+        Point point = _inner.ActualLayoutBounds.Center;
+        Frame(start, ButtonState.Released);
+        Frame(start, ButtonState.Pressed);
+        _desktop.DragDropManager.DoDragDrop(_outer, new DragDropData("item"));
+        Frame(point + new Point(-2, 0), ButtonState.Pressed);
+        Frame(point, ButtonState.Pressed);
+        Assert.Same(_inner, _desktop.DragDropManager.CurrentDropTarget);
+        return point;
+    }
+
+    // As a scroll does: the target moves, the pointer stays.
+    private void MoveTheInnerTargetDown()
+    {
+        _inner.Margin = new Thickness(0, 80, 0, 0);
+        Point point = _inner.ActualLayoutBounds.Center;
+        Frame(new Point(_lastMouse.X, _lastMouse.Y), ButtonState.Pressed);
+        Frame(new Point(_lastMouse.X, _lastMouse.Y), ButtonState.Pressed);
+        Assert.NotEqual(point, _inner.ActualLayoutBounds.Center);
+    }
+
     private void DragTo(params Point[] path)
     {
         Point start = new(700, 500);
@@ -73,6 +123,7 @@ public class NestedDropTargetTests
 
     private void Frame(Point mouse, ButtonState left)
     {
+        _lastMouse = mouse;
         _elapsedMs += 16;
         _runtime.ApplyFrame(new UpdateBaseArgs(
             TimeSpan.FromMilliseconds(_elapsedMs),
