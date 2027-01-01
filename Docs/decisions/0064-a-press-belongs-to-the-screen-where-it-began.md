@@ -27,5 +27,7 @@ How modern engines do it: a confirm answers a press, not a button that stays dow
 - A host that creates an interface while a button is down no longer has to wait for its release.
 - A direction held across a window that opens stops there. The player presses it again.
 - The keyboard and the mouse are not covered: `KeyboardTracker` and `MouseTracker` still take what is held at their first read for a press, and many existing tests press a key on the first frame. The navigation keys do no harm: they do not repeat, and nothing has the focus on that frame, so a held Enter or Escape runs nothing. A handler that an application puts on `Pressed` gets that press.
-- A gamepad connected or enabled again with a button down still gives a press.
+- A gamepad connected after the first read, or enabled again, with a button down still gives a press.
+- A held A goes on running a button that opens windows without giving them the focus: the button keeps the focus, so each repeat opens one more. It was so before.
+- A held B goes on repeating in the same window. A screen that replaces its content without opening a window is protected for the confirm only.
 - Proved on injected states (`MGUI.Tests/Focus/HeldPressAcrossScreensTests.cs`), not on a real gamepad.

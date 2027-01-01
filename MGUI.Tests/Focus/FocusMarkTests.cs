@@ -358,6 +358,103 @@ public class FocusMarkTests
         Assert.Equal(1, clicks());
     }
 
+    /// <summary>A menu keeps the keys, over the button or elsewhere. The mouse has not moved since it opened.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void AConfirmWithAMenuOpen_GoesToTheMenu_NotToTheButtonUnderTheMouse(bool isOverTheButton, bool isGamepad)
+    {
+        var clicks = CountClicks(_second);
+        MoveMouse(CenterOf(_second));
+        var menu = OpenMenu(isOverTheButton ? CenterOf(_second) - new Point(5, 5) : new Point(300, 300));
+        Assert.Null(_desktop.FocusedKeyboardHandler);
+
+        PressConfirm(isGamepad);
+        AssertOnlyMarked(null);
+        Assert.Same(menu.Items[0], _desktop.FocusedKeyboardHandler);
+
+        PressConfirm(isGamepad);
+        Assert.Equal(0, clicks());
+        AssertOnlyMarked(null);
+    }
+
+    [Theory]
+    [InlineData(Keys.Down)]
+    [InlineData(Keys.Up)]
+    [InlineData(Keys.Tab)]
+    public void ADirectionWithAMenuOpen_GoesToTheMenu_NotToTheButtonUnderTheMouse(Keys key)
+    {
+        MoveMouse(CenterOf(_second));
+        var menu = OpenMenu(new Point(300, 300));
+
+        Frame(key);
+        Frame();
+
+        AssertOnlyMarked(null);
+        Assert.Same(menu.Items[0], _desktop.FocusedKeyboardHandler);
+    }
+
+    public enum Cover
+    {
+        OpenList,
+        ModalWindow,
+        NestedWindow,
+        OtherWindow,
+    }
+
+    /// <summary>The mouse has not moved since something opened over the button: the player no longer sees it.</summary>
+    [Theory]
+    [InlineData(Cover.OpenList, true)]
+    [InlineData(Cover.OpenList, false)]
+    [InlineData(Cover.ModalWindow, true)]
+    [InlineData(Cover.ModalWindow, false)]
+    [InlineData(Cover.NestedWindow, true)]
+    [InlineData(Cover.NestedWindow, false)]
+    [InlineData(Cover.OtherWindow, true)]
+    [InlineData(Cover.OtherWindow, false)]
+    public void AConfirmOverACoveredButton_NeitherMarksNorRunsIt(Cover cover, bool isGamepad)
+    {
+        MGComboBox<string> list = new(_window) { PreferredHeight = 20 };
+        list.SetItemsSource(new List<string> { "One", "Two", "Three", "Four" });
+        ((MGStackPanel)_window.Content).TryInsertChild(0, list);
+        Frame();
+        Frame();
+        var clicks = CountClicks(_first);
+        MoveMouse(CenterOf(_first));
+        Assert.Same(_first, _window.HoveredElement);
+
+        switch (cover)
+        {
+            case Cover.OpenList:
+                list.IsDropdownOpen = true;
+                break;
+            case Cover.ModalWindow:
+                _window.PushModalWindow(new MGWindow(_window, 0, 0, 200, 200));
+                break;
+            case Cover.NestedWindow:
+                _window.AddNestedWindow(new MGWindow(_window, 0, 0, 200, 200));
+                break;
+            case Cover.OtherWindow:
+                _desktop.Windows.Add(new MGWindow(_desktop, 0, 0, 200, 200));
+                break;
+        }
+
+        //  What opened has its bounds. The window below only forgets its hovered element on the next update.
+        Frame();
+        Frame();
+        Assert.Same(_first, _window.HoveredElement);
+
+        PressConfirm(isGamepad);
+        AssertOnlyMarked(null);
+        Assert.NotSame(_first, _desktop.FocusedKeyboardHandler);
+
+        PressConfirm(isGamepad);
+        PressConfirm(isGamepad);
+        Assert.Equal(0, clicks());
+    }
+
     [Fact]
     public void AConfirm_RunsTheButtonThatHasTheFocus_NotTheOneUnderTheMouse()
     {
@@ -769,11 +866,26 @@ public class FocusMarkTests
         }
     }
 
-    private MGContextMenu OpenMenu()
+    private void PressConfirm(bool isGamepad)
+    {
+        if (isGamepad)
+        {
+            PressOnTheGamepad(HoldingA);
+        }
+        else
+        {
+            Frame(Keys.Enter);
+            Frame();
+        }
+    }
+
+    private MGContextMenu OpenMenu() => OpenMenu(new Point(300, 300));
+
+    private MGContextMenu OpenMenu(Point position)
     {
         MGContextMenu menu = new(_window, "");
         menu.AddButton("Item", _ => { });
-        Assert.True(_desktop.TryOpenContextMenu(menu, new Point(300, 300)));
+        Assert.True(_desktop.TryOpenContextMenu(menu, position));
         Frame();
         Frame();
         Assert.Same(menu, _desktop.ActiveContextMenu);

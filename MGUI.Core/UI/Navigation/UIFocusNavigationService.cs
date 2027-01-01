@@ -190,7 +190,7 @@ public class UIFocusNavigationService
         var target = FindDirectionalTarget(focusedElement, candidates, direction);
         if (target == null)
         {
-            if (Desktop.FocusedKeyboardHandler == null && IsNavigationTarget(focusedElement))
+            if (Desktop.FocusedKeyboardHandler == null && IsNavigationTarget(focusedElement) && focusedElement.IsHovered)
             {
                 focusedElement.Focus(source);
                 return true;
@@ -522,10 +522,11 @@ public class UIFocusNavigationService
         };
 
     /// <summary>With nothing focused, a confirm gives the focus to the element under the mouse and stops there: the next press runs it, as for the
-    /// element the automatic focus chooses when the mouse is over nothing (ADR-0062).</summary>
+    /// element the automatic focus chooses when the mouse is over nothing (ADR-0062).<para/>
+    /// <see cref="MGWindow.HoveredElement"/> stays while the mouse does not move: an element that a list or a window has covered since then is refused.</summary>
     private bool TryFocusHoveredTarget(KeyboardFocusSource source)
     {
-        if (Desktop.FocusedKeyboardHandler != null || GetHoveredNavigationTarget() is not { } hovered)
+        if (Desktop.FocusedKeyboardHandler != null || GetHoveredNavigationTarget() is not { IsHovered: true } hovered)
         {
             return false;
         }
@@ -618,12 +619,14 @@ public class UIFocusNavigationService
         return element.ActualLayoutBounds.Left < other.ActualLayoutBounds.Left;
     }
 
+    /// <summary>The element under the mouse that can take the focus. An open menu keeps the keys: what is outside it does not count.</summary>
     private MGElement GetHoveredNavigationTarget()
     {
+        var activeScopeRoot = FocusScopes.LastOrDefault()?.ScopeRoot;
         foreach (var window in Desktop.Windows.Reverse<MGWindow>().OrderByDescending(x => x.IsTopmost))
         {
             var hoveredTarget = GetNearestNavigationTarget(window.HoveredElement);
-            if (hoveredTarget != null)
+            if (hoveredTarget != null && activeScopeRoot?.IsSelfOrAncestorOf(hoveredTarget) != false)
             {
                 return hoveredTarget;
             }
