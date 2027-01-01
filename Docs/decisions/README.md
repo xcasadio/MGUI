@@ -78,3 +78,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0063 | A laid out stack child that only slides is shifted instead of arranged again | Accepted | 2026-12-31 |
 | ADR-0064 | A tree row can be painted as selected without being the selection | Proposed | 2027-01-01 |
 | ADR-0065 | The built-in font family is `Sans`, shipped as Liberation Sans | Accepted | 2026-12-31 |
+| ADR-0066 | A nested drop target keeps the drop | Accepted | 2027-01-01 |

@@ -79,6 +79,13 @@ public class DragDropManager
 
         if (CurrentDropTarget != target)
         {
+            // An element is updated after its children: it does not take the target from a descendant under the pointer.
+            // The descendant gives it up through NotifyDragLeave when the pointer leaves it.
+            if (CurrentDropTarget != null && target.IsSelfOrAncestorOf(CurrentDropTarget))
+            {
+                return;
+            }
+
             NotifyDragEnter(target, position);
         }
 
