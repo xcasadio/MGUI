@@ -73,6 +73,21 @@ public class TextBoxCaretAfterRelayoutTests
         Assert.Equal(new Rectangle(before.X + 40, before.Y, before.Width, before.Height), _textBox.Caret.Position!.Value.Bounds);
     }
 
+    [Fact]
+    public void AShortTextSetByCodeInAReadOnlyBox_IsVisible()
+    {
+        NewBox(120, wrap: false);
+        _textBox.EnableScrolling = true;
+        PlaceTheCaret(LongText, LongText.Length, leftSide: false);
+
+        _textBox.IsReadonly = true;
+        _textBox.SetText("--level a");
+        Frames(5);
+
+        var block = _textBox.TextBlockComponent.Element.LayoutBounds;
+        Assert.True(block.Left >= _textBox.LayoutBounds.Left, $"text {block} starts before the box {_textBox.LayoutBounds}");
+    }
+
     private void NewBox(int width, bool wrap)
     {
         _desktop = new MGDesktop(_runtime);
