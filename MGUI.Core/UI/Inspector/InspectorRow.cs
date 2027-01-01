@@ -391,7 +391,8 @@ internal sealed class InspectorRow
             width = Math.Min(Math.Max(width, nameWidth), available);
         }
 
-        _Label.PreferredWidth = width;
+        // A minimum, not a preferred width: a theme may size a text block from its content, which ignores the preferred one.
+        _Label.MinWidth = width;
     }
 
     private static ReadOnlySpan<char> CutName(string name, int length, Span<char> buffer)

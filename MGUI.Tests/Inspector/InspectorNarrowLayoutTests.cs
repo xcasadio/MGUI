@@ -273,6 +273,20 @@ public class InspectorNarrowLayoutTests
         Assert.Equal(other.Splitter.LayoutBounds.Left, row.Splitter.LayoutBounds.Left);
     }
 
+    [Theory]
+    [InlineData(WideWidth)]
+    [InlineData(NarrowWidth)]
+    public void The_Splitter_Stays_At_The_Column_When_Text_Is_Sized_From_Its_Content(int width)
+    {
+        //  What a theme with DefaultTextBlockAutoWidthFromContent does to every text block, as the theme of the editor.
+        var harness = Create(width);
+        var row = harness.Row("Transform/Name");
+        row.Label.AutoWidthFromContent = true;
+        harness.Resize(width + 1);
+
+        Assert.Equal(row.ValueHost.LayoutBounds.Left - MGInspector.SplitterWidth, row.Splitter.LayoutBounds.Left);
+    }
+
     [Fact]
     public void The_Column_Is_Dragged_From_A_Stacked_Row_When_Every_Row_Is_Stacked()
     {
