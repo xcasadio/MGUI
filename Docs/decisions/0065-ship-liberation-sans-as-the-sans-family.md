@@ -1,4 +1,4 @@
-# ADR-0064: The built-in font family is `Sans`, shipped as Liberation Sans
+# ADR-0065: The built-in font family is `Sans`, shipped as Liberation Sans
 
 - **Status**: Accepted
 - **Date**: 2026-12-31
