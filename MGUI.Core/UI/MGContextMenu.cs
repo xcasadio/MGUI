@@ -2,6 +2,7 @@
 using MonoGame.Extended;
 using MGUI.Shared.Helpers;
 using MGUI.Core.UI.Containers;
+using System.Collections;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -791,104 +792,19 @@ public class MGContextMenu : MGWindow, IContextMenuHost
                 {
                     if (e.Action is NotifyCollectionChangedAction.Add)
                     {
-                        if (e.NewItems != null)
-                        {
-                            var Index = e.NewStartingIndex;
-                            foreach (MGContextMenuItem Item in e.NewItems)
-                            {
-                                if (Item is MGContextMenuButton Button)
-                                {
-                                    Button.OnSelected += MenuItem_ItemSelected;
-                                }
-                                else if (Item is MGContextMenuToggle Toggle)
-                                {
-                                    Toggle.OnToggled += MenuItem_ItemToggled;
-                                }
-                                else if (Item is MGContextMenuRadioButton RadioButton)
-                                {
-                                    RadioButton.OnToggled += MenuItem_ItemRadioSelected;
-                                }
-
-                                Item.FollowMenu();
-                                ItemsPanel.TryInsertChild(Index, Item);
-                                Index++;
-                            }
-                        }
+                        AttachItems(e.NewItems, e.NewStartingIndex);
                     }
 
                     if (e.Action is NotifyCollectionChangedAction.Remove or NotifyCollectionChangedAction.Reset)
                     {
-                        if (e.OldItems != null)
-                        {
-                            foreach (MGContextMenuItem Item in e.OldItems)
-                            {
-                                if (Item is MGContextMenuButton Button)
-                                {
-                                    Button.OnSelected -= MenuItem_ItemSelected;
-                                }
-                                else if (Item is MGContextMenuToggle Toggle)
-                                {
-                                    Toggle.OnToggled -= MenuItem_ItemToggled;
-                                }
-                                else if (Item is MGContextMenuRadioButton RadioButton)
-                                {
-                                    RadioButton.OnToggled -= MenuItem_ItemRadioSelected;
-                                    UnregisterRadioItem(RadioButton);
-                                }
-                                Item.UnfollowMenu();
-                                ItemsPanel.TryRemoveChild(Item);
-                            }
-                        }
+                        DetachItems(e.OldItems);
                     }
 
                     if (e.Action is NotifyCollectionChangedAction.Replace or NotifyCollectionChangedAction.Move)
                     {
                         //  For Replace/Move: remove old items, then add new items at the correct index
-                        if (e.OldItems != null)
-                        {
-                            foreach (MGContextMenuItem Item in e.OldItems)
-                            {
-                                if (Item is MGContextMenuButton Button)
-                                {
-                                    Button.OnSelected -= MenuItem_ItemSelected;
-                                }
-                                else if (Item is MGContextMenuToggle Toggle)
-                                {
-                                    Toggle.OnToggled -= MenuItem_ItemToggled;
-                                }
-                                else if (Item is MGContextMenuRadioButton RadioButton)
-                                {
-                                    RadioButton.OnToggled -= MenuItem_ItemRadioSelected;
-                                    UnregisterRadioItem(RadioButton);
-                                }
-                                Item.UnfollowMenu();
-                                ItemsPanel.TryRemoveChild(Item);
-                            }
-                        }
-
-                        if (e.NewItems != null)
-                        {
-                            var Index = e.NewStartingIndex;
-                            foreach (MGContextMenuItem Item in e.NewItems)
-                            {
-                                if (Item is MGContextMenuButton Button)
-                                {
-                                    Button.OnSelected += MenuItem_ItemSelected;
-                                }
-                                else if (Item is MGContextMenuToggle Toggle)
-                                {
-                                    Toggle.OnToggled += MenuItem_ItemToggled;
-                                }
-                                else if (Item is MGContextMenuRadioButton RadioButton)
-                                {
-                                    RadioButton.OnToggled += MenuItem_ItemRadioSelected;
-                                }
-
-                                Item.FollowMenu();
-                                ItemsPanel.TryInsertChild(Index, Item);
-                                Index++;
-                            }
-                        }
+                        DetachItems(e.OldItems);
+                        AttachItems(e.NewItems, e.NewStartingIndex);
                     }
                 }
             };
@@ -1018,6 +934,64 @@ public class MGContextMenu : MGWindow, IContextMenuHost
     private void Submenu_ItemSelected(object sender, MGContextMenuButton e) => ItemSelected?.Invoke(this, e);
     private void Submenu_ItemToggled(object sender, MGContextMenuToggle e) => ItemToggled?.Invoke(this, e);
     private void Submenu_ItemRadioSelected(object sender, MGContextMenuRadioButton e) => ItemRadioSelected?.Invoke(this, e);
+
+    /// <summary>Subscribes to the new items and inserts them in <see cref="ItemsPanel"/> from <paramref name="index"/>.</summary>
+    private void AttachItems(IList items, int index)
+    {
+        if (items == null)
+        {
+            return;
+        }
+
+        foreach (MGContextMenuItem Item in items)
+        {
+            if (Item is MGContextMenuButton Button)
+            {
+                Button.OnSelected += MenuItem_ItemSelected;
+            }
+            else if (Item is MGContextMenuToggle Toggle)
+            {
+                Toggle.OnToggled += MenuItem_ItemToggled;
+            }
+            else if (Item is MGContextMenuRadioButton RadioButton)
+            {
+                RadioButton.OnToggled += MenuItem_ItemRadioSelected;
+            }
+
+            Item.FollowMenu();
+            ItemsPanel.TryInsertChild(index, Item);
+            index++;
+        }
+    }
+
+    /// <summary>Unsubscribes from the old items and removes them from <see cref="ItemsPanel"/>.</summary>
+    private void DetachItems(IList items)
+    {
+        if (items == null)
+        {
+            return;
+        }
+
+        foreach (MGContextMenuItem Item in items)
+        {
+            if (Item is MGContextMenuButton Button)
+            {
+                Button.OnSelected -= MenuItem_ItemSelected;
+            }
+            else if (Item is MGContextMenuToggle Toggle)
+            {
+                Toggle.OnToggled -= MenuItem_ItemToggled;
+            }
+            else if (Item is MGContextMenuRadioButton RadioButton)
+            {
+                RadioButton.OnToggled -= MenuItem_ItemRadioSelected;
+                UnregisterRadioItem(RadioButton);
+            }
+
+            Item.UnfollowMenu();
+            ItemsPanel.TryRemoveChild(Item);
+        }
+    }
 
     private void MenuItem_ItemSelected(object sender, EventArgs e)
     {

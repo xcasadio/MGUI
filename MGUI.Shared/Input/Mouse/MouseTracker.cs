@@ -195,6 +195,23 @@ namespace MGUI.Shared.Input.Mouse
         public bool IsPressedInside(MouseButton Button, IMouseHandlerHost Owner)
             => _RecentButtonPressedEvents[Button] != null && Owner.IsInside(_RecentButtonPressedEvents[Button].Position.ToVector2() + Owner.GetOffset());
 
+        /// <summary>One empty slot per button, in the order the tracker reads them.</summary>
+        private static Dictionary<MouseButton, T> CreateButtonTable<T>() where T : class
+            => new()
+            {
+                { MouseButton.Left, null },
+                { MouseButton.Middle, null },
+                { MouseButton.Right, null }
+            };
+
+        /// <summary>One <see cref="CreateButtonTable{T}"/> per drag start condition.</summary>
+        private static Dictionary<DragStartCondition, Dictionary<MouseButton, T>> CreateDragTable<T>() where T : class
+            => new()
+            {
+                { DragStartCondition.MouseMovedAfterPress, CreateButtonTable<T>() },
+                { DragStartCondition.MousePressed, CreateButtonTable<T>() }
+            };
+
         #region Events
         /// <summary>The mouse scroll event that occurred on the current Update tick, or null if the mouse wheel didn't change between the previous Update tick and the current Update tick.<para/>
         /// The same instance is refilled from one wheel tick to the next (with its handled state reset), so that a wheel movement allocates nothing:
@@ -211,265 +228,75 @@ namespace MGUI.Shared.Input.Mouse
 
         //  The press, release, click, drag start and drag end events are instances kept by the tracker (one per button, and per drag start condition for the drag events),
         //  created at the first use and refilled, with their handled state reset, at each event of their kind (ADR-0034). The Current* and Recent* members below designate them.
-        private readonly Dictionary<MouseButton, BaseMousePressedEventArgs> _ReusedPressedEvents = new()
-        {
-            { MouseButton.Left, null },
-            { MouseButton.Middle, null },
-            { MouseButton.Right, null }
-        };
-        private readonly Dictionary<MouseButton, BaseMouseReleasedEventArgs> _ReusedReleasedEvents = new()
-        {
-            { MouseButton.Left, null },
-            { MouseButton.Middle, null },
-            { MouseButton.Right, null }
-        };
-        private readonly Dictionary<MouseButton, BaseMouseClickedEventArgs> _ReusedClickedEvents = new()
-        {
-            { MouseButton.Left, null },
-            { MouseButton.Middle, null },
-            { MouseButton.Right, null }
-        };
+        private readonly Dictionary<MouseButton, BaseMousePressedEventArgs> _ReusedPressedEvents = CreateButtonTable<BaseMousePressedEventArgs>();
+        private readonly Dictionary<MouseButton, BaseMouseReleasedEventArgs> _ReusedReleasedEvents = CreateButtonTable<BaseMouseReleasedEventArgs>();
+        private readonly Dictionary<MouseButton, BaseMouseClickedEventArgs> _ReusedClickedEvents = CreateButtonTable<BaseMouseClickedEventArgs>();
         /// <summary>The click sequence of each button, restarted at the first click of each sequence of that button.</summary>
-        private readonly Dictionary<MouseButton, MouseClickSequence> _ReusedClickSequences = new()
-        {
-            { MouseButton.Left, null },
-            { MouseButton.Middle, null },
-            { MouseButton.Right, null }
-        };
+        private readonly Dictionary<MouseButton, MouseClickSequence> _ReusedClickSequences = CreateButtonTable<MouseClickSequence>();
         /// <summary>The values of the previous click of each button, indexed by <see cref="MouseButton"/>.</summary>
         private readonly PreviousClickValues[] _PreviousClicks = new PreviousClickValues[3];
-        private readonly Dictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDragStartEventArgs>> _ReusedDragStartEvents = new()
-        {
-            {
-                DragStartCondition.MouseMovedAfterPress,
-                new()
-                {
-                    { MouseButton.Left, null },
-                    { MouseButton.Middle, null },
-                    { MouseButton.Right, null }
-                }
-            },
-            {
-                DragStartCondition.MousePressed,
-                new()
-                {
-                    { MouseButton.Left, null },
-                    { MouseButton.Middle, null },
-                    { MouseButton.Right, null }
-                }
-            }
-        };
-        private readonly Dictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDragEndEventArgs>> _ReusedDragEndEvents = new()
-        {
-            {
-                DragStartCondition.MouseMovedAfterPress,
-                new()
-                {
-                    { MouseButton.Left, null },
-                    { MouseButton.Middle, null },
-                    { MouseButton.Right, null }
-                }
-            },
-            {
-                DragStartCondition.MousePressed,
-                new()
-                {
-                    { MouseButton.Left, null },
-                    { MouseButton.Middle, null },
-                    { MouseButton.Right, null }
-                }
-            }
-        };
+        private readonly Dictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDragStartEventArgs>> _ReusedDragStartEvents = CreateDragTable<BaseMouseDragStartEventArgs>();
+        private readonly Dictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDragEndEventArgs>> _ReusedDragEndEvents = CreateDragTable<BaseMouseDragEndEventArgs>();
 
         /// <summary>The most recent MouseButton Press events that have occurred, even if they occurred on a prior Update tick. These values are set back to null when the button is released.<para/>
         /// The instance of a button is refilled at each press of that button, so it is valid until the next press of that button: read it, do not keep it.</summary>
-        private readonly Dictionary<MouseButton, BaseMousePressedEventArgs> _RecentButtonPressedEvents = new()
-        {
-            { MouseButton.Left, null },
-            { MouseButton.Middle, null },
-            { MouseButton.Right, null }
-        };
+        private readonly Dictionary<MouseButton, BaseMousePressedEventArgs> _RecentButtonPressedEvents = CreateButtonTable<BaseMousePressedEventArgs>();
         /// <summary>The most recent MouseButton Press events that have occurred, even if they occurred on a prior Update tick. These values are set back to null when the button is released.<para/>
         /// The instance of a button is refilled at each press of that button, so it is valid until the next press of that button: read it, do not keep it.</summary>
         public IReadOnlyDictionary<MouseButton, BaseMousePressedEventArgs> RecentButtonPressedEvents => _RecentButtonPressedEvents;
 
-        private readonly Dictionary<MouseButton, BaseMousePressedEventArgs> _CurrentButtonPressedEvents = new()
-        {
-            { MouseButton.Left, null },
-            { MouseButton.Middle, null },
-            { MouseButton.Right, null }
-        };
+        private readonly Dictionary<MouseButton, BaseMousePressedEventArgs> _CurrentButtonPressedEvents = CreateButtonTable<BaseMousePressedEventArgs>();
         /// <summary>The MouseButton Press events that occurred on the current Update tick, or null if the button's <see cref="ButtonState"/> wasn't just set to <see cref="ButtonState.Pressed"/> on the current Update tick.<para/>
         /// The instance of a button is refilled at each press of that button (ADR-0034): read it during the event, do not keep it.</summary>
         public IReadOnlyDictionary<MouseButton, BaseMousePressedEventArgs> CurrentButtonPressedEvents => _CurrentButtonPressedEvents;
         internal bool HasCurrentButtonPressedEvents;
 
-        private readonly Dictionary<MouseButton, BaseMouseReleasedEventArgs> _CurrentButtonReleasedEvents = new()
-        {
-            { MouseButton.Left, null },
-            { MouseButton.Middle, null },
-            { MouseButton.Right, null }
-        };
+        private readonly Dictionary<MouseButton, BaseMouseReleasedEventArgs> _CurrentButtonReleasedEvents = CreateButtonTable<BaseMouseReleasedEventArgs>();
         /// <summary>The MouseButton Release events that occurred on the current Update tick, or null if the button's <see cref="ButtonState"/> wasn't just set to <see cref="ButtonState.Released"/> on the current Update tick.<para/>
         /// The instance of a button is refilled at each release of that button (ADR-0034): read it during the event, do not keep it.</summary>
         public IReadOnlyDictionary<MouseButton, BaseMouseReleasedEventArgs> CurrentButtonReleasedEvents => _CurrentButtonReleasedEvents;
         internal bool HasCurrentButtonReleasedEvents;
 
         /// <summary>The MouseButton Click events that occurred on the current Update tick, or null if the button didn't just finish clicking on the current Update tick.</summary>
-        private readonly Dictionary<MouseButton, BaseMouseClickedEventArgs> _CurrentButtonClickedEvents = new()
-        {
-            { MouseButton.Left, null },
-            { MouseButton.Middle, null },
-            { MouseButton.Right, null }
-        };
+        private readonly Dictionary<MouseButton, BaseMouseClickedEventArgs> _CurrentButtonClickedEvents = CreateButtonTable<BaseMouseClickedEventArgs>();
         /// <summary>The MouseButton Click events that occurred on the current Update tick, or null if the button didn't just finish clicking on the current Update tick.<para/>
         /// The instance of a button is refilled at each click of that button (ADR-0034): read it during the event, do not keep it.</summary>
         public IReadOnlyDictionary<MouseButton, BaseMouseClickedEventArgs> CurrentButtonClickedEvents => _CurrentButtonClickedEvents;
         internal bool HasCurrentButtonClickedEvents;
 
-        private readonly Dictionary<MouseButton, BaseMouseClickedEventArgs> _RecentButtonClickedEvents = new()
-        {
-            { MouseButton.Left, null },
-            { MouseButton.Middle, null },
-            { MouseButton.Right, null }
-        };
+        private readonly Dictionary<MouseButton, BaseMouseClickedEventArgs> _RecentButtonClickedEvents = CreateButtonTable<BaseMouseClickedEventArgs>();
         /// <summary>The latest click of each button, or null before the first click of the button. It is the instance of the button that is refilled at each click (ADR-0034), so it always
         /// reads as the latest click: read it, do not keep it.</summary>
         public IReadOnlyDictionary<MouseButton, BaseMouseClickedEventArgs> RecentButtonClickedEvents => _RecentButtonClickedEvents;
 
         private long _NextClickSequenceId = 1;
 
-        private readonly Dictionary<MouseButton, BaseMouseClickedEventArgs> _CurrentButtonDoubleClickedEvents = new()
-        {
-            { MouseButton.Left, null },
-            { MouseButton.Middle, null },
-            { MouseButton.Right, null }
-        };
+        private readonly Dictionary<MouseButton, BaseMouseClickedEventArgs> _CurrentButtonDoubleClickedEvents = CreateButtonTable<BaseMouseClickedEventArgs>();
         /// <summary>The MouseButton Double-Click events that occurred on the current Update tick, or null if the button did not just finish a double-click on the current Update tick.<para/>
         /// This is the click instance of the button (see <see cref="CurrentButtonClickedEvents"/>), valid until the next click of that button (ADR-0034): read it during the event, do not keep it.</summary>
         public IReadOnlyDictionary<MouseButton, BaseMouseClickedEventArgs> CurrentButtonDoubleClickedEvents => _CurrentButtonDoubleClickedEvents;
         internal bool HasCurrentButtonDoubleClickedEvents;
 
         /// <summary>The most recent DragStart events that have occurred, even if they occurred on a prior Update tick. These values are set back to null when the DragEnd event is detected.</summary>
-        private readonly Dictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDragStartEventArgs>> RecentDragStartEvents = new()
-        {
-            {
-                DragStartCondition.MouseMovedAfterPress,
-                new()
-                {
-                    { MouseButton.Left, null },
-                    { MouseButton.Middle, null },
-                    { MouseButton.Right, null }
-                }
-            },
-            {
-                DragStartCondition.MousePressed,
-                new()
-                {
-                    { MouseButton.Left, null },
-                    { MouseButton.Middle, null },
-                    { MouseButton.Right, null }
-                }
-            }
-        };
+        private readonly Dictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDragStartEventArgs>> RecentDragStartEvents = CreateDragTable<BaseMouseDragStartEventArgs>();
 
-        private readonly Dictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDragStartEventArgs>> _CurrentDragStartEvents = new()
-        {
-            {
-                DragStartCondition.MouseMovedAfterPress,
-                new()
-                {
-                    { MouseButton.Left, null },
-                    { MouseButton.Middle, null },
-                    { MouseButton.Right, null }
-                }
-            },
-            {
-                DragStartCondition.MousePressed,
-                new()
-                {
-                    { MouseButton.Left, null },
-                    { MouseButton.Middle, null },
-                    { MouseButton.Right, null }
-                }
-            }
-        };
+        private readonly Dictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDragStartEventArgs>> _CurrentDragStartEvents = CreateDragTable<BaseMouseDragStartEventArgs>();
         /// <summary>The Mouse DragStart events that occurred on the current Update tick, or null if a DragStart didn't just occur the current Update tick.<para/>
         /// The instance of a condition and button is refilled at each drag start of that condition and button, so it is valid, handled state included, until the next one: it covers the
         /// drag and its drag end (ADR-0034). Read it, do not keep it.</summary>
         public IReadOnlyDictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDragStartEventArgs>> CurrentDragStartEvents => _CurrentDragStartEvents;
         internal bool HasCurrentDragStartEvents;
 
-        private readonly Dictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDraggedEventArgs>> _CurrentDraggedEvents = new()
-        {
-            {
-                DragStartCondition.MouseMovedAfterPress,
-                new()
-                {
-                    { MouseButton.Left, null },
-                    { MouseButton.Middle, null },
-                    { MouseButton.Right, null }
-                }
-            },
-            {
-                DragStartCondition.MousePressed,
-                new()
-                {
-                    { MouseButton.Left, null },
-                    { MouseButton.Middle, null },
-                    { MouseButton.Right, null }
-                }
-            }
-        };
+        private readonly Dictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDraggedEventArgs>> _CurrentDraggedEvents = CreateDragTable<BaseMouseDraggedEventArgs>();
         /// <summary>The Mouse Dragged events that occurred on the current Update tick, or null if a Dragged event didn't just occur the current Update tick.<para/>
         /// The instance of a given condition and button is refilled from one drag frame to the next, so that a drag allocates nothing: read it during
         /// the current tick, do not keep it.</summary>
         public IReadOnlyDictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDraggedEventArgs>> CurrentDraggedEvents => _CurrentDraggedEvents;
         /// <summary>The instances behind <see cref="CurrentDraggedEvents"/>, one per condition and button, created at their first drag frame.</summary>
-        private readonly Dictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDraggedEventArgs>> _ReusedDraggedEvents = new()
-        {
-            {
-                DragStartCondition.MouseMovedAfterPress,
-                new()
-                {
-                    { MouseButton.Left, null },
-                    { MouseButton.Middle, null },
-                    { MouseButton.Right, null }
-                }
-            },
-            {
-                DragStartCondition.MousePressed,
-                new()
-                {
-                    { MouseButton.Left, null },
-                    { MouseButton.Middle, null },
-                    { MouseButton.Right, null }
-                }
-            }
-        };
+        private readonly Dictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDraggedEventArgs>> _ReusedDraggedEvents = CreateDragTable<BaseMouseDraggedEventArgs>();
         internal bool HasCurrentDraggedEvents;
 
-        private readonly Dictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDragEndEventArgs>> _CurrentDragEndEvents = new()
-        {
-            {
-                DragStartCondition.MouseMovedAfterPress,
-                new()
-                {
-                    { MouseButton.Left, null },
-                    { MouseButton.Middle, null },
-                    { MouseButton.Right, null }
-                }
-            },
-            {
-                DragStartCondition.MousePressed,
-                new()
-                {
-                    { MouseButton.Left, null },
-                    { MouseButton.Middle, null },
-                    { MouseButton.Right, null }
-                }
-            }
-        };
+        private readonly Dictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDragEndEventArgs>> _CurrentDragEndEvents = CreateDragTable<BaseMouseDragEndEventArgs>();
         /// <summary>The Mouse DragEnd events that occurred on the current Update tick, or null if a DragEnd didn't just occur the current Update tick.<para/>
         /// The instance of a condition and button is refilled at each drag end of that condition and button (ADR-0034): read it during the event, do not keep it.</summary>
         public IReadOnlyDictionary<DragStartCondition, Dictionary<MouseButton, BaseMouseDragEndEventArgs>> CurrentDragEndEvents => _CurrentDragEndEvents;
