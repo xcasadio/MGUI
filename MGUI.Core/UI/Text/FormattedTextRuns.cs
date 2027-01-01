@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using static MGUI.Core.UI.Text.TextLayoutSharing;
 
 namespace MGUI.Core.UI.Text;
 
@@ -206,16 +207,5 @@ internal sealed class FormattedTextRuns
         }
 
         return Settings;
-    }
-
-    private static int GrownLength(int Current, int Needed)
-    {
-        var Length = Math.Max(Current, 16);
-        while (Length < Needed)
-        {
-            Length *= 2;
-        }
-
-        return Length;
     }
 }

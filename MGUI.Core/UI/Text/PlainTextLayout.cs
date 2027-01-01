@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using static MGUI.Core.UI.Text.TextLayoutSharing;
 
 namespace MGUI.Core.UI.Text;
 
@@ -337,26 +338,6 @@ internal sealed class PlainTextLayout
         }
     }
 
-    /// <summary>The length of the word that starts at <paramref name="Position"/>: a delimiter (space or hyphen) is a word of its own, as
-    /// <c>SplitAndKeepDelimiters</c> splits it.</summary>
-    private static int GetWordLength(ReadOnlySpan<char> Run, int Position)
-    {
-        if (IsDelimiter(Run[Position]))
-        {
-            return 1;
-        }
-
-        var End = Position + 1;
-        while (End < Run.Length && !IsDelimiter(Run[End]))
-        {
-            End++;
-        }
-
-        return End - Position;
-    }
-
-    private static bool IsDelimiter(char Value) => Value == ' ' || Value == '-';
-
     /// <summary>True when the line being built (its pieces, then <paramref name="Unwrapped"/>, the text of the run not in a piece yet) holds something other than spaces: a space that
     /// does not fit on it hangs, while the spaces of a line made only of spaces (the leading spaces of a paragraph) keep wrapping as they always did.</summary>
     private bool LineHasContent(ReadOnlySpan<char> Unwrapped)
@@ -489,39 +470,9 @@ internal sealed class PlainTextLayout
             }
 
             HasCharacters = true;
-            var TextLength = Piece.HasSuffix ? Piece.Length - 1 : Piece.Length;
-            for (var k = 0; k < TextLength; k++)
-            {
-                Destination.Add(Piece.OriginalStart + k);
-            }
-
-            if (Piece.HasSuffix)
-            {
-                Destination.Add(Piece.OriginalStart + TextLength);
-            }
+            AppendPieceIndices(Destination, Piece.OriginalStart, Piece.Length);
         }
 
-        if (Line.EndsInLinebreak)
-        {
-            for (var i = 0; i < Line.LineBreakCharacterCount; i++)
-            {
-                Destination.Add(Line.OriginalEnd + i);
-            }
-        }
-        else if (!HasCharacters)
-        {
-            Destination.Add(Line.OriginalEnd);
-        }
-    }
-
-    private static int GrownLength(int Current, int Needed)
-    {
-        var Length = Math.Max(Current, 16);
-        while (Length < Needed)
-        {
-            Length *= 2;
-        }
-
-        return Length;
+        AppendLineEndIndices(Destination, HasCharacters, Line.EndsInLinebreak, Line.LineBreakCharacterCount, Line.OriginalEnd);
     }
 }
