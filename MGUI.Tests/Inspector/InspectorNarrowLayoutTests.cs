@@ -34,6 +34,13 @@ public class InspectorNarrowLayoutTests
         public void Resize(int width)
         {
             Window.WindowWidth = width;
+            Settle();
+        }
+
+        /// <summary>The rows take the shape of a new width at the update that follows its layout, then are laid out.</summary>
+        public void Settle()
+        {
+            Frame();
             Frame();
             Frame();
         }
@@ -72,8 +79,7 @@ public class InspectorNarrowLayoutTests
         harness.Window.SetContent(harness.Inspector);
         harness.Desktop.Windows.Add(harness.Window);
         harness.Inspector.Tree = tree ?? BuildTree();
-        harness.Frame();
-        harness.Frame();
+        harness.Settle();
         return harness;
     }
 

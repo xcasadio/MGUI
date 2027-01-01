@@ -36,6 +36,7 @@ public class MGInspector : MGSingleContentHost
     private float _MaximumLabelColumnFraction = 0.8f;
     private int _IndentWidth = 12;
     private bool _IsSplitterDragging;
+    private bool _AreColumnsOutdated;
 
     public MGScrollViewer ScrollViewer { get; }
 
@@ -97,10 +98,11 @@ public class MGInspector : MGSingleContentHost
             CanChangeContent = false;
             OnLayoutBoundsChanged += (_, e) =>
             {
-                UpdateEffectiveLabelColumnWidth();
+                // Raised inside the layout pass, where a row that changes shape would not be laid out again: the ancestors mark
+                // themselves valid when the pass returns. The rows are applied at the next update.
                 if (e.NewValue.Width != e.PreviousValue.Width)
                 {
-                    ApplyColumnsToRows();
+                    _AreColumnsOutdated = true;
                 }
             };
         }
@@ -593,6 +595,17 @@ public class MGInspector : MGSingleContentHost
         foreach (var row in _Rows.Values)
         {
             row.ApplyColumns(!_IsSplitterDragging);
+        }
+    }
+
+    public override void UpdateSelf(ElementUpdateArgs UA)
+    {
+        base.UpdateSelf(UA);
+        if (_AreColumnsOutdated)
+        {
+            _AreColumnsOutdated = false;
+            UpdateEffectiveLabelColumnWidth();
+            ApplyColumnsToRows();
         }
     }
 
