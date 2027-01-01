@@ -17,5 +17,5 @@ viewport) and needs its tree to show all of them. Painting a row is internal to 
 ## Consequences
 
 - The tree stays single-selection; multi-selection gestures and keyboard stay with the host.
-- A change of `SelectionBackgroundBrush` or `SelectionForeground` after the property is set repaints the selected item
-  only, not the extra ones.
+- A change of `SelectionBackgroundBrush` or `SelectionForeground` repaints the selected and the extra selected items:
+  the tree goes through all its items, which is acceptable for a change as rare as a theme change.

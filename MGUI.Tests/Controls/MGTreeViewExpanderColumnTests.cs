@@ -233,6 +233,28 @@ public class MGTreeViewExpanderColumnTests
         Assert.Equal(Color.Orange, HeaderColor(first));
     }
 
+    [Fact]
+    public void A_New_Selection_Brush_Repaints_Every_Extra_Selected_Row_Nested_Ones_Included()
+    {
+        Harness harness = Harness.Create();
+        MGTreeViewItem first = new(harness.Window) { Header = "First" };
+        MGTreeViewItem parent = new(harness.Window) { Header = "Parent", IsExpanded = true };
+        MGTreeViewItem child = new(harness.Window) { Header = "Child" };
+        parent.AddItem(child);
+        harness.TreeView.AddItem(first);
+        harness.TreeView.AddItem(parent);
+        harness.TreeView.SelectionBackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(Color.Orange));
+        harness.Show();
+        harness.TreeView.SelectItem(first);
+        child.IsExtraSelected = true;
+
+        harness.TreeView.SelectionBackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(Color.Purple));
+
+        Assert.Equal(Color.Purple, HeaderColor(first));
+        Assert.Equal(Color.Purple, HeaderColor(child));
+        Assert.NotEqual(Color.Purple, HeaderColor(parent));
+    }
+
     private static Color? HeaderColor(MGTreeViewItem item)
     {
         var panel = (MGElement)typeof(MGTreeViewItem)
