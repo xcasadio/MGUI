@@ -20,6 +20,8 @@ public abstract class MultiContentHost : Element
     public List<Element> Children { get; set; } = new();
 
     protected internal override IEnumerable<Element> GetChildren() => Children;
+
+    internal override bool RemoveChild(Element child) => Children.Remove(child);
 }
 
 [ContentProperty(nameof(Content))]
@@ -43,6 +45,17 @@ public abstract class SingleContentHost : Element
         {
             yield return Content;
         }
+    }
+
+    internal override bool RemoveChild(Element child)
+    {
+        if (!ReferenceEquals(child, Content))
+        {
+            return false;
+        }
+
+        Content = null;
+        return true;
     }
 }
 

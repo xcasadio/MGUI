@@ -80,3 +80,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0065 | The built-in font family is `Sans`, shipped as Liberation Sans | Accepted | 2026-12-31 |
 | ADR-0066 | A press belongs to the screen where it began | Proposed | 2027-01-01 |
 | ADR-0067 | The icons come from Lucide, and the sample icons belong to the samples | Accepted | 2027-01-01 |
+| ADR-0068 | A host can take a named element out of a parsed document | Proposed | 2027-01-01 |
