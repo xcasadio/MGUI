@@ -23,6 +23,7 @@ internal sealed class InspectorRow
     private readonly MGTextBlock _Label;
     private readonly MGButton _ResetButton;
     private readonly bool _IsHeader;
+    private readonly MGDockPanel _Layout;
 
     private bool _IsEnabled = true;
     private bool _CanReset;
@@ -206,6 +207,7 @@ internal sealed class InspectorRow
         }
 
         layout.CanChangeContent = false;
+        _Layout = layout;
 
         if (node.Kind == InspectorNodeKind.Property)
         {
@@ -281,23 +283,50 @@ internal sealed class InspectorRow
         }
     }
 
-    public void ApplyLabelColumnWidth(int labelColumnWidth, int indentWidth)
+    /// <summary>True while the name is above the value instead of left of it (ADR-0074).</summary>
+    public bool IsStacked { get; private set; }
+
+    /// <summary>Applies the label column and the indent of the inspector, and the shape its width allows. With
+    /// <paramref name="allowShapeChange"/> false the row keeps its shape, as while a splitter is dragged.</summary>
+    public void ApplyColumns(bool allowShapeChange)
     {
-        var indent = Math.Max(0, Node.Depth - (Node.Kind == InspectorNodeKind.Category ? 0 : 1)) * indentWidth;
-        if (Node.Kind == InspectorNodeKind.Category)
+        var indent = Node.Kind == InspectorNodeKind.Category ? 0 : Math.Max(0, Node.Depth - 1) * _Owner.IndentWidth;
+        var labelColumnWidth = _Owner.EffectiveLabelColumnWidth;
+        if (allowShapeChange)
         {
-            indent = 0;
+            IsStacked = NeedsTwoLevels(labelColumnWidth);
         }
 
         _LabelArea.SetMargin(new Thickness(indent, 0, 0, 0), UIValueResolutionSource.LocalValue(LayoutInvalidation));
+        var valueIndent = IsStacked ? indent + MGInspector.ArrowSlotWidth : 0;
         if (Splitter != null)
         {
-            _LabelArea.PreferredWidth = Math.Max(0, labelColumnWidth - indent);
+            _Layout.SetDock(_LabelArea, IsStacked ? Dock.Top : Dock.Left);
+            _LabelArea.HorizontalAlignment = IsStacked ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+            _LabelArea.PreferredWidth = IsStacked ? null : Math.Max(0, labelColumnWidth - indent);
+            Splitter.Visibility = IsStacked ? Visibility.Collapsed : Visibility.Visible;
+            ValueHost.SetMargin(new Thickness(valueIndent, 0, 0, 0), UIValueResolutionSource.LocalValue(LayoutInvalidation));
         }
 
-        // The error line starts where the value column starts: after the label column and the splitter.
-        _ErrorText?.SetMargin(new Thickness(labelColumnWidth + MGInspector.SplitterWidth, 0, MGInspector.ResetColumnWidth, 2),
+        // The error line starts where the value starts.
+        _ErrorText?.SetMargin(new Thickness(IsStacked ? valueIndent : labelColumnWidth + MGInspector.SplitterWidth, 0, MGInspector.ResetColumnWidth, 2),
             UIValueResolutionSource.LocalValue(LayoutInvalidation));
+    }
+
+    /// <summary>Whether the value column left of the reset button is too narrow for the editor. It depends on widths only, and counts the
+    /// vertical scroll bar whether it is shown or not, so the height of the rows cannot flip the decision back (ADR-0074).</summary>
+    private bool NeedsTwoLevels(int labelColumnWidth)
+    {
+        var width = _Owner.LayoutBounds.Width;
+        if (width <= 0 || Editor is not IInspectorStackableValueEditor editor)
+        {
+            return false;
+        }
+
+        var valueWidth = width - _Owner.HorizontalPadding - MGScrollViewer.VSBWidth - labelColumnWidth - MGInspector.SplitterWidth
+            - MGInspector.ResetColumnWidth - Root.BorderThickness.Width - ValueHost.BorderThickness.Width - ValueHost.HorizontalPadding
+            - _ResetSlot.BorderThickness.Width;
+        return valueWidth < editor.MinimumValueWidth;
     }
 
     public void ApplyTheme(MGThemePropertyGridSettings settings)
@@ -529,6 +558,7 @@ internal sealed class InspectorSplitterHandle : MGElement, IActiveMouseDragCaptu
                 _DragStartWidth = _Owner.EffectiveLabelColumnWidth;
                 _DragOffset = 0;
                 IsDragging = true;
+                _Owner.SetSplitterDragging(true);
                 e.SetHandledBy(this, false);
             }
         };
@@ -548,6 +578,7 @@ internal sealed class InspectorSplitterHandle : MGElement, IActiveMouseDragCaptu
             if (e.IsLMB)
             {
                 IsDragging = false;
+                _Owner.SetSplitterDragging(false);
             }
         };
     }

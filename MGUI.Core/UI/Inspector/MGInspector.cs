@@ -35,6 +35,7 @@ public class MGInspector : MGSingleContentHost
     private float _MinimumLabelColumnFraction = 0.2f;
     private float _MaximumLabelColumnFraction = 0.8f;
     private int _IndentWidth = 12;
+    private bool _IsSplitterDragging;
 
     public MGScrollViewer ScrollViewer { get; }
 
@@ -94,7 +95,14 @@ public class MGInspector : MGSingleContentHost
             }
 
             CanChangeContent = false;
-            OnLayoutBoundsChanged += (_, _) => UpdateEffectiveLabelColumnWidth();
+            OnLayoutBoundsChanged += (_, e) =>
+            {
+                UpdateEffectiveLabelColumnWidth();
+                if (e.NewValue.Width != e.PreviousValue.Width)
+                {
+                    ApplyColumnsToRows();
+                }
+            };
         }
     }
 
@@ -257,7 +265,7 @@ public class MGInspector : MGSingleContentHost
             if (_IndentWidth != value)
             {
                 _IndentWidth = value;
-                ApplyLabelColumnWidthToRows();
+                ApplyColumnsToRows();
             }
         }
     }
@@ -422,6 +430,17 @@ public class MGInspector : MGSingleContentHost
 
     internal void DragLabelColumnTo(int width) => LabelColumnWidth = width;
 
+    /// <summary>While a splitter is dragged no row changes shape, so the splitter stays under the mouse; the shapes are applied at
+    /// the release (ADR-0074).</summary>
+    internal void SetSplitterDragging(bool isDragging)
+    {
+        _IsSplitterDragging = isDragging;
+        if (!isDragging)
+        {
+            ApplyColumnsToRows();
+        }
+    }
+
     private void RebuildVisibleRows()
     {
         if (IsFiltering)
@@ -434,6 +453,8 @@ public class MGInspector : MGSingleContentHost
         }
 
         _VisibleRows.Clear();
+        // A splitter that leaves with its row never reports the end of its drag.
+        _IsSplitterDragging = false;
 
         using (_RowsPanel.AllowChangingContentTemporarily())
         {
@@ -447,7 +468,7 @@ public class MGInspector : MGSingleContentHost
                     try
                     {
                         row.ApplyTheme(GetTheme().PropertyGrid);
-                        row.ApplyLabelColumnWidth(_EffectiveLabelColumnWidth, _IndentWidth);
+                        row.ApplyColumns(true);
                         row.Refresh(true);
                     }
                     catch
@@ -563,15 +584,15 @@ public class MGInspector : MGSingleContentHost
         if (effective != _EffectiveLabelColumnWidth)
         {
             _EffectiveLabelColumnWidth = effective;
-            ApplyLabelColumnWidthToRows();
+            ApplyColumnsToRows();
         }
     }
 
-    private void ApplyLabelColumnWidthToRows()
+    private void ApplyColumnsToRows()
     {
         foreach (var row in _Rows.Values)
         {
-            row.ApplyLabelColumnWidth(_EffectiveLabelColumnWidth, _IndentWidth);
+            row.ApplyColumns(!_IsSplitterDragging);
         }
     }
 
@@ -586,6 +607,9 @@ public class MGInspector : MGSingleContentHost
         {
             row.ApplyTheme(settings);
         }
+
+        // The borders and the font of the theme change the room an editor has and needs.
+        ApplyColumnsToRows();
     }
 
     internal bool IsInViewport(MGElement element, Rectangle viewport)
