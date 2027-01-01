@@ -3,7 +3,7 @@
 public class StringClipboard
 {
 #if WINDOWS
-    public string Text
+    public virtual string Text
     {
         get => ExecuteOnStaThread(() => System.Windows.Clipboard.GetText(System.Windows.TextDataFormat.Text) ?? string.Empty);
         set => ExecuteOnStaThread(() => System.Windows.Clipboard.SetText(value ?? string.Empty));
@@ -51,7 +51,7 @@ public class StringClipboard
         });
     }
 #else
-        public string Text { get; set; }
+        public virtual string Text { get; set; }
 #endif
 
     public StringClipboard()

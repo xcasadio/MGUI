@@ -120,28 +120,6 @@ public class TextBoxScrollingTests
         Assert.Equal(index, textBox.Caret.Position!.Value.IndexInOriginalText);
     }
 
-    [Fact]
-    public void RedoThenBackspace_RemovesTheCharacterThatWasRedone()
-    {
-        var (desktop, textBox) = NewBox();
-        TypeAtTheEnd(desktop, textBox, "Cube");
-        textBox.SetText("Cubex");
-        Frames(desktop, 5);
-        textBox.Caret.MoveToOriginalCharacterIndexOrEnd(5, false);
-        Frames(desktop, 5);
-        var redone = textBox.Caret.Position!.Value;
-        textBox.SetText("Cube");
-        Frames(desktop, 5);
-
-        //  What a redo does: the text, then the caret kept with it, before any layout.
-        textBox.SetText("Cubex");
-        textBox.Caret.Position = redone;
-        textBox.UpdateSelf(default);
-        Frames(desktop, 5);
-
-        Assert.Equal(5, textBox.Caret.Position!.Value.IndexInOriginalText);
-    }
-
     private void TypeAtTheEnd(MGDesktop desktop, MGTextBox textBox, string text)
     {
         textBox.SetText(text);

@@ -1093,7 +1093,8 @@ public class MGTextBox : MGElement, ITextEntryHost
 
     public MGTextCaret Caret { get; private set; }
 
-    private StringClipboard Clipboard { get; } = new();
+    /// <summary>The clipboard that cut, copy and paste use: the one of the system. A test gives its own, so as not to touch it.</summary>
+    internal StringClipboard Clipboard { get; set; } = new();
     private HashSet<long> ShortcutOriginStreamIds { get; } = new();
 
     #region Resizing
@@ -1704,7 +1705,7 @@ public class MGTextBox : MGElement, ITextEntryHost
                                 else if (Caret.HasPosition)
                                 {
                                     RestorableState UndoState = CreateRestorableState();
-                                    var CaretIndex = Caret.Position.Value.IndexInOriginalText;
+                                    var CaretIndex = NormalizeEditableCaretIndex(Caret.Position.Value.IndexInOriginalText, CurrentText.Length);
                                     var NewValue = CurrentText.Substring(0, CaretIndex) + ClipboardText + CurrentText.Substring(CaretIndex);
                                     if (SetText(NewValue))
                                     {
