@@ -150,19 +150,15 @@ namespace MGUI.Shared.Rendering.Clipping
                 _TemporaryRenderTargetReuseCount++;
             }
 
-            DrawStateHandle depthStencilDisableScope = _Owner.SetDrawSettingsTemporary(_Owner.CurrentSettings with
-            {
-                DepthStencilType = DepthStencilType.None,
-            });
-            DrawStateHandle renderTargetScope = _Owner.SetRenderTargetTemporary(maskTarget, Color.Transparent);
-            ClipHandle clipDisableScope = _Owner.PushRectangleClip(null, false);
-            DrawStateHandle transformScope = _Owner.SetTransformTemporary(_Owner.CurrentSettings.Transform * Matrix.CreateTranslation(-bounds.Left, -bounds.Top, 0));
+            MaskScope scope = _FreeMaskScopes.Count > 0 ? _FreeMaskScopes.Pop() : new MaskScope(this);
+            scope.Target = maskTarget;
+            scope.Bounds = bounds;
+            scope.DepthStencilDisable = _Owner.SetDrawSettingsTemporary(Derive(_Owner.CurrentSettings.BlendType));
+            scope.RenderTarget = _Owner.SetRenderTargetTemporary(maskTarget, Color.Transparent);
+            scope.ClipDisable = _Owner.PushRectangleClip(null, false);
+            scope.Transform = _Owner.SetTransformTemporary(_Owner.CurrentSettings.Transform * Matrix.CreateTranslation(-bounds.Left, -bounds.Top, 0));
 
-            using (_Owner.SetDrawSettingsTemporary(_Owner.CurrentSettings with
-            {
-                BlendType = BlendType.Opaque,
-                DepthStencilType = DepthStencilType.None,
-            }))
+            using (_Owner.SetDrawSettingsTemporary(Derive(BlendType.Opaque)))
             {
                 for (int i = 0; i + 2 < geometry.Indices.Count; i += 3)
                 {
@@ -173,23 +169,52 @@ namespace MGUI.Shared.Rendering.Clipping
                 }
             }
 
-            DrawStateHandle maskedContentScope = _Owner.SetDrawSettingsTemporary(_Owner.CurrentSettings with
-            {
-                BlendType = BlendType.DestinationAlphaMask,
-                DepthStencilType = DepthStencilType.None,
-            });
+            scope.MaskedContent = _Owner.SetDrawSettingsTemporary(Derive(BlendType.DestinationAlphaMask));
 
-            return _Owner.ClipSlots.Push(ClipSlotState.WithCallback(ClipStrategy.Mask, resolution, () =>
-            {
-                maskedContentScope.Dispose();
-                transformScope.Dispose();
-                renderTargetScope.Dispose();
-                clipDisableScope.Dispose();
-                depthStencilDisableScope.Dispose();
+            return _Owner.ClipSlots.Push(ClipSlotState.WithCallback(ClipStrategy.Mask, resolution, scope.Restore));
+        }
 
-                _Owner.DrawTextureTo(maskTarget, null, bounds);
-                _Owner.ReturnTemporaryRenderTarget(maskTarget);
-            }));
+        /// <summary>The current settings without depth and stencil test and with <paramref name="blendType"/>, kept by the cache the stencil clips use.</summary>
+        private DrawSettings Derive(BlendType blendType)
+            => _Owner.StencilSettings.WithStencil(_Owner.CurrentSettings, blendType, DepthStencilType.None, _Owner.CurrentSettings.StencilReference);
+
+        //  The mask clips that ended, reused by the next ones. A clip left open by a previous use keeps its scope, and its render target.
+        private readonly Stack<MaskScope> _FreeMaskScopes = new();
+
+        /// <summary>What a mask clip in force restores: its delegate is created once, so a push creates no closure.</summary>
+        private sealed class MaskScope
+        {
+            private readonly ClipManager _Manager;
+
+            public MaskScope(ClipManager manager)
+            {
+                _Manager = manager;
+                Restore = End;
+            }
+
+            public Action Restore { get; }
+            public RenderTarget2D Target;
+            public Rectangle Bounds;
+            public DrawStateHandle DepthStencilDisable;
+            public DrawStateHandle RenderTarget;
+            public ClipHandle ClipDisable;
+            public DrawStateHandle Transform;
+            public DrawStateHandle MaskedContent;
+
+            private void End()
+            {
+                MaskedContent.Dispose();
+                Transform.Dispose();
+                RenderTarget.Dispose();
+                ClipDisable.Dispose();
+                DepthStencilDisable.Dispose();
+
+                DrawTransaction owner = _Manager._Owner;
+                owner.DrawTextureTo(Target, null, Bounds);
+                owner.ReturnTemporaryRenderTarget(Target);
+                Target = null;
+                _Manager._FreeMaskScopes.Push(this);
+            }
         }
     }
 }

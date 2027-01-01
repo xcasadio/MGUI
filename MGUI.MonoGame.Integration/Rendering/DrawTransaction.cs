@@ -641,22 +641,27 @@ namespace MGUI.Shared.Rendering
                     SpriteBatch.DrawCircle(Center, Radius, NumSides, Color, Thickness, 0.0f);
                     break;
                 case DrawContext.Primitives:
-                    List<Vector2> Vertices = GetCircleVertices(Center, Radius, NumSides)
-                        .Select(x => x + (Center - x).NormalizedCopy().Scale(Thickness / 2f)) // Translate the vertex towards the center by half of the thickness
-                        .ToList();
-
-                    List<(Vector2 Start, Vector2 End)> Edges = Vertices.SelectConsecutivePairs(true).ToList();
-                    for (int i = 0; i < Edges.Count; i++)
+                    //  The vertices of the circle, each moved towards the center by half of the thickness. Walked by index in a kept buffer:
+                    //  a contour allocates nothing.
+                    Span<Vector2> Vertices = GetOutlineBuffer(NumSides);
+                    FillEllipseVertices(Vertices, Center, Radius, Radius);
+                    for (int i = 0; i < Vertices.Length; i++)
                     {
-                        (Vector2 Start, Vector2 End) CurrentEdge = Edges[i];
-                        (Vector2 Start, Vector2 End) PreviousEdge = Edges[(i - 1 + Edges.Count) % Edges.Count];
+                        Vertices[i] += (Center - Vertices[i]).NormalizedCopy().Scale(Thickness / 2f);
+                    }
 
-                        StrokeLineSegment(Vector2.Zero, CurrentEdge.Start, CurrentEdge.End, Color, Thickness, Ctx);
+                    for (int i = 0; i < Vertices.Length; i++)
+                    {
+                        Vector2 CurrentStart = Vertices[i];
+                        Vector2 CurrentEnd = Vertices[(i + 1) % Vertices.Length];
+                        Vector2 PreviousStart = Vertices[(i - 1 + Vertices.Length) % Vertices.Length];
+
+                        StrokeLineSegment(Vector2.Zero, CurrentStart, CurrentEnd, Color, Thickness, Ctx);
 
                         //  Draw a small triangle to fill in the empty space on the outer portion of the circle
-                        Vector2 v0 = CurrentEdge.Start;
-                        Vector2 v1 = v0 + (CurrentEdge.End - CurrentEdge.Start).RightNormal().NormalizedCopy().Scale(Thickness / 2f);
-                        Vector2 v2 = v0 + (PreviousEdge.Start - CurrentEdge.Start).LeftNormal().NormalizedCopy().Scale(Thickness / 2f);
+                        Vector2 v0 = CurrentStart;
+                        Vector2 v1 = v0 + (CurrentEnd - CurrentStart).RightNormal().NormalizedCopy().Scale(Thickness / 2f);
+                        Vector2 v2 = v0 + (PreviousStart - CurrentStart).LeftNormal().NormalizedCopy().Scale(Thickness / 2f);
                         FillTrianglePrimitive(Vector2.Zero, v0, v1, v2, Color);
                     }
                     break;
@@ -731,7 +736,8 @@ namespace MGUI.Shared.Rendering
             DrawContext Ctx = GetFirstValidDrawContext(PreferredContext, CurrentContext, DrawContext.Sprites);
             BeginDraw(Ctx);
 
-            Vector2[] Vertices = GetEllipseVertices(Center, RadiusX, RadiusY, NumSides);
+            Span<Vector2> Vertices = GetOutlineBuffer(NumSides);
+            FillEllipseVertices(Vertices, Center, RadiusX, RadiusY);
             for (int i = 0; i < NumSides; i++)
             {
                 StrokeLineSegment(Vector2.Zero, Vertices[i], Vertices[(i + 1) % NumSides], Color, Thickness, Ctx);
@@ -776,22 +782,22 @@ namespace MGUI.Shared.Rendering
             return points;
         }
 
-        //Adapted from:
-        //https://github.com/craftworkgames/MonoGame.Extended/blob/a3373ac26d90c9801b71b55679f1199fa4ec22a6/src/cs/MonoGame.Extended/Math/ShapeExtensions.cs
-        //https://github.com/craftworkgames/MonoGame.Extended/blob/a3373ac26d90c9801b71b55679f1199fa4ec22a6/src/cs/MonoGame.Extended/VectorDraw/PrimitiveDrawing.cs
-        private static Vector2[] GetEllipseVertices(Vector2 origin, float radiusX, float radiusY, int sides)
-        {
-            var vertices = new Vector2[sides];
+        /// <summary>The points of the circle or ellipse being stroked, kept from one call to the next.</summary>
+        private Vector2[] _OutlineBuffer;
 
+        private Span<Vector2> GetOutlineBuffer(int NumSides) => (_OutlineBuffer ??= new Vector2[CircleMaxSides]).AsSpan(0, NumSides);
+
+        /// <summary>Writes the points of an ellipse, one per slot of <paramref name="vertices"/>; equal radii give the points of <see cref="GetCircleVertices"/>.</summary>
+        private static void FillEllipseVertices(Span<Vector2> vertices, Vector2 origin, float radiusX, float radiusY)
+        {
             var t = 0.0;
-            var dt = 2.0 * Math.PI / sides;
-            for (var i = 0; i < sides; i++, t += dt)
+            var dt = 2.0 * Math.PI / vertices.Length;
+            for (var i = 0; i < vertices.Length; i++, t += dt)
             {
                 var x = (float)(radiusX * Math.Cos(t));
                 var y = (float)(radiusY * Math.Sin(t));
                 vertices[i] = origin + new Vector2(x, y);
             }
-            return vertices;
         }
         #endregion Circle / Ellipse
 

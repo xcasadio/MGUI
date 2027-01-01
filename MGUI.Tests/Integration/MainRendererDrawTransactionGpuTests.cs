@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Collections.Generic;
 using System;
 using System.IO;
 using System.Security.Cryptography;
@@ -324,6 +326,45 @@ public class MainRendererDrawTransactionGpuTests
         _output.WriteLine($"gradient: {allocated} B over {MeasuredIterations} draws");
         Assert.True(drew);
         Assert.Equal(0, allocated);
+    }
+
+    /// <summary>A circle and an ellipse stroked in primitives, and a mask clip, allocate nothing once their point buffer, derived settings and
+    /// render target exist.</summary>
+    [GpuFact]
+    public void AStrokedCircleAndEllipse_AndAMaskClip_AllocateNothing()
+    {
+        (long circle, long ellipse, long mask) = GpuDeviceHost.Instance.Invoke(() =>
+        {
+            GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
+            try
+            {
+                Harness harness = new();
+                using RenderTarget2D target = CreateTarget(device);
+                using DrawTransaction dt = (DrawTransaction)harness.Renderer.BeginDrawTransaction(DrawSettings.Default, true);
+                long circleBytes = MeasureTotal(() => dt.StrokeCircle(new Vector2(100, 100), Color.White, 40, 3, 32, DrawContext.Primitives));
+                long ellipseBytes = MeasureTotal(() => dt.StrokeEllipse(new Vector2(200, 100), 40, 20, Color.White, 3, 32, DrawContext.Primitives));
+
+                //  The resolver of the backend never picks the mask strategy, so the clip is pushed on the manager directly.
+                object manager = typeof(DrawTransaction).GetProperty("ClipManager", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(dt);
+                Func<ClipResolveResult, ClipHandle> pushMask = manager.GetType().GetMethod("PushMask", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .CreateDelegate<Func<ClipResolveResult, ClipHandle>>(manager);
+                ClipDefinition definition = ClipDefinition.ArbitraryGeometry(new Rectangle(10, 10, 90, 90),
+                    new ClipGeometry(new List<Vector2> { new(10, 10), new(100, 10), new(10, 100) }, new List<int> { 0, 1, 2 }));
+                ClipResolveResult resolution = new(definition, definition, ClipStrategy.Mask, true);
+                long maskBytes = MeasureTotal(() => pushMask(resolution).Dispose());
+
+                return (circleBytes, ellipseBytes, maskBytes);
+            }
+            finally
+            {
+                device.SetRenderTarget(null);
+            }
+        });
+
+        _output.WriteLine($"circle {circle} B, ellipse {ellipse} B, mask clip push+dispose {mask} B over {MeasuredIterations} calls");
+        Assert.Equal(0, circle);
+        Assert.Equal(0, ellipse);
+        Assert.Equal(0, mask);
     }
 
     /// <summary>The real path: <c>MGDesktop.Update()</c> then <c>MGDesktop.Draw()</c>, which asks the renderer for its transaction. At rest, nothing
