@@ -83,4 +83,5 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0068 | A host can take a named element out of a parsed document | Accepted | 2027-01-01 |
 | ADR-0069 | A draw transaction gives the graphics device back as it found it | Accepted | 2027-01-01 |
 | ADR-0070 | A letter typed with Control or Alt writes no text | Accepted | 2027-01-01 |
+| ADR-0071 | Clip rectangles are in the space of the view | Accepted | 2027-01-01 |
 | ADR-0072 | A nested drop target keeps the drop | Accepted | 2027-01-01 |
