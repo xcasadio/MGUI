@@ -257,6 +257,37 @@ public class MainRendererDrawTransactionGpuTests
         }
     }
 
+    [GpuFact]
+    public void AGradientDrawnAgain_AllocatesNothing()
+    {
+        (long allocated, bool drew) = GpuDeviceHost.Instance.Invoke(() =>
+        {
+            GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
+            try
+            {
+                Harness harness = new();
+                using RenderTarget2D target = CreateTarget(device);
+                string blank = HashOf(target, device);
+                long bytes;
+                using (DrawTransaction transaction = (DrawTransaction)harness.Renderer.BeginDrawTransaction(DrawSettings.Default, true))
+                {
+                    bytes = MeasureTotal(() => transaction.FillQuadrilateralLinearClamp(Vector2.Zero, new Vector2(10, 10), Color.Red,
+                        new Vector2(90, 10), Color.Green, new Vector2(90, 60), Color.Blue, new Vector2(10, 60), Color.White));
+                }
+
+                return (bytes, blank != HashOf(target, device));
+            }
+            finally
+            {
+                device.SetRenderTarget(null);
+            }
+        });
+
+        _output.WriteLine($"gradient: {allocated} B over {MeasuredIterations} draws");
+        Assert.True(drew);
+        Assert.Equal(0, allocated);
+    }
+
     /// <summary>The real path: <c>MGDesktop.Update()</c> then <c>MGDesktop.Draw()</c>, which asks the renderer for its transaction. At rest, nothing
     /// is allocated by the update or by the draw, the total over the measured frames being exactly zero, and the frames do draw.</summary>
     [GpuFact]

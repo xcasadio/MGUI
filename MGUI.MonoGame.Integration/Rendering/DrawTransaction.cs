@@ -1217,7 +1217,7 @@ namespace MGUI.Shared.Rendering
                 throw new NotImplementedException(ErrorMessage);
             }
 
-            using (SetDrawSettingsTemporary(CurrentSettings with { SamplerType = SamplerType.LinearClamp }))
+            using (SetDrawSettingsTemporary(DerivedSettings.WithSampler(CurrentSettings, SamplerType.LinearClamp)))
             {
                 BeginDraw(DrawContext.Primitives);
 
