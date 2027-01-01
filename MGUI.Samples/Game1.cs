@@ -60,6 +60,7 @@ namespace MGUI.Samples
             MGUIRenderer = new Features.BoundImagesRuntime(MGUIRenderer);
             Desktop = new MGDesktop((IUIDesktopRuntime)MGUIRenderer);
             Desktop.LoadDefaultResources();
+            SampleIcons.Register(Desktop);
 
             InitializeTextEngines();
 

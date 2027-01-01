@@ -469,7 +469,7 @@ namespace MGUI.Samples.Features
         private UIAnimation _framesAnimation;
 
         /// <summary>17. Sprite-sheet frames: <c>FramesTarget</c>'s background (declared in XAML as a <c>TextureFillBrush</c> with a
-        /// <c>FrameGrid</c> over the "AngryMeteor" sheet) animates <see cref="UIExtraAnimationTargets.Paths.BackgroundTextureFrame"/> as a
+        /// <c>FrameGrid</c> over the "SampleIcons" sheet) animates <see cref="UIExtraAnimationTargets.Paths.BackgroundTextureFrame"/> as a
         /// plain float whose integer part selects the cell; "Play" (re)starts a <see cref="UIAnimation.RepeatForever"/> run from 0 to the
         /// grid's own frame count over ~0.6s, and the toggle pauses/resumes that exact run without restarting it. Nothing starts at load.</summary>
         private void WireFrames()

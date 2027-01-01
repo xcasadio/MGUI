@@ -9,7 +9,7 @@ namespace MGUI.Samples.Features
 {
     /// <summary>Decorates the sample app's own <see cref="IUIAssetProvider"/> (ADR-0016, "Host resolution of image
     /// names" and "Animated image sources") so <see cref="BoundImagesSample"/> can name two host-resolved sources --
-    /// a static sprite cut from the "AngryMeteor" sheet already loaded by <see cref="MGUI.Core.UI.MGDesktop.LoadDefaultResources"/>,
+    /// a static sprite cut from the sheet <see cref="SampleIcons"/> registers,
     /// and a small animation cycling through four cells of that same sheet -- without registering them through
     /// <c>MGResources.AddTexture</c> up front. Every other name is forwarded to the wrapped provider unchanged, so
     /// nothing else the sample app loads is affected.</summary>
@@ -21,7 +21,7 @@ namespace MGUI.Samples.Features
         /// <summary>The name <see cref="MGUI.Core.UI.MGImage.SourceName"/> uses for the host-resolved animation.</summary>
         public const string AnimatedSpriteName = "BoundImages.Anim";
 
-        //  Same grid as MGDesktop.LoadDefaultResources' "Sample Icons" region: 16x16 cells, 1px spacing, 6px top margin.
+        //  Same grid as SampleIcons: 16x16 cells, 1px spacing, 6px top margin.
         private const int CellSize = 16;
         private const int CellSpacing = 1;
         private const int TopMargin = 6;
@@ -29,7 +29,7 @@ namespace MGUI.Samples.Features
         private static Rectangle CellRect(int column, int row) =>
             new(column * (CellSize + CellSpacing), TopMargin + row * (CellSize + CellSpacing), CellSize, CellSize);
 
-        //  The four arrow cells used by AnimationDemo.xaml's "FramesTarget" (row/column only, see MGDesktop.LoadDefaultResources).
+        //  The four arrow cells used by AnimationDemo.xaml's "FramesTarget" (row/column only, see SampleIcons).
         private static readonly Rectangle[] AnimationFrames =
         {
             CellRect(0, 0), // ArrowRightGreen
@@ -49,7 +49,7 @@ namespace MGUI.Samples.Features
             _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         }
 
-        private IUIImageResource Sheet => _sheet ??= _inner.LoadImage(Path.Combine("Icons", "AngryMeteor_MilitaryIconsSet"));
+        private IUIImageResource Sheet => _sheet ??= _inner.LoadImage(SampleIcons.SheetAsset);
 
         public IUIImageResource LoadImage(string assetName) => _inner.LoadImage(assetName);
 
