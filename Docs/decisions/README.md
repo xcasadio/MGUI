@@ -81,3 +81,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0066 | A press belongs to the screen where it began | Proposed | 2027-01-01 |
 | ADR-0067 | The icons come from Lucide, and the sample icons belong to the samples | Accepted | 2027-01-01 |
 | ADR-0068 | A host can take a named element out of a parsed document | Accepted | 2027-01-01 |
+| ADR-0069 | A draw transaction gives the graphics device back as it found it | Accepted | 2027-01-01 |
