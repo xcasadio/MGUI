@@ -10,8 +10,8 @@
 
 ## Decision
 
-- A text box writes nothing for a letter key (A to Z) pressed with Control and no Alt, or with the left Alt and neither Control nor the right Alt. The chords it acts on keep their role.
-- Control with Alt, and the right Alt alone, write as before: they can be AltGr.
+- A text box writes nothing for a letter key (A to Z) pressed with Control and no Alt, or with the left Alt and neither Control nor the right Alt. The chords it acts on (Control with X, C, V, Z, Y, A and D) keep their role, with no Alt only.
+- Control with Alt, and the right Alt alone, write as before: they can be AltGr. This holds for the letters of the chords too: AltGr+X, C, V, Z, Y, A or D writes its character and is no shortcut.
 - Keys other than letters write as before.
 - The repeat of a letter first pressed as such a chord writes nothing, even once the modifier is up.
 - `MGDesktop.ClearKeyboardFocus()` takes the focus away at once, so a host can make the focused field apply its value before a command such as Save.

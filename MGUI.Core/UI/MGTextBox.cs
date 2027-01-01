@@ -1410,7 +1410,7 @@ public class MGTextBox : MGElement, ITextEntryHost
         }
 
         //  A command chord too: the repeat of its letter, still held when the modifier goes up, must not write it.
-        if (e.Tracker.IsControlDown && IsControlShortcutKey(e.Key) || IsCommandChord(e))
+        if (IsControlShortcut(e) || IsCommandChord(e))
         {
             ShortcutOriginStreamIds.Add(e.Stream.Id);
         }
@@ -1525,6 +1525,10 @@ public class MGTextBox : MGElement, ITextEntryHost
         LayoutChanged(this, true);
     }
     #endregion Scrolling
+
+    /// <summary>A shortcut of the text box: Control and one of its letters, with no Alt. With Alt it can be AltGr, which writes.</summary>
+    private bool IsControlShortcut(BaseKeyPressedEventArgs e)
+        => e.Tracker.IsControlDown && !e.Tracker.IsAltDown && IsControlShortcutKey(e.Key);
 
     /// <summary>A letter typed with Control or with the left Alt, which is a command and no text (ADR-0070). AltGr is not one:
     /// Windows reports it as Control with the right Alt, and the right Alt alone is left to the host.</summary>
@@ -1662,7 +1666,7 @@ public class MGTextBox : MGElement, ITextEntryHost
             if (e.Tracker.IsControlDown)
             {
                 //  Handle keyboard shortcuts such as Ctrl+C or Ctrl+V
-                var IsKeyboardShortcut = IsControlShortcutKey(e.Key);
+                var IsKeyboardShortcut = IsControlShortcut(e);
                 if (IsKeyboardShortcut)
                 {
                     var CurrentText = GetTextBackingField();
