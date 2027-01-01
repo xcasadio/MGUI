@@ -17,6 +17,7 @@ public class FocusMarkTests
 {
     private static readonly GamePadState NoButton = new(Vector2.Zero, Vector2.Zero, 0f, 0f, Array.Empty<Buttons>());
     private static readonly GamePadState HoldingDown = new(Vector2.Zero, Vector2.Zero, 0f, 0f, Buttons.DPadDown);
+    private static readonly GamePadState HoldingRight = new(Vector2.Zero, Vector2.Zero, 0f, 0f, Buttons.DPadRight);
     private static readonly GamePadState HoldingA = new(Vector2.Zero, Vector2.Zero, 0f, 0f, Buttons.A);
     private static readonly Point Nowhere = new(700, 500);
 
@@ -298,6 +299,300 @@ public class FocusMarkTests
 
         PressMapped(key, InputAction.Submit);
         Assert.Equal(1, clicks());
+    }
+
+    /// <summary>Same rule for the button under the mouse, which holds back the automatic focus: the first press marks it, and not the first of the window.</summary>
+    [Theory]
+    [InlineData(Keys.Enter)]
+    [InlineData(Keys.Space)]
+    public void AConfirmUnderAHoveredButton_OnlyMarksIt_AndTheNextPressRunsIt(Keys key)
+    {
+        var clicks = CountClicks(_second);
+        MoveMouse(CenterOf(_second));
+
+        for (var i = 0; i < HeldFrames; i++)
+        {
+            Frame(key);
+        }
+
+        AssertOnlyMarked(_second);
+        Assert.True(_desktop.IsFocusShown);
+        Frame();
+        Assert.Equal(0, clicks());
+
+        Frame(key);
+        Frame();
+        Assert.Equal(1, clicks());
+        AssertOnlyMarked(_second);
+    }
+
+    [Fact]
+    public void AConfirmOfTheGamepadUnderAHoveredButton_OnlyMarksIt_EvenHeld_AndTheNextPressRunsIt()
+    {
+        var clicks = CountClicks(_second);
+        MoveMouse(CenterOf(_second));
+
+        HoldOnTheGamepad(HoldingA);
+        AssertOnlyMarked(_second);
+        Assert.Equal(0, clicks());
+
+        PressOnTheGamepad(NoButton);
+        PressOnTheGamepad(HoldingA);
+        Assert.Equal(1, clicks());
+    }
+
+    [Theory]
+    [InlineData(Keys.J)]
+    [InlineData(Keys.F8)]
+    public void AMappedConfirmUnderAHoveredButton_OnlyMarksIt_AndTheNextPressRunsIt(Keys key)
+    {
+        _desktop.UseRawNavigationInput = false;
+        var clicks = CountClicks(_second);
+        MoveMouse(CenterOf(_second));
+
+        PressMapped(key, InputAction.Submit);
+        RepeatMapped(key, InputAction.Submit);
+        AssertOnlyMarked(_second);
+        Assert.Equal(0, clicks());
+
+        PressMapped(key, InputAction.Submit);
+        Assert.Equal(1, clicks());
+    }
+
+    /// <summary>A menu keeps the keys, over the button or elsewhere. The mouse has not moved since it opened.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void AConfirmWithAMenuOpen_GoesToTheMenu_NotToTheButtonUnderTheMouse(bool isOverTheButton, bool isGamepad)
+    {
+        var clicks = CountClicks(_second);
+        MoveMouse(CenterOf(_second));
+        var menu = OpenMenu(isOverTheButton ? CenterOf(_second) - new Point(5, 5) : new Point(300, 300));
+        Assert.Null(_desktop.FocusedKeyboardHandler);
+
+        PressConfirm(isGamepad);
+        AssertOnlyMarked(null);
+        Assert.Same(menu.Items[0], _desktop.FocusedKeyboardHandler);
+
+        PressConfirm(isGamepad);
+        Assert.Equal(0, clicks());
+        AssertOnlyMarked(null);
+    }
+
+    [Theory]
+    [InlineData(Keys.Down)]
+    [InlineData(Keys.Up)]
+    [InlineData(Keys.Tab)]
+    public void ADirectionWithAMenuOpen_GoesToTheMenu_NotToTheButtonUnderTheMouse(Keys key)
+    {
+        MoveMouse(CenterOf(_second));
+        var menu = OpenMenu(new Point(300, 300));
+
+        Frame(key);
+        Frame();
+
+        AssertOnlyMarked(null);
+        Assert.Same(menu.Items[0], _desktop.FocusedKeyboardHandler);
+    }
+
+    public enum Cover
+    {
+        OpenList,
+        ModalWindow,
+        NestedWindow,
+        OtherWindow,
+    }
+
+    /// <summary>The mouse has not moved since something opened over the button: the player no longer sees it.</summary>
+    [Theory]
+    [InlineData(Cover.OpenList, true)]
+    [InlineData(Cover.OpenList, false)]
+    [InlineData(Cover.ModalWindow, true)]
+    [InlineData(Cover.ModalWindow, false)]
+    [InlineData(Cover.NestedWindow, true)]
+    [InlineData(Cover.NestedWindow, false)]
+    [InlineData(Cover.OtherWindow, true)]
+    [InlineData(Cover.OtherWindow, false)]
+    public void AConfirmOverACoveredButton_NeitherMarksNorRunsIt(Cover cover, bool isGamepad)
+    {
+        MGComboBox<string> list = new(_window) { PreferredHeight = 20 };
+        list.SetItemsSource(new List<string> { "One", "Two", "Three", "Four" });
+        ((MGStackPanel)_window.Content).TryInsertChild(0, list);
+        Frame();
+        Frame();
+        var clicks = CountClicks(_first);
+        MoveMouse(CenterOf(_first));
+        Assert.Same(_first, _window.HoveredElement);
+
+        switch (cover)
+        {
+            case Cover.OpenList:
+                list.IsDropdownOpen = true;
+                break;
+            case Cover.ModalWindow:
+                _window.PushModalWindow(new MGWindow(_window, 0, 0, 200, 200));
+                break;
+            case Cover.NestedWindow:
+                _window.AddNestedWindow(new MGWindow(_window, 0, 0, 200, 200));
+                break;
+            case Cover.OtherWindow:
+                _desktop.Windows.Add(new MGWindow(_desktop, 0, 0, 200, 200));
+                break;
+        }
+
+        //  What opened has its bounds. The window below only forgets its hovered element on the next update.
+        Frame();
+        Frame();
+        Assert.Same(_first, _window.HoveredElement);
+
+        PressConfirm(isGamepad);
+        AssertOnlyMarked(null);
+        Assert.NotSame(_first, _desktop.FocusedKeyboardHandler);
+
+        PressConfirm(isGamepad);
+        PressConfirm(isGamepad);
+        Assert.Equal(0, clicks());
+    }
+
+    public enum Choice
+    {
+        Mouse,
+        Keyboard,
+        Gamepad,
+    }
+
+    /// <summary>Nothing had the focus when the menu opened, so there is nothing to give it back to. The row of the closed menu does not keep it.</summary>
+    [Theory]
+    [InlineData(Choice.Mouse, false)]
+    [InlineData(Choice.Mouse, true)]
+    [InlineData(Choice.Keyboard, false)]
+    [InlineData(Choice.Keyboard, true)]
+    [InlineData(Choice.Gamepad, false)]
+    [InlineData(Choice.Gamepad, true)]
+    public void AConfirmAfterAMenuClosed_DoesNotRunItsRowAgain(Choice choice, bool isInASubmenu)
+    {
+        var runs = 0;
+        MGContextMenu menu = new(_window, "");
+        var row = AddRow(menu, isInASubmenu, () => runs++);
+        OpenMenu(menu, new Point(300, 300));
+        Assert.Null(_desktop.FocusedKeyboardHandler);
+
+        Choose(choice, menu, row, isInASubmenu);
+        Assert.Equal(1, runs);
+        Assert.Null(_desktop.ActiveContextMenu);
+
+        //  As when a window closes: the keyboard and the gamepad leave the focus to the window below, the mouse leaves none.
+        if (choice == Choice.Mouse)
+        {
+            Assert.Null(_desktop.FocusedKeyboardHandler);
+            PressConfirm(isGamepad: false);
+        }
+
+        AssertOnlyMarked(_first);
+        PressConfirm(choice == Choice.Gamepad);
+        PressConfirm(choice == Choice.Gamepad);
+        Assert.Equal(1, runs);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AConfirmAfterEscapeClosedAMenu_DoesNotRunItsRow(bool isOverAButton)
+    {
+        if (isOverAButton)
+        {
+            MoveMouse(CenterOf(_second));
+        }
+
+        var runs = 0;
+        MGContextMenu menu = new(_window, "");
+        menu.AddButton("Item", _ => runs++);
+        OpenMenu(menu, new Point(300, 300));
+        PressConfirm(isGamepad: false);
+        Assert.Same(menu.Items[0], _desktop.FocusedKeyboardHandler);
+
+        Frame(Keys.Escape);
+        Frame();
+        Assert.Null(_desktop.ActiveContextMenu);
+        if (isOverAButton)
+        {
+            //  The hover holds back the automatic focus.
+            Assert.Null(_desktop.FocusedKeyboardHandler);
+            PressConfirm(isGamepad: false);
+        }
+
+        AssertOnlyMarked(isOverAButton ? _second : _first);
+        PressConfirm(isGamepad: false);
+        Assert.Equal(0, runs);
+    }
+
+    [Theory]
+    [InlineData(Choice.Mouse, false)]
+    [InlineData(Choice.Mouse, true)]
+    [InlineData(Choice.Keyboard, false)]
+    [InlineData(Choice.Keyboard, true)]
+    [InlineData(Choice.Gamepad, false)]
+    [InlineData(Choice.Gamepad, true)]
+    public void AMenuThatCloses_GivesTheFocusBackToTheButtonThatHadIt(Choice choice, bool isInASubmenu)
+    {
+        FocusFirst();
+        var clicks = CountClicks(_first);
+        var runs = 0;
+        MGContextMenu menu = new(_window, "");
+        var row = AddRow(menu, isInASubmenu, () => runs++);
+        OpenMenu(menu, new Point(300, 300));
+
+        Choose(choice, menu, row, isInASubmenu);
+        Assert.Equal(1, runs);
+        AssertOnlyMarked(_first);
+
+        PressConfirm(choice == Choice.Gamepad);
+        Assert.Equal(1, runs);
+        Assert.Equal(1, clicks());
+    }
+
+    /// <summary>The button that chose the row stays down: neither the row nor the button under the menu answers its repeats.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHeldConfirmThatChoosesARow_RunsItOnce(bool hadFocus)
+    {
+        if (hadFocus)
+        {
+            FocusFirst();
+        }
+
+        var clicks = CountClicks(_first);
+        var runs = 0;
+        MGContextMenu menu = new(_window, "");
+        menu.AddButton("Item", _ => runs++);
+        OpenMenu(menu, new Point(300, 300));
+        PressDownOnTheGamepad();
+        Assert.Same(menu.Items[0], _desktop.FocusedKeyboardHandler);
+
+        HoldOnTheGamepad(HoldingA);
+
+        Assert.Equal(1, runs);
+        Assert.Equal(0, clicks());
+        AssertOnlyMarked(_first);
+    }
+
+    [Fact]
+    public void AConfirm_RunsTheButtonThatHasTheFocus_NotTheOneUnderTheMouse()
+    {
+        FocusFirst();
+        var clicks = CountClicks(_first);
+        var hoveredClicks = CountClicks(_second);
+        MoveMouse(CenterOf(_second));
+
+        Frame(Keys.Enter);
+        Frame();
+
+        Assert.Equal(1, clicks());
+        Assert.Equal(0, hoveredClicks());
+        AssertOnlyMarked(_first);
     }
 
     /// <summary>The press that gives the focus does nothing more while it is held: a gamepad button repeats after 350 ms.</summary>
@@ -695,15 +990,88 @@ public class FocusMarkTests
         }
     }
 
-    private MGContextMenu OpenMenu()
+    private void PressConfirm(bool isGamepad)
+    {
+        if (isGamepad)
+        {
+            PressOnTheGamepad(HoldingA);
+        }
+        else
+        {
+            Frame(Keys.Enter);
+            Frame();
+        }
+    }
+
+    private MGContextMenu OpenMenu() => OpenMenu(new Point(300, 300));
+
+    private MGContextMenu OpenMenu(Point position)
     {
         MGContextMenu menu = new(_window, "");
         menu.AddButton("Item", _ => { });
-        Assert.True(_desktop.TryOpenContextMenu(menu, new Point(300, 300)));
+        OpenMenu(menu, position);
+        return menu;
+    }
+
+    private void OpenMenu(MGContextMenu menu, Point position)
+    {
+        Assert.True(_desktop.TryOpenContextMenu(menu, position));
         Frame();
         Frame();
         Assert.Same(menu, _desktop.ActiveContextMenu);
-        return menu;
+    }
+
+    private static MGContextMenuItem AddRow(MGContextMenu menu, bool isInASubmenu, Action run)
+    {
+        if (!isInASubmenu)
+        {
+            return menu.AddButton("Item", _ => run());
+        }
+
+        var parent = menu.AddButton("More", _ => { });
+        parent.Submenu = new MGContextMenu(menu);
+        return parent.Submenu.AddButton("Item", _ => run());
+    }
+
+    private void Choose(Choice choice, MGContextMenu menu, MGContextMenuItem row, bool isInASubmenu)
+    {
+        if (choice == Choice.Mouse)
+        {
+            if (isInASubmenu)
+            {
+                MoveMouse(CenterOf(menu.Items[0]));
+                Assert.NotNull(menu.ActiveContextMenu);
+            }
+
+            Click(row);
+            return;
+        }
+
+        var isGamepad = choice == Choice.Gamepad;
+        PressDirection(isGamepad, Keys.Down, HoldingDown);
+        Assert.Same(menu.Items[0], _desktop.FocusedKeyboardHandler);
+        if (isInASubmenu)
+        {
+            PressDirection(isGamepad, Keys.Right, HoldingRight);
+            Assert.NotNull(menu.ActiveContextMenu);
+            PressDirection(isGamepad, Keys.Down, HoldingDown);
+            Assert.Same(row, _desktop.FocusedKeyboardHandler);
+        }
+
+        PressConfirm(isGamepad);
+    }
+
+    private void PressDirection(bool isGamepad, Keys key, GamePadState button)
+    {
+        if (isGamepad)
+        {
+            PressOnTheGamepad(button);
+        }
+        else
+        {
+            Frame(key);
+            Frame();
+        }
     }
 
     private static Point CenterOf(MGElement element) => element.LayoutBounds.Center;

@@ -9,8 +9,12 @@
   </PropertyGroup>
   <PropertyGroup>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Icon.ico</ApplicationIcon>
+    <ApplicationIcon>..\CasaEngine.ico</ApplicationIcon>
   </PropertyGroup>
+  <!-- The window keeps the icon of the executable: SDL reads no .ico under this name, and MonoGame then sets none. -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="Icon.bmp" />
+  </ItemGroup>
   <ItemGroup>
   <PackageReference Include="MonoGame.Framework.DesktopGL" />
   <PackageReference Include="MonoGame.Content.Builder.Task" />

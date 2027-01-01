@@ -622,6 +622,121 @@ public class MainRendererDrawTransactionGpuTests
         Assert.Equal(reference, pixels);
     }
 
+    //  The state of the device is the caller's (ADR-0069) -----------------------------------------------------------------------------------
+
+    /// <summary>States that the UI sets none of, so that any it leaves behind shows.</summary>
+    private static DeviceState SetTheStatesOfACaller(GraphicsDevice device, RenderTarget2D target)
+    {
+        device.SetRenderTarget(target);
+        device.Viewport = new Viewport(4, 6, 600, 340);
+        device.ScissorRectangle = new Rectangle(3, 5, 500, 300);
+        device.RasterizerState = RasterizerState.CullClockwise;
+        device.BlendState = BlendState.Additive;
+        device.DepthStencilState = DepthStencilState.DepthRead;
+        device.SamplerStates[0] = SamplerState.AnisotropicWrap;
+        return DeviceState.Of(device);
+    }
+
+    private static void ResetTheStates(GraphicsDevice device)
+    {
+        device.SetRenderTarget(null);
+        device.RasterizerState = RasterizerState.CullCounterClockwise;
+        device.BlendState = BlendState.Opaque;
+        device.DepthStencilState = DepthStencilState.Default;
+        device.SamplerStates[0] = SamplerState.LinearWrap;
+    }
+
+    [GpuFact]
+    public void ADesktopDraw_GivesTheDeviceBackTheStatesOfItsCaller()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
+            using RenderTarget2D target = CreateTarget(device);
+            try
+            {
+                Harness harness = new();
+                DeviceState caller = SetTheStatesOfACaller(device, target);
+
+                harness.Draw();
+
+                Assert.Equal(caller, DeviceState.Of(device));
+            }
+            finally
+            {
+                ResetTheStates(device);
+            }
+        });
+    }
+
+    [GpuFact]
+    public void ADrawThatThrows_GivesTheDeviceBackTheStatesOfItsCaller()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
+            using RenderTarget2D target = CreateTarget(device);
+            using RenderTarget2D other = new(device, 64, 64, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+            try
+            {
+                Harness harness = new();
+                DeviceState caller = SetTheStatesOfACaller(device, target);
+
+                //  Typed: a lambda that only throws would also match a delegate that returns a task.
+                Action failingDraw = () =>
+                {
+                    using DrawTransaction transaction = (DrawTransaction)harness.Renderer.BeginDrawTransaction(DrawSettings.Default, false);
+                    transaction.SetRenderTargetTemporary(other, null);
+                    transaction.PushRectangleClip(new Rectangle(10, 10, 20, 20), true);
+                    transaction.DrawTextureTo(transaction.WhitePixel, null, new Rectangle(0, 0, 64, 64));
+                    throw new InvalidOperationException("The draw failed.");
+                };
+
+                Assert.Throws<InvalidOperationException>(failingDraw);
+
+                Assert.Equal(caller, DeviceState.Of(device));
+            }
+            finally
+            {
+                ResetTheStates(device);
+            }
+        });
+    }
+
+    /// <summary>A second renderer draws while a transaction of the first is open: it gives back the states of the middle of that draw, and the
+    /// first gives back those of its caller.</summary>
+    [GpuFact]
+    public void ATransactionOpenedDuringAnother_GivesBackTheStatesItFound()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
+            using RenderTarget2D target = CreateTarget(device);
+            try
+            {
+                Harness outer = new();
+                Harness inner = new();
+                DeviceState caller = SetTheStatesOfACaller(device, target);
+
+                using (DrawTransaction transaction = (DrawTransaction)outer.Renderer.BeginDrawTransaction(DrawSettings.Default, false))
+                {
+                    using ClipHandle clip = transaction.PushRectangleClip(new Rectangle(10, 10, 50, 50), false);
+                    DeviceState middle = DeviceState.Of(device);
+
+                    inner.Draw();
+
+                    Assert.Equal(middle, DeviceState.Of(device));
+                }
+
+                Assert.Equal(caller, DeviceState.Of(device));
+            }
+            finally
+            {
+                ResetTheStates(device);
+            }
+        });
+    }
+
     /// <summary>The temporary changes and the clips that a use leaves open are forgotten by the next use: their handles, disposed after the
     /// transaction was re-armed, restore nothing (ADR-0031, ADR-0032). The settings of the next use are the ones it was opened with, and the
     /// scissor rectangle and the render target of the device are what the test left them.</summary>

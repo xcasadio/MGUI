@@ -1,4 +1,4 @@
-# ADR-0066: A nested drop target keeps the drop
+# ADR-0072: A nested drop target keeps the drop
 
 - **Status**: Accepted
 - **Date**: 2027-01-01

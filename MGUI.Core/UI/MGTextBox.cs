@@ -1409,7 +1409,8 @@ public class MGTextBox : MGElement, ITextEntryHost
             return;
         }
 
-        if (e.Tracker.IsControlDown && IsControlShortcutKey(e.Key))
+        //  A command chord too: the repeat of its letter, still held when the modifier goes up, must not write it.
+        if (e.Tracker.IsControlDown && IsControlShortcutKey(e.Key) || IsCommandChord(e))
         {
             ShortcutOriginStreamIds.Add(e.Stream.Id);
         }
@@ -1524,6 +1525,24 @@ public class MGTextBox : MGElement, ITextEntryHost
         LayoutChanged(this, true);
     }
     #endregion Scrolling
+
+    /// <summary>A letter typed with Control or with the left Alt, which is a command and no text (ADR-0070). AltGr is not one:
+    /// Windows reports it as Control with the right Alt, and the right Alt alone is left to the host.</summary>
+    private static bool IsCommandChord(BaseKeyPressedEventArgs e)
+    {
+        if (e.Key < Keys.A || e.Key > Keys.Z)
+        {
+            return false;
+        }
+
+        KeyboardTracker keyboard = e.Tracker;
+        if (keyboard.IsControlDown)
+        {
+            return !keyboard.IsAltDown;
+        }
+
+        return keyboard.IsPressed(Keys.LeftAlt) && !keyboard.IsPressed(Keys.RightAlt);
+    }
 
     private void HandleKeyPress(BaseKeyPressedEventArgs e)
     {
@@ -1771,7 +1790,7 @@ public class MGTextBox : MGElement, ITextEntryHost
                 }
             }
 
-            if (!Handled && !IsReadonly && (AcceptsReturn || e.Key != Keys.Enter) && (AcceptsTab || e.Key != Keys.Tab))
+            if (!Handled && !IsReadonly && !IsCommandChord(e) && (AcceptsReturn || e.Key != Keys.Enter) && (AcceptsTab || e.Key != Keys.Tab))
             {
                 var IsEnter = e.Key == Keys.Enter;
                 var IsTab = e.Key == Keys.Tab;

@@ -56,6 +56,8 @@ namespace MGUI.Shared.Input.GamePad
         /// <summary>What <see cref="Update"/> reads in place of the device, null to read the device: a test cannot feed MonoGame's <see cref="Microsoft.Xna.Framework.Input.GamePad"/>.</summary>
         internal GamePadState? StateOverride { get; set; }
 
+        private bool _HasReadState;
+
         private readonly Dictionary<GamePadButton, TimeSpan?> _HeldSince = AllButtons.ToDictionary(x => x, _ => (TimeSpan?)null);
         private readonly Dictionary<GamePadButton, TimeSpan?> _LastRepeatAt = AllButtons.ToDictionary(x => x, _ => (TimeSpan?)null);
 
@@ -97,6 +99,7 @@ namespace MGUI.Shared.Input.GamePad
             }
         }
 
+        /// <summary>What is already held at the first read was pressed before this tracker existed: it is no press, and does not repeat (ADR-0066).</summary>
         internal void Update(UpdateBaseArgs BA)
         {
             if (!Enabled)
@@ -109,6 +112,11 @@ namespace MGUI.Shared.Input.GamePad
 
             PreviousState = CurrentState;
             CurrentState = StateOverride ?? Microsoft.Xna.Framework.Input.GamePad.GetState(PlayerIndex, DeadZone);
+            if (!_HasReadState)
+            {
+                _HasReadState = true;
+                PreviousState = CurrentState;
+            }
 
             foreach (GamePadButton button in AllButtonValues)
             {

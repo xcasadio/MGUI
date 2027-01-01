@@ -45,7 +45,7 @@
             <TextBlock StyleNames="Header1" Text="2. Host-resolved image source" />
             <TextBlock>
                 This image's SourceName is unknown to MGResources: it is resolved by BoundImagesAssetProvider's own
-                IUIAssetProvider.TryResolveImage, a sprite rectangle cut from the same "AngryMeteor" sheet the sample
+                IUIAssetProvider.TryResolveImage, a sprite rectangle cut from the same "SampleIcons" sheet the sample
                 app already loads.
             </TextBlock>
             <StackPanel Orientation="Horizontal" Spacing="10" Background="White * 0.08" Padding="6">

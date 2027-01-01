@@ -8,7 +8,7 @@ using Microsoft.Xna.Framework.Input;
 
 namespace MGUI.Tests.DragDrop;
 
-/// <summary>When a drop target is inside another one, the inner one takes what is dropped on it (ADR-0066).</summary>
+/// <summary>When a drop target is inside another one, the inner one takes what is dropped on it (ADR-0072).</summary>
 public class NestedDropTargetTests
 {
     private readonly GraphTestRuntime _runtime = new(new Rectangle(0, 0, 800, 600));

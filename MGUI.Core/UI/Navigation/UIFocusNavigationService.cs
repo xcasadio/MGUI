@@ -90,12 +90,25 @@ public class UIFocusNavigationService
         var entry = FocusScopes[existingIndex];
         FocusScopes.RemoveAt(existingIndex);
 
-        var shouldRestoreFocus = wasActiveScope
-                                 && Desktop.QueuedFocusedKeyboardHandler == null
-                                 && (Desktop.FocusedKeyboardHandler == null || IsWithinFocusScope(scopeRoot, Desktop.FocusedKeyboardHandler, current => current.Parent));
-        if (shouldRestoreFocus && IsNavigationTarget(entry.RestoreFocusTarget))
+        //  A submenu that closes just before this scope has asked for the focus on a row of it: that row goes away too.
+        var focusTarget = Desktop.QueuedFocusedKeyboardHandler ?? Desktop.FocusedKeyboardHandler;
+        if (!wasActiveScope || (focusTarget != null && !IsWithinFocusScope(scopeRoot, focusTarget, current => current.Parent)))
+        {
+            return;
+        }
+
+        if (IsNavigationTarget(entry.RestoreFocusTarget))
         {
             Desktop.QueueFocus(entry.RestoreFocusTarget, KeyboardFocusSource.Pointer, entry.WasFocusShown);
+        }
+        else
+        {
+            //  Nothing to give the focus back to: what closed does not keep it, or the next confirm would run it again.
+            Desktop.ClearQueuedFocusedKeyboardHandler();
+            if (Desktop.FocusedKeyboardHandler != null)
+            {
+                Desktop.ClearFocusedKeyboardHandler();
+            }
         }
     }
 
@@ -190,7 +203,7 @@ public class UIFocusNavigationService
         var target = FindDirectionalTarget(focusedElement, candidates, direction);
         if (target == null)
         {
-            if (Desktop.FocusedKeyboardHandler == null && IsNavigationTarget(focusedElement))
+            if (Desktop.FocusedKeyboardHandler == null && IsNavigationTarget(focusedElement) && focusedElement.IsHovered)
             {
                 focusedElement.Focus(source);
                 return true;
@@ -312,7 +325,7 @@ public class UIFocusNavigationService
             return false;
         }
 
-        if (IsRepeatOfAPressThatGaveTheFocus(PressedActionsThatGaveTheFocus, action, action, isRepeat))
+        if (IsRepeatToIgnore(ActionPresses, action, action, isRepeat))
         {
             return TryConsumeRepeat();
         }
@@ -363,7 +376,7 @@ public class UIFocusNavigationService
                 continue;
             }
 
-            if (IsRepeatOfAPressThatGaveTheFocus(PressedButtonsThatGaveTheFocus, button, action, !Desktop.InputTracker.GamePad.WasPressed(button)))
+            if (IsRepeatToIgnore(ButtonPresses, button, action, !Desktop.InputTracker.GamePad.WasPressed(button)))
             {
                 handledAny |= TryConsumeRepeat();
                 continue;
@@ -415,29 +428,28 @@ public class UIFocusNavigationService
         => action is UINavigationAction.MoveNext or UINavigationAction.MovePrevious or UINavigationAction.MoveUp or UINavigationAction.MoveDown
             or UINavigationAction.MoveLeft or UINavigationAction.MoveRight or UINavigationAction.Submit;
 
-    /// <summary>The gamepad buttons, and the actions an application sends, whose last press found nothing focused.</summary>
-    private readonly HashSet<GamePadButton> PressedButtonsThatGaveTheFocus = new();
-    private readonly HashSet<UINavigationAction> PressedActionsThatGaveTheFocus = new();
+    /// <summary>What the interface was when a press began. It holds ids, not elements: a closed window is not kept alive.</summary>
+    private readonly record struct PressOrigin(string RootId, string FocusedId, bool GaveTheFocus);
 
-    /// <summary>True for the repeats of a move or a confirm whose press found nothing focused: a button held a little long neither runs nor leaves the
-    /// element that press marked, until it is pressed again (ADR-0062). A press is only remembered here.</summary>
-    private bool IsRepeatOfAPressThatGaveTheFocus<T>(HashSet<T> presses, T press, UINavigationAction action, bool isRepeat)
+    /// <summary>The last press of each gamepad button, and of each action an application sends.</summary>
+    private readonly Dictionary<GamePadButton, PressOrigin> ButtonPresses = new();
+    private readonly Dictionary<UINavigationAction, PressOrigin> ActionPresses = new();
+
+    /// <summary>True for the repeats of a held press that must do nothing until it is pressed again. A press is only remembered here.<para/>
+    /// A move or a confirm whose press found nothing focused neither leaves nor runs the element it marked (ADR-0062). A press belongs to the
+    /// window, or the menu, where it began: its repeats do nothing on another one. Those of a confirm belong to the element it ran (ADR-0066).</summary>
+    private bool IsRepeatToIgnore<T>(Dictionary<T, PressOrigin> presses, T press, UINavigationAction action, bool isRepeat)
     {
-        if (isRepeat)
+        var focused = Desktop.FocusedKeyboardHandler;
+        var rootId = GetNavigationRoot()?.UniqueId;
+        if (!isRepeat)
         {
-            return presses.Contains(press);
+            presses[press] = new(rootId, focused?.UniqueId, IsMoveOrConfirm(action) && (focused == null || focused == AutoFocusedElement));
+            return false;
         }
 
-        if (IsMoveOrConfirm(action) && (Desktop.FocusedKeyboardHandler == null || Desktop.FocusedKeyboardHandler == AutoFocusedElement))
-        {
-            presses.Add(press);
-        }
-        else
-        {
-            presses.Remove(press);
-        }
-
-        return false;
+        return presses.TryGetValue(press, out var origin)
+               && (origin.GaveTheFocus || origin.RootId != rootId || (action == UINavigationAction.Submit && origin.FocusedId != focused?.UniqueId));
     }
 
     /// <summary>A repeat that does nothing is still for the interface, once an element has the focus.</summary>
@@ -518,8 +530,23 @@ public class UIFocusNavigationService
             UINavigationAction.MoveDown => NavigateTo(NavigationDirection.Down, source),
             UINavigationAction.MoveLeft => NavigateTo(NavigationDirection.Left, source),
             UINavigationAction.MoveRight => NavigateTo(NavigationDirection.Right, source),
+            UINavigationAction.Submit => TryFocusHoveredTarget(source),
             _ => false
         };
+
+    /// <summary>With nothing focused, a confirm gives the focus to the element under the mouse and stops there: the next press runs it, as for the
+    /// element the automatic focus chooses when the mouse is over nothing (ADR-0062).<para/>
+    /// <see cref="MGWindow.HoveredElement"/> stays while the mouse does not move: an element that a list or a window has covered since then is refused.</summary>
+    private bool TryFocusHoveredTarget(KeyboardFocusSource source)
+    {
+        if (Desktop.FocusedKeyboardHandler != null || GetHoveredNavigationTarget() is not { IsHovered: true } hovered)
+        {
+            return false;
+        }
+
+        hovered.Focus(source);
+        return true;
+    }
 
     /// <summary>The single implementation of auto-focus resolution for a root: <see cref="MGDesktop"/> delegates here
     /// rather than keeping its own copy, so the rule cannot drift between the two.</summary>
@@ -605,12 +632,14 @@ public class UIFocusNavigationService
         return element.ActualLayoutBounds.Left < other.ActualLayoutBounds.Left;
     }
 
+    /// <summary>The element under the mouse that can take the focus. An open menu keeps the keys: what is outside it does not count.</summary>
     private MGElement GetHoveredNavigationTarget()
     {
+        var activeScopeRoot = FocusScopes.LastOrDefault()?.ScopeRoot;
         foreach (var window in Desktop.Windows.Reverse<MGWindow>().OrderByDescending(x => x.IsTopmost))
         {
             var hoveredTarget = GetNearestNavigationTarget(window.HoveredElement);
-            if (hoveredTarget != null)
+            if (hoveredTarget != null && activeScopeRoot?.IsSelfOrAncestorOf(hoveredTarget) != false)
             {
                 return hoveredTarget;
             }
