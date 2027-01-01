@@ -31,7 +31,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\MGUI.Core\Content\Fonts\ttf\arial.ttf" Link="Fonts\arial.ttf">
+    <Content Include="..\MGUI.Core\Content\Fonts\ttf\LiberationSans-Regular.ttf" Link="Fonts\LiberationSans-Regular.ttf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

@@ -18,7 +18,7 @@ public class ControlTemplateInfrastructureTests
     [Fact]
     public void Child_Scope_Falls_Back_To_Parent_Control_Template()
     {
-        MGResources desktop = new(new MGTheme("Arial"));
+        MGResources desktop = new(new MGTheme("Sans"));
         MGControlTemplate template = new("Overlay.Chrome", _ => { });
         desktop.AddControlTemplate(template);
 
@@ -32,7 +32,7 @@ public class ControlTemplateInfrastructureTests
     [Fact]
     public void Child_Scope_Can_Override_Parent_Control_Template()
     {
-        MGResources desktop = new(new MGTheme("Arial"));
+        MGResources desktop = new(new MGTheme("Sans"));
         MGControlTemplate parentTemplate = new("Overlay.Chrome", _ => { });
         MGControlTemplate childTemplate = new("Overlay.Chrome", _ => { });
         desktop.AddControlTemplate(parentTemplate);
@@ -113,7 +113,7 @@ public class ControlTemplateInfrastructureTests
     [Fact]
     public void BuiltIn_Control_Template_Catalog_Registers_Dark_Templates()
     {
-        MGResources resources = new(new MGTheme("Arial"));
+        MGResources resources = new(new MGTheme("Sans"));
 
         MGControlTemplateCatalog.RegisterDefaults(resources);
 
@@ -314,7 +314,7 @@ public class ControlTemplateInfrastructureTests
     [Fact]
     public void Default_Catalog_Registers_Priority_And_Selection_Control_Templates()
     {
-        MGResources resources = new(new MGTheme("Arial"));
+        MGResources resources = new(new MGTheme("Sans"));
 
         MGControlTemplateCatalog.RegisterDefaults(resources);
 
@@ -384,7 +384,7 @@ public class ControlTemplateInfrastructureTests
     [Fact]
     public void Theme_Exposes_Window_Chrome_Defaults()
     {
-        MGTheme theme = new("Arial");
+        MGTheme theme = new("Sans");
 
         Assert.Equal(new MonoGame.Extended.Thickness(5), theme.Window.Padding);
         Assert.Equal(new MonoGame.Extended.Thickness(2), theme.Window.BorderThickness);
@@ -399,7 +399,7 @@ public class ControlTemplateInfrastructureTests
     [Fact]
     public void Theme_Exposes_Composite_Control_Default_Groups()
     {
-        MGTheme theme = new("Arial");
+        MGTheme theme = new("Sans");
 
         Assert.NotNull(theme.Overlay);
         Assert.NotNull(theme.ContextMenu);
@@ -805,7 +805,6 @@ public class ControlTemplateInfrastructureTests
         string catalogSource = File.ReadAllText(Path.Combine(RepoRoot, "MGUI.Core", "UI", "Styling", "MGControlTemplateCatalog.cs"));
 
         Assert.Contains("_SelectionBackgroundBrush = value;", treeViewSource);
-        Assert.Contains("SelectedItem?.RefreshSelectionVisual();", treeViewSource);
         Assert.Contains("_SelectionForeground = value;", treeViewSource);
         Assert.Contains("public const int DefaultTreeViewIndentSize = 20;", catalogSource);
         Assert.Contains("public static MGElement CreateDefaultTreeViewItemHeaderContent", catalogSource);

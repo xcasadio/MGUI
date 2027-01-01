@@ -55,22 +55,6 @@ public class MGTextCaret
         Color = TextBox.GetTheme().TextBlockFallbackForeground.GetValue(true).NormalValue;
         Position = null;
 
-        this.TextBlockElement.OnLayoutBoundsChanged += (sender, e) =>
-        {
-            if (HasPosition)
-            {
-                if (e.PreviousValue.Size != e.NewValue.Size || TextRenderInfo.IsDirty)
-                {
-                    //This is messing up the character index when caret is at end of a line and types a new character
-                    //MoveToOriginalCharacterIndexOrLeft(Position.Value.IndexInParsedText, true);
-                }
-                else
-                {
-                    var Offset = e.NewValue.TopLeft() - e.PreviousValue.TopLeft();
-                    Position = Position.Value.Translate(Offset);
-                }
-            }
-        };
     }
 
     public override string ToString() => $"{Position}";
@@ -237,14 +221,14 @@ public class MGTextCaret
         if (LeftSide)
         {
             //Debug.WriteLine($"{nameof(MGTextCaret)}: Move to left side of ({CharInfo.IndexInOriginalText}|{CharInfo.IndexInParsedText})");
-            Rectangle Bounds = new((int)CharInfo.MinX, (int)CharInfo.Line.MinY, (int)CharInfo.Width, (int)CharInfo.Line.Height);
+            var Bounds = GetBounds(CharInfo, true);
             Position = new(CharInfo.Line.LineIndex, CharInfo.IndexInOriginalText, CharInfo.IndexInParsedText, Bounds);
             return true;
         }
         else
         {
             //Debug.WriteLine($"{nameof(MGTextCaret)}: Move to right side of ({CharInfo.IndexInOriginalText}|{CharInfo.IndexInParsedText})");
-            Rectangle Bounds = new((int)CharInfo.MaxX, (int)CharInfo.Line.MinY, (int)TextRenderInfo.DefaultCharacterWidth, (int)CharInfo.Line.Height);
+            var Bounds = GetBounds(CharInfo, false);
             Position = new(CharInfo.Line.LineIndex, CharInfo.IndexInOriginalText + 1, CharInfo.IndexInParsedText + 1, Bounds);
             return true;
         }
@@ -360,6 +344,51 @@ public class MGTextCaret
         var Line = TextRenderInfo.Lines.FirstOrDefault(x => x.LineIndex == Position.Value.LineIndex);
         return MoveToEndOfLine(Line);
     }
+
+    /// <summary>Takes the bounds of the caret again from the lines as they are now. The caret stays at the same index: the lines
+    /// can still be those of the former text, when no layout followed its change yet, and what watches the index (undo, a view
+    /// that follows the caret) must not see it move. An index past the text is drawn at its end. The blink is not restarted.</summary>
+    internal void PlaceAgain()
+    {
+        if (!HasPosition)
+        {
+            return;
+        }
+
+        var Previous = Position.Value;
+        var Index = Previous.IndexInOriginalText;
+
+        //  The end of a wrapped line and the start of the next one can have the same index: the caret stays on its line.
+        var HasNext = TextRenderInfo.TryGetCharAtOriginalIndex(Index, out var CharInfo);
+        var IsAfter = false;
+        if (!HasNext || CharInfo.Line.LineIndex != Previous.LineIndex)
+        {
+            if (TextRenderInfo.TryGetCharAtOriginalIndex(Index - 1, out var Before))
+            {
+                CharInfo = Before;
+                IsAfter = true;
+            }
+            else if (!HasNext)
+            {
+                var LastLine = TextRenderInfo.LastLine;
+                if (LastLine == null || !LastLine.HasCharacters)
+                {
+                    return;
+                }
+
+                CharInfo = LastLine.LastCharacter;
+                IsAfter = true;
+            }
+        }
+
+        Position = Previous with { LineIndex = CharInfo.Line.LineIndex, Bounds = GetBounds(CharInfo, !IsAfter) };
+    }
+
+    /// <summary>Where the caret is drawn, on the given side of the given character.</summary>
+    private Rectangle GetBounds(CharRenderInfo CharInfo, bool LeftSide)
+        => LeftSide
+            ? new((int)CharInfo.MinX, (int)CharInfo.Line.MinY, (int)CharInfo.Width, (int)CharInfo.Line.Height)
+            : new((int)CharInfo.MaxX, (int)CharInfo.Line.MinY, (int)TextRenderInfo.DefaultCharacterWidth, (int)CharInfo.Line.Height);
 
     internal bool MoveToEndOfLine(LineRenderInfo Line)
     {

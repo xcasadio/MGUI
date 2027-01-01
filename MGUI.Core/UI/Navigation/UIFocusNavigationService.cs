@@ -437,7 +437,7 @@ public class UIFocusNavigationService
 
     /// <summary>True for the repeats of a held press that must do nothing until it is pressed again. A press is only remembered here.<para/>
     /// A move or a confirm whose press found nothing focused neither leaves nor runs the element it marked (ADR-0062). A press belongs to the
-    /// window, or the menu, where it began: its repeats do nothing on another one. Those of a confirm belong to the element it ran (ADR-0064).</summary>
+    /// window, or the menu, where it began: its repeats do nothing on another one. Those of a confirm belong to the element it ran (ADR-0066).</summary>
     private bool IsRepeatToIgnore<T>(Dictionary<T, PressOrigin> presses, T press, UINavigationAction action, bool isRepeat)
     {
         var focused = Desktop.FocusedKeyboardHandler;

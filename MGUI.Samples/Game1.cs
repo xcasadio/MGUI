@@ -94,20 +94,20 @@ namespace MGUI.Samples
                 //  2. Create a FontSystem and add the data to the system
                 //  3. Add the FontSystem to the engine (be sure to use the AddFontSystem method overload that takes in the byte[] data)
 
-                const string FamilyName = "Arial";
+                const string FamilyName = "Sans";
 
-                byte[] arialBytes = File.ReadAllBytes(Path.Combine(ttfDir, "arial.ttf"));
-                FontSystem arialNormal = new FontSystem();
-                arialNormal.AddFont(arialBytes);
-                FontStashSharpEngine.AddFontSystem(FamilyName, CustomFontStyles.Normal, arialNormal, arialBytes);
+                byte[] sansBytes = File.ReadAllBytes(Path.Combine(ttfDir, "LiberationSans-Regular.ttf"));
+                FontSystem sansNormal = new FontSystem();
+                sansNormal.AddFont(sansBytes);
+                FontStashSharpEngine.AddFontSystem(FamilyName, CustomFontStyles.Normal, sansNormal, sansBytes);
 
-                FontSystem arialBold = new FontSystem();
-                arialBold.AddFont(File.ReadAllBytes(Path.Combine(ttfDir, "arialbd.ttf")));
-                FontStashSharpEngine.AddFontSystem(FamilyName, CustomFontStyles.Bold, arialBold);
+                FontSystem sansBold = new FontSystem();
+                sansBold.AddFont(File.ReadAllBytes(Path.Combine(ttfDir, "LiberationSans-Bold.ttf")));
+                FontStashSharpEngine.AddFontSystem(FamilyName, CustomFontStyles.Bold, sansBold);
 
-                FontSystem arialItalic = new FontSystem();
-                arialItalic.AddFont(File.ReadAllBytes(Path.Combine(ttfDir, "ariali.ttf")));
-                FontStashSharpEngine.AddFontSystem(FamilyName, CustomFontStyles.Italic, arialItalic);
+                FontSystem sansItalic = new FontSystem();
+                sansItalic.AddFont(File.ReadAllBytes(Path.Combine(ttfDir, "LiberationSans-Italic.ttf")));
+                FontStashSharpEngine.AddFontSystem(FamilyName, CustomFontStyles.Italic, sansItalic);
 
                 // Calibrate per-size advance widths to match SpriteFontTextEngine exactly.
                 // Must be called after FontSizeScale is set (via AddFontSystem overload above).

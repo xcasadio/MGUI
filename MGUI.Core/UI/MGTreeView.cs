@@ -176,6 +176,25 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
         }
     }
 
+    // The tree does not know which rows the host painted as selected (ADR-0064): a new brush or colour goes through all of them.
+    private static void RefreshSelectionVisuals(IEnumerable<MGTreeViewItem> items)
+    {
+        if (items == null)
+        {
+            return;
+        }
+
+        foreach (MGTreeViewItem item in items)
+        {
+            if (item.IsSelected || item.IsExtraSelected)
+            {
+                item.RefreshSelectionVisual();
+            }
+
+            RefreshSelectionVisuals(item.Items);
+        }
+    }
+
     /// <summary>
     /// Gets or sets the brush used to paint the background of selected items.
     /// </summary>
@@ -187,7 +206,7 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
             if (_SelectionBackgroundBrush != value)
             {
                 _SelectionBackgroundBrush = value;
-                SelectedItem?.RefreshSelectionVisual();
+                RefreshSelectionVisuals(_Items);
                 NotifyPropertyChanged(nameof(SelectionBackgroundBrush));
             }
         }
@@ -204,7 +223,7 @@ public class MGTreeView : MGSingleContentHost, INavigationTargetVisibilityHandle
             if (_SelectionForeground != value)
             {
                 _SelectionForeground = value;
-                SelectedItem?.RefreshSelectionVisual();
+                RefreshSelectionVisuals(_Items);
                 NotifyPropertyChanged(nameof(SelectionForeground));
             }
         }

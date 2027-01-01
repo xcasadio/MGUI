@@ -9,7 +9,7 @@ public class ControlTemplateLoaderTests
     [Fact]
     public void Resources_Can_Load_Control_Template_From_Xaml()
     {
-        MGResources resources = new(new MGTheme("Arial"));
+        MGResources resources = new(new MGTheme("Sans"));
 
         string xaml = @"
 <ControlTemplate xmlns=""clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core""
@@ -33,7 +33,7 @@ public class ControlTemplateLoaderTests
     [Fact]
     public void Child_Scope_Can_Override_Parent_Xaml_Control_Template()
     {
-        MGResources desktop = new(new MGTheme("Arial"));
+        MGResources desktop = new(new MGTheme("Sans"));
         desktop.LoadControlTemplatesFromXaml(XamlDocumentSource.FromString(@"
 <ControlTemplate xmlns=""clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core""
                  Name=""Window.Chrome""
@@ -53,7 +53,7 @@ public class ControlTemplateLoaderTests
   [Fact]
   public void Xaml_Control_Template_BasedOn_Reuses_Base_Template_Defaults()
   {
-    MGResources resources = new(new MGTheme("Arial"));
+    MGResources resources = new(new MGTheme("Sans"));
 
     int applyCount = 0;
     resources.AddControlTemplate(new MGControlTemplate("Window.Base", _ => applyCount++));
@@ -80,7 +80,7 @@ public class ControlTemplateLoaderTests
     [Fact]
     public void Xaml_Control_Template_BasedOn_Without_Root_Shares_The_Base_Structure_Template()
     {
-        MGResources resources = new(new MGTheme("Arial"));
+        MGResources resources = new(new MGTheme("Sans"));
         MGControlTemplate baseTemplate = new("Overlay.Base", _ => new MGControlTemplateStructure(null), null, _ => { });
         resources.AddControlTemplate(baseTemplate);
 

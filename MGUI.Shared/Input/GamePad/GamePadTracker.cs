@@ -99,7 +99,7 @@ namespace MGUI.Shared.Input.GamePad
             }
         }
 
-        /// <summary>What is already held at the first read was pressed before this tracker existed: it is no press, and does not repeat (ADR-0064).</summary>
+        /// <summary>What is already held at the first read was pressed before this tracker existed: it is no press, and does not repeat (ADR-0066).</summary>
         internal void Update(UpdateBaseArgs BA)
         {
             if (!Enabled)

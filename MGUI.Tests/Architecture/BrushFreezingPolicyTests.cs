@@ -109,7 +109,7 @@ public class BrushFreezingPolicyTests
         }
     }
 
-    private static MGTheme BuildTheme() => new(MGTheme.BuiltInTheme.Dark_Blue, "Arial");
+    private static MGTheme BuildTheme() => new(MGTheme.BuiltInTheme.Dark_Blue, "Sans");
 
     [Fact]
     public void BuiltTheme_Every_Reachable_Brush_Is_Frozen()
@@ -149,7 +149,7 @@ public class BrushFreezingPolicyTests
     [Fact]
     public void Assigning_An_Unfrozen_Brush_To_A_ThemeManaged_Property_Freezes_It_Immediately()
     {
-        MGTheme theme = new("Arial");
+        MGTheme theme = new("Sans");
         MGSolidFillBrush managed = new(Color.Chartreuse);
         Assert.False(managed.IsFrozen);
 
@@ -168,7 +168,7 @@ public class BrushFreezingPolicyTests
     [Fact]
     public void Assigning_An_Unfrozen_Brush_To_A_Plain_Theme_Property_Freezes_It_Immediately()
     {
-        MGTheme theme = new("Arial");
+        MGTheme theme = new("Sans");
         MGSolidFillBrush brush = new(Color.HotPink);
         MGUniformBorderBrush border = brush.AsUniformBorderBrush();
 
@@ -196,7 +196,7 @@ public class BrushFreezingPolicyTests
     [Fact]
     public void A_StaticResource_Brush_Is_Frozen_And_Shared_By_Two_Consumers()
     {
-        MGResources resources = new(new MGTheme("Arial"));
+        MGResources resources = new(new MGTheme("Sans"));
         MGSolidFillBrush brush = new(Color.Aqua);
         Assert.False(brush.IsFrozen);
 

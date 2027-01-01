@@ -129,7 +129,7 @@ public class DockingThemePaletteTests
     [Fact]
     public void DarkTheme_KeepsItsOwnGreyPalette_DespiteBeingBasedOnDarkBlue()
     {
-        MGTheme dark = new(MGTheme.BuiltInTheme.Dark, "Arial");
+        MGTheme dark = new(MGTheme.BuiltInTheme.Dark, "Sans");
 
         Assert.Equal(new Color(45, 45, 48), ColorOf(dark.Docking.TabNormalBackground));
         Assert.Equal(new Color(58, 58, 58), ColorOf(dark.Docking.TabActiveBackground));
@@ -140,7 +140,7 @@ public class DockingThemePaletteTests
     [Fact]
     public void LightGrayTheme_KeepsItsOwnPalette_Unchanged()
     {
-        MGTheme lightGray = new(MGTheme.BuiltInTheme.Light_Gray, "Arial");
+        MGTheme lightGray = new(MGTheme.BuiltInTheme.Light_Gray, "Sans");
 
         Assert.Equal(new Color(236, 240, 243), ColorOf(lightGray.Docking.TabNormalBackground));
         Assert.Equal(new Color(246, 248, 250), ColorOf(lightGray.Docking.TabActiveBackground));
@@ -165,7 +165,7 @@ public class DockingThemePaletteTests
     [Fact]
     public void DarkBlue_DockingPalette_PinsExactRetintedValues()
     {
-        MGTheme darkBlue = new(MGTheme.BuiltInTheme.Dark_Blue, "Arial");
+        MGTheme darkBlue = new(MGTheme.BuiltInTheme.Dark_Blue, "Sans");
         var docking = darkBlue.Docking;
 
         Assert.Equal(new Color(18, 36, 76), ColorOf(docking.TabNormalBackground));
@@ -186,7 +186,7 @@ public class DockingThemePaletteTests
     [Fact]
     public void DarkBlue_DockingPalette_LuminanceOrdering_HoverAboveNormalAboveActiveAboveStrip()
     {
-        MGTheme darkBlue = new(MGTheme.BuiltInTheme.Dark_Blue, "Arial");
+        MGTheme darkBlue = new(MGTheme.BuiltInTheme.Dark_Blue, "Sans");
         var docking = darkBlue.Docking;
 
         double LuminanceOf(IFillBrush brush)

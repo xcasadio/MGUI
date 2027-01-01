@@ -121,7 +121,7 @@ public class ThemeValueInvalidationInventoryTests
         Assert.Equal(UIInvalidationKind.Draw, UIThemeValueInvalidation.ForChange("CheckBoxComponentSize", 16, 16));
         Assert.Equal(layoutAndDraw, UIThemeValueInvalidation.ForChange("CheckBoxComponentSize", 16, 20));
         Assert.Equal(UIInvalidationKind.Draw, UIThemeValueInvalidation.ForChange("CheckMarkColor", Color.White, Color.Red));
-        Assert.Equal(UIInvalidationKind.Draw, UIThemeValueInvalidation.ForChange("FontSettings.DefaultFontFamily", "Arial", "ARIAL", StringComparer.OrdinalIgnoreCase));
+        Assert.Equal(UIInvalidationKind.Draw, UIThemeValueInvalidation.ForChange("FontSettings.DefaultFontFamily", "Sans", "SANS", StringComparer.OrdinalIgnoreCase));
         Assert.Equal(UIInvalidationKind.Draw | UIThemeValueInvalidation.Structural, UIThemeValueInvalidation.ForChange("ControlTemplateMappings", "A", "B"));
 
         Assert.True(UIThemeValueInvalidation.IsLayoutAffecting("Window.CloseButtonMinWidth"));

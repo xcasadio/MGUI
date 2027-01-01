@@ -66,8 +66,41 @@ internal class TextRenderInfo
 
         _Lines = new();
 
-        this.TextBox.TextChanged += (sender, e) => { IsDirty = true; };
-        this.TextBlockElement.OnLayoutBoundsChanged += (sender, e) => { IsDirty = true; };
+        this.TextBox.TextChanged += (sender, e) => Invalidate();
+        this.TextBlockElement.OnLayoutBoundsChanged += (sender, e) => Invalidate();
+    }
+
+    /// <summary>The text or the place of the text block changed: the bounds of the caret, which were taken from the lines, are stale.</summary>
+    private bool _IsCaretStale;
+
+    private void Invalidate()
+    {
+        IsDirty = true;
+        _IsCaretStale = true;
+    }
+
+    /// <summary>What the place of the caret was taken from: a layout that leaves all of it as it was leaves the caret where it is.</summary>
+    private (Rectangle Bounds, Rectangle PaddedBounds, HorizontalAlignment Alignment, float LinePadding, int LinesVersion, string Text) _CaretSource;
+
+    /// <summary>True once after each change of the text, of its lines or of the place of the text block.</summary>
+    internal bool ConsumeCaretStale()
+    {
+        if (!_IsCaretStale)
+        {
+            return false;
+        }
+
+        _IsCaretStale = false;
+        var Bounds = TextBlockElement.LayoutBounds;
+        var Source = (Bounds, TextBlockElement.GetPaddedLayoutBounds(Bounds), TextBlockElement.TextAlignment,
+            (float)TextBlockElement.LinePadding, TextBlockElement.LinesVersion, TextBox.Text);
+        if (Source == _CaretSource)
+        {
+            return false;
+        }
+
+        _CaretSource = Source;
+        return true;
     }
 
     //  The per-glyph advances of the run being laid out, kept between updates (grown when a run is longer than any before): each one is read and used in the same iteration.

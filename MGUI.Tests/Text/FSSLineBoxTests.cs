@@ -11,19 +11,19 @@ namespace MGUI.Tests.Text;
 /// <summary>
 /// The FontStashSharp side of the line box contract (ADR-0023): <see cref="ResolvedFont.LineHeight"/> spans the ink of
 /// every <see cref="LineBoxRepertoire"/> character on the resolved font, and the draw origin is zero.
-/// Uses <c>Fonts/arial.ttf</c> from the test output, without MatchSpriteFontSizing, so the engine resolves
+/// Uses <c>Fonts/LiberationSans-Regular.ttf</c> from the test output, without MatchSpriteFontSizing, so the engine resolves
 /// <c>size × FontSizeScale</c> pixels and no graphics device is needed.
 /// </summary>
 public class FSSLineBoxTests
 {
     private static FontStashSharpTextEngine CreateEngine(out byte[] ttfData)
     {
-        ttfData = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fonts", "arial.ttf"));
+        ttfData = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fonts", "LiberationSans-Regular.ttf"));
 
         var engine = new FontStashSharpTextEngine();
         var fontSystem = new FontSystem();
         fontSystem.AddFont(ttfData);
-        engine.AddFontSystem("Arial", CustomFontStyles.Normal, fontSystem, ttfData);
+        engine.AddFontSystem("Sans", CustomFontStyles.Normal, fontSystem, ttfData);
         return engine;
     }
 
@@ -68,11 +68,12 @@ public class FSSLineBoxTests
     {
         FontStashSharpTextEngine engine = CreateEngine(out byte[] ttfData);
 
-        ResolvedFont font = engine.ResolveFont(new FontSpec("Arial", size, CustomFontStyles.Normal));
+        ResolvedFont font = engine.ResolveFont(new FontSpec("Sans", size, CustomFontStyles.Normal));
         (float top, float bottom) = MeasureRepertoireInk(ttfData, size * engine.FontSizeScale);
 
-        // Accented capitals rise above the FSS draw position: the line box starts above it.
-        Assert.True(top < 0f, $"size {size}: the repertoire ink top {top} should rise above the draw position");
+        // Accented capitals never start below the FSS draw position. With the shipped font their ink top rounds to the draw
+        // position itself at 8 and 9 points, and rises above it at the other sizes.
+        Assert.True(top <= 0f, $"size {size}: the repertoire ink top {top} should not be below the draw position");
         Assert.Equal(MathF.Ceiling(bottom) - MathF.Floor(top), font.LineHeight);
         Assert.Equal(Vector2.Zero, font.DrawOrigin);
     }
@@ -84,7 +85,7 @@ public class FSSLineBoxTests
     {
         FontStashSharpTextEngine engine = CreateEngine(out _);
 
-        ResolvedFont font = engine.ResolveFont(new FontSpec("Arial", size, CustomFontStyles.Normal));
+        ResolvedFont font = engine.ResolveFont(new FontSpec("Sans", size, CustomFontStyles.Normal));
 
         Assert.Equal(font.LineHeight, engine.MeasureText(font, "Ag").Y);
         Assert.Equal(font.LineHeight, engine.MeasureText(font, "Été").Y);
@@ -97,7 +98,7 @@ public class FSSLineBoxTests
     {
         FontStashSharpTextEngine engine = CreateEngine(out _);
 
-        ResolvedFont registered = engine.ResolveFont(new FontSpec("Arial", 12, CustomFontStyles.Normal));
+        ResolvedFont registered = engine.ResolveFont(new FontSpec("Sans", 12, CustomFontStyles.Normal));
         ResolvedFont fallback = engine.ResolveFont(new FontSpec("NotRegistered", 12, CustomFontStyles.Normal));
 
         Assert.True(fallback.IsFallback);

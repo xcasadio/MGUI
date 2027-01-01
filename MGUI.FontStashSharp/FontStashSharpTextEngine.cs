@@ -16,12 +16,12 @@ namespace MGUI.FontStashSharp
     /// <para/>
     /// Usage:
     /// <code>
-    /// byte[] ttfData = File.ReadAllBytes("Arial.ttf");
+    /// byte[] ttfData = File.ReadAllBytes("LiberationSans-Regular.ttf");
     /// var fontSystem = new FontSystem();
     /// fontSystem.AddFont(ttfData);
     ///
     /// var engine = new FontStashSharpTextEngine();
-    /// engine.AddFontSystem("Arial", CustomFontStyles.Normal, fontSystem, ttfData);
+    /// engine.AddFontSystem("Sans", CustomFontStyles.Normal, fontSystem, ttfData);
     ///
     /// desktop.TextEngine = engine;
     /// </code>
@@ -214,7 +214,7 @@ namespace MGUI.FontStashSharp
         /// Registers a <see cref="FontSystem"/> for a specific font family and style variant.
         /// The first registered family/style combination is automatically set as the fallback.
         /// </summary>
-        /// <param name="family">Case-sensitive font family name (e.g. "Arial").</param>
+        /// <param name="family">Case-sensitive font family name (e.g. "Sans").</param>
         /// <param name="style">The style this <see cref="FontSystem"/> provides.</param>
         /// <param name="fontSystem">Pre-configured <see cref="FontSystem"/> with at least one
         /// TTF font added via <see cref="FontSystem.AddFont(byte[])"/>.</param>
@@ -235,7 +235,7 @@ namespace MGUI.FontStashSharp
         /// <see cref="FontSizeScale"/> from the raw TTF data so that FontStashSharp
         /// renders at the same em-square size as MonoGame’s Content Pipeline.
         /// </summary>
-        /// <param name="family">Case-sensitive font family name (e.g. "Arial").</param>
+        /// <param name="family">Case-sensitive font family name (e.g. "Sans").</param>
         /// <param name="style">The style this <see cref="FontSystem"/> provides.</param>
         /// <param name="fontSystem">Pre-configured <see cref="FontSystem"/>.</param>
         /// <param name="ttfData">Raw TrueType font bytes (the same array passed to

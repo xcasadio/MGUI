@@ -1093,7 +1093,8 @@ public class MGTextBox : MGElement, ITextEntryHost
 
     public MGTextCaret Caret { get; private set; }
 
-    private StringClipboard Clipboard { get; } = new();
+    /// <summary>The clipboard that cut, copy and paste use: the one of the system. A test gives its own, so as not to touch it.</summary>
+    internal StringClipboard Clipboard { get; set; } = new();
     private HashSet<long> ShortcutOriginStreamIds { get; } = new();
 
     #region Resizing
@@ -1462,24 +1463,61 @@ public class MGTextBox : MGElement, ITextEntryHost
 
         var CaretBounds = Caret.Position.Value.Bounds;
 
-        if (CaretBounds.Left < PaddedBounds.Left)
+        //  At the start of the text, the text goes back to where it was before it scrolled, its own margin included.
+        if (Caret.Position.Value.IndexInOriginalText == 0)
+        {
+            ScrollTextTo(0);
+        }
+        else if (CaretBounds.Left < PaddedBounds.Left)
         {
             var NewOffset = Math.Max(0, _TextScrollOffsetX - (PaddedBounds.Left - CaretBounds.Left));
-            if (NewOffset != _TextScrollOffsetX)
-            {
-                _TextScrollOffsetX = NewOffset;
-                LayoutChanged(this, true);
-            }
+            ScrollTextTo(NewOffset);
         }
         else if (CaretBounds.Right > PaddedBounds.Right)
         {
             var NewOffset = _TextScrollOffsetX + (CaretBounds.Right - PaddedBounds.Right);
-            if (NewOffset != _TextScrollOffsetX)
+            ScrollTextTo(NewOffset);
+        }
+    }
+
+    /// <summary>Gives back the scroll that the text no longer needs: it was shortened, or the box was widened.</summary>
+    private void LimitTextScroll()
+    {
+        if (_TextScrollOffsetX == 0)
+        {
+            return;
+        }
+
+        var TextRight = 0f;
+        var Lines = TextRenderInfo.Lines;
+        for (var i = 0; i < Lines.Count; i++)
+        {
+            if (Lines[i].HasCharacters)
             {
-                _TextScrollOffsetX = NewOffset;
-                LayoutChanged(this, true);
+                TextRight = Math.Max(TextRight, Lines[i].LastCharacter.MaxX);
             }
         }
+
+        //  The scroll that puts the caret, at the end of the text, on the right edge of the box.
+        var Needed = _TextScrollOffsetX + (int)TextRight + (int)TextRenderInfo.DefaultCharacterWidth - LayoutBounds.GetCompressed(Padding).Right;
+        if (Needed < _TextScrollOffsetX)
+        {
+            ScrollTextTo(Math.Max(0, Needed));
+        }
+    }
+
+    private void ScrollTextTo(int offset)
+    {
+        if (offset == _TextScrollOffsetX)
+        {
+            return;
+        }
+
+        //  The layout that follows resizes the text block, and the caret does not follow a resize: it is moved here, with the text,
+        //  or it keeps its old place and the same scroll is added again at every frame until the text leaves the box.
+        Caret.Position = Caret.Position.Value.Translate(new Point(_TextScrollOffsetX - offset, 0));
+        _TextScrollOffsetX = offset;
+        LayoutChanged(this, true);
     }
     #endregion Scrolling
 
@@ -1667,7 +1705,7 @@ public class MGTextBox : MGElement, ITextEntryHost
                                 else if (Caret.HasPosition)
                                 {
                                     RestorableState UndoState = CreateRestorableState();
-                                    var CaretIndex = Caret.Position.Value.IndexInOriginalText;
+                                    var CaretIndex = NormalizeEditableCaretIndex(Caret.Position.Value.IndexInOriginalText, CurrentText.Length);
                                     var NewValue = CurrentText.Substring(0, CaretIndex) + ClipboardText + CurrentText.Substring(CaretIndex);
                                     if (SetText(NewValue))
                                     {
@@ -1797,6 +1835,12 @@ public class MGTextBox : MGElement, ITextEntryHost
     public override void UpdateSelf(ElementUpdateArgs UA)
     {
         base.UpdateSelf(UA);
+        if (TextRenderInfo.ConsumeCaretStale() && Caret.HasPosition)
+        {
+            Caret.PlaceAgain();
+            LimitTextScroll();
+        }
+
         if (EnableScrolling)
         {
             EnsureCaretVisible();

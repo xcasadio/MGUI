@@ -9,7 +9,7 @@ using Xunit;
 
 namespace MGUI.Tests.Focus;
 
-/// <summary>A press belongs to the screen where it began: held, it does nothing on the next one (ADR-0064).</summary>
+/// <summary>A press belongs to the screen where it began: held, it does nothing on the next one (ADR-0066).</summary>
 public class HeldPressAcrossScreensTests
 {
     private static readonly GamePadState NoButton = Holding();
