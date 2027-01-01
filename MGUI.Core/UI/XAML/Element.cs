@@ -1199,8 +1199,7 @@ public abstract class Element : XAMLBindableBase
     /// <summary>True when an attribute, a style, a binding or a resource gives <see cref="FocusedBackground"/>, which <see cref="Background"/> then leaves alone.</summary>
     private bool SetsFocusedBackground => FocusedBackground != null || HasFocusedBackgroundReference;
 
-    private bool HasFocusedBackgroundReference
-        => Bindings.Any(x => x.TargetPath == nameof(FocusedBackground)) || ResourceReferences.Any(x => x.TargetPath == nameof(FocusedBackground));
+    private bool HasFocusedBackgroundReference => IsSetByBindingOrResource(nameof(FocusedBackground));
 
     protected void ApplyBackground(MGElement Element)
     {
@@ -1252,6 +1251,69 @@ public abstract class Element : XAMLBindableBase
     protected internal abstract void ApplyDerivedSettings(MGElement Parent, MGElement Element, bool IncludeContent);
 
     protected internal abstract IEnumerable<Element> GetChildren();
+
+    /// <summary>Every parsed element under this one, parents first. The parts a control declares itself, such as the border of a button, are
+    /// among them (ADR-0067).</summary>
+    public IEnumerable<Element> GetDescendants()
+    {
+        foreach (var Child in GetChildren())
+        {
+            if (Child == null)
+            {
+                continue;
+            }
+
+            yield return Child;
+            foreach (var Descendant in Child.GetDescendants())
+            {
+                yield return Descendant;
+            }
+        }
+    }
+
+    /// <summary>Takes the first descendant named <paramref name="name"/> out of this parsed element, before anything is built from it: a host can
+    /// then copy it as a template (<see cref="ContentTemplate"/>). The styles of the document were resolved when it was parsed, so the element keeps
+    /// them (ADR-0067).<para/>
+    /// Only a child of a panel or the content of a control can be taken. An element held otherwise, such as a header, stays where it is.</summary>
+    /// <param name="element">The element taken out, its name included, or null.</param>
+    /// <param name="parent">What held it, or null.</param>
+    /// <returns>False when no such element can be taken: nothing changed.</returns>
+    public bool TryTakeDescendant(string name, out Element element, out Element parent)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+
+        foreach (var Child in GetChildren())
+        {
+            if (Child == null)
+            {
+                continue;
+            }
+
+            if (Child.Name == name && RemoveChild(Child))
+            {
+                element = Child;
+                parent = this;
+                return true;
+            }
+
+            if (Child.TryTakeDescendant(name, out element, out parent))
+            {
+                return true;
+            }
+        }
+
+        element = null;
+        parent = null;
+        return false;
+    }
+
+    /// <summary>Takes <paramref name="child"/>, one of <see cref="GetChildren"/>, out of this element. False when it cannot be taken out.</summary>
+    internal virtual bool RemoveChild(Element child) => false;
+
+    /// <summary>True when a data binding or a resource reference of the document sets <paramref name="propertyName"/> of this element, whose value then
+    /// is not known here and may change later (ADR-0067).</summary>
+    public bool IsSetByBindingOrResource(string propertyName)
+        => Bindings.Any(x => x.TargetPath == propertyName) || ResourceReferences.Any(x => x.TargetPath == propertyName);
 
     protected internal void ProcessStyles(MGResources Resources)
     {

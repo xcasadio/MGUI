@@ -79,3 +79,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0064 | A tree row can be painted as selected without being the selection | Proposed | 2027-01-01 |
 | ADR-0065 | The built-in font family is `Sans`, shipped as Liberation Sans | Accepted | 2026-12-31 |
 | ADR-0066 | A press belongs to the screen where it began | Proposed | 2027-01-01 |
+| ADR-0067 | A host can take a named element out of a parsed document | Proposed | 2027-01-01 |
