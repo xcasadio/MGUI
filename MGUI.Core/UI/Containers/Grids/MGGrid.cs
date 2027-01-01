@@ -784,30 +784,7 @@ public class MGGrid : MGMultiContentHost
     {
         AllowDeselect = AllowDeselect && CanDeselectByClickingSelectedCell;
 
-        var Viewport = LayoutBounds; // Does this also need to be translated by this.Origin?
-        if (TryFindParentOfType(out MGScrollViewer SV, false))
-        {
-            // Viewport formula for nested ScrollViewers — analysed and confirmed correct.
-            // this.Origin  = UA.Offset = accumulated scroll-offset of ALL ancestor SVs.
-            // SV.Origin    = UA.Offset = accumulated scroll-offset of SV's own ancestors.
-            // Origin - SV.Origin = this SV's own scroll-offset only.
-            // Translating SV.ContentViewport by that delta gives the correct visible range
-            // in layout coordinates for any level of SV nesting.
-            // Mouse events that reach this Grid are already clipped by every ancestor SV,
-            // so we only need to check against the immediate parent SV.
-            // See: MGUI.Samples/Features/NestedScrollViewerTest for a live validation.
-            Viewport = SV.ContentViewport.GetTranslated(Origin - SV.Origin);
-        }
-
-        GridCell? Cell = null;
-        foreach (var KVP in _CellBounds)
-        {
-            if (KVP.Value.ContainsInclusive(MousePosition) && Viewport.ContainsInclusive(MousePosition))
-            {
-                Cell = KVP.Key;
-                break;
-            }
-        }
+        var Cell = GridSharing.FindCell(this, _CellBounds, MousePosition);
 
         if (Cell.HasValue)
         {
@@ -818,14 +795,10 @@ public class MGGrid : MGMultiContentHost
                 var CurrentCell = CurrentSelection.Value.Cell;
                 var ClickedCell = Cell.Value;
 
-                ClickedExistingSelection = SelectionMode switch
-                {
-                    GridSelectionMode.None => false,
-                    GridSelectionMode.Row => PreviousCell.Row == ClickedCell.Row && CurrentCell.Row == ClickedCell.Row,
-                    GridSelectionMode.Column => PreviousCell.Column == ClickedCell.Column && CurrentCell.Column == ClickedCell.Column,
-                    GridSelectionMode.Cell => PreviousCell == ClickedCell && CurrentCell == ClickedCell,
-                    _ => throw new NotImplementedException($"Unrecognized {nameof(GridSelectionMode)}: {SelectionMode}")
-                };
+                ClickedExistingSelection = GridSharing.IsClickOnSelection(SelectionMode,
+                    sameRow: PreviousCell.Row == ClickedCell.Row && CurrentCell.Row == ClickedCell.Row,
+                    sameColumn: PreviousCell.Column == ClickedCell.Column && CurrentCell.Column == ClickedCell.Column,
+                    sameCell: PreviousCell == ClickedCell && CurrentCell == ClickedCell);
             }
 
             if (AllowDeselect && ClickedExistingSelection)
@@ -957,15 +930,8 @@ public class MGGrid : MGMultiContentHost
 
     private void CheckIfOuterPaddingChanged()
     {
-        var resolvedRowSpacing = ResolvedRowSpacing;
-        var resolvedColumnSpacing = ResolvedColumnSpacing;
-        if (resolvedRowSpacing > 0 && ResolvedRowGridLineMargin < resolvedRowSpacing &&
-            (GridLinesVisibility.HasFlag(GridLinesVisibility.TopEdge) || GridLinesVisibility.HasFlag(GridLinesVisibility.BottomEdge)))
-        {
-            LayoutChanged(this, true);
-        }
-        else if (resolvedColumnSpacing > 0 && ResolvedColumnGridLineMargin < resolvedColumnSpacing &&
-                 (GridLinesVisibility.HasFlag(GridLinesVisibility.LeftEdge) || GridLinesVisibility.HasFlag(GridLinesVisibility.RightEdge)))
+        if (GridSharing.HasOuterGridLineSpace(GridLinesVisibility, ResolvedRowSpacing, ResolvedRowGridLineMargin,
+            ResolvedColumnSpacing, ResolvedColumnGridLineMargin))
         {
             LayoutChanged(this, true);
         }
@@ -1082,21 +1048,8 @@ public class MGGrid : MGMultiContentHost
 
             GridLineIntersectionHandling = GridLineIntersection.HorizontalThenVertical;
 
-            //  Descendant: clicking an interactive element inside a cell (such as a button or checkbox that consumes
-            //  the click) must still update this grid's selection. Deliberately not HandledInputPolicy.Any, which
-            //  would also make the grid react to clicks aimed at a context menu or window drawn overtop of it.
-            SelectionMouseHandler = InputTracker.Mouse.CreateHandler(this, null, HandledInputPolicy.Self | HandledInputPolicy.Descendant);
-            SelectionMouseHandler.LMBPressedInside += (sender, e) =>
-            {
-                SelectionAtStartOfMousePress = CurrentSelection;
-                var Position = ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position);
-                UpdateSelection(Position, false);
-            };
-            SelectionMouseHandler.LMBReleasedInside += (sender, e) =>
-            {
-                var Position = ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position);
-                UpdateSelection(Position, true);
-            };
+            SelectionMouseHandler = GridSharing.CreateSelectionMouseHandler(this, InputTracker.Mouse,
+                () => SelectionAtStartOfMousePress = CurrentSelection, UpdateSelection);
 
             SelectionMode = GridSelectionMode.None;
             CurrentSelection = null;
@@ -1870,34 +1823,9 @@ public class MGGrid : MGMultiContentHost
             }
         }
 
-        var HasHorizontalGridLines = (GridLinesVisibility & GridLinesVisibility.AllHorizontal) != 0;
-        var HasVerticalGridLines = (GridLinesVisibility & GridLinesVisibility.AllVertical) != 0;
-
-        if (HasHorizontalGridLines && HasVerticalGridLines)
-        {
-            if (GridLineIntersectionHandling == GridLineIntersection.HorizontalThenVertical)
-            {
-                DrawHorizontalGridLines(DA, LayoutBounds);
-                DrawVerticalGridLines(DA, LayoutBounds);
-            }
-            else if (GridLineIntersectionHandling == GridLineIntersection.VerticalThenHorizontal)
-            {
-                DrawVerticalGridLines(DA, LayoutBounds);
-                DrawHorizontalGridLines(DA, LayoutBounds);
-            }
-            else
-            {
-                throw new NotImplementedException($"Unrecognized {nameof(GridLineIntersection)}: {GridLineIntersectionHandling}");
-            }
-        }
-        else if (HasHorizontalGridLines)
-        {
-            DrawHorizontalGridLines(DA, LayoutBounds);
-        }
-        else if (HasVerticalGridLines)
-        {
-            DrawVerticalGridLines(DA, LayoutBounds);
-        }
+        GridSharing.DrawGridLines(this, DA, LayoutBounds, GridLinesVisibility, GridLineIntersectionHandling,
+            static (grid, args, bounds) => grid.DrawHorizontalGridLines(args, bounds),
+            static (grid, args, bounds) => grid.DrawVerticalGridLines(args, bounds));
     }
 
     /// <summary>Attempts to retrieve the bottom-right <see cref="GridCell"/> whose layout has already been computed at least once.<para/>
