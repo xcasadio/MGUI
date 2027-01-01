@@ -1462,7 +1462,12 @@ public class MGTextBox : MGElement, ITextEntryHost
 
         var CaretBounds = Caret.Position.Value.Bounds;
 
-        if (CaretBounds.Left < PaddedBounds.Left)
+        //  At the start of the text, the text goes back to where it was before it scrolled, its own margin included.
+        if (Caret.Position.Value.IndexInOriginalText == 0)
+        {
+            ScrollTextTo(0);
+        }
+        else if (CaretBounds.Left < PaddedBounds.Left)
         {
             var NewOffset = Math.Max(0, _TextScrollOffsetX - (PaddedBounds.Left - CaretBounds.Left));
             ScrollTextTo(NewOffset);
@@ -1471,6 +1476,32 @@ public class MGTextBox : MGElement, ITextEntryHost
         {
             var NewOffset = _TextScrollOffsetX + (CaretBounds.Right - PaddedBounds.Right);
             ScrollTextTo(NewOffset);
+        }
+    }
+
+    /// <summary>Gives back the scroll that the text no longer needs: it was shortened, or the box was widened.</summary>
+    private void LimitTextScroll()
+    {
+        if (_TextScrollOffsetX == 0)
+        {
+            return;
+        }
+
+        var TextRight = 0f;
+        var Lines = TextRenderInfo.Lines;
+        for (var i = 0; i < Lines.Count; i++)
+        {
+            if (Lines[i].HasCharacters)
+            {
+                TextRight = Math.Max(TextRight, Lines[i].LastCharacter.MaxX);
+            }
+        }
+
+        //  The scroll that puts the caret, at the end of the text, on the right edge of the box.
+        var Needed = _TextScrollOffsetX + (int)TextRight + (int)TextRenderInfo.DefaultCharacterWidth - LayoutBounds.GetCompressed(Padding).Right;
+        if (Needed < _TextScrollOffsetX)
+        {
+            ScrollTextTo(Math.Max(0, Needed));
         }
     }
 
@@ -1803,6 +1834,12 @@ public class MGTextBox : MGElement, ITextEntryHost
     public override void UpdateSelf(ElementUpdateArgs UA)
     {
         base.UpdateSelf(UA);
+        if (TextRenderInfo.ConsumeCaretStale() && Caret.HasPosition)
+        {
+            Caret.PlaceAgain();
+            LimitTextScroll();
+        }
+
         if (EnableScrolling)
         {
             EnsureCaretVisible();

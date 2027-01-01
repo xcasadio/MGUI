@@ -42,6 +42,85 @@ public class TextBoxScrollingTests
         Assert.True(textBox.TextBlockComponent.Element.LayoutBounds.Left >= textBox.LayoutBounds.Left);
     }
 
+    [Fact]
+    public void AShortTextSetByCode_IsVisibleAfterALongOne()
+    {
+        var (desktop, textBox) = NewBox();
+        TypeAtTheEnd(desktop, textBox, LongText);
+
+        textBox.SetText("--level a");
+        Frames(desktop, 5);
+
+        AssertTextStartsInside(textBox);
+        AssertCaretInside(textBox);
+    }
+
+    [Fact]
+    public void AWidenedBox_ShowsTheStartOfTheTextWhenItHasRoom()
+    {
+        var (desktop, textBox) = NewBox();
+        TypeAtTheEnd(desktop, textBox, LongText);
+
+        textBox.PreferredWidth = 500;
+        Frames(desktop, 5);
+
+        AssertTextStartsInside(textBox);
+        AssertCaretInside(textBox);
+    }
+
+    [Fact]
+    public void TheCaretBackAtTheStart_PutsTheTextWhereItStarted()
+    {
+        var (desktop, textBox) = NewBox();
+        textBox.SetText(LongText);
+        Frames(desktop, 3);
+        int left = textBox.TextBlockComponent.Element.LayoutBounds.Left;
+        textBox.Caret.MoveToOriginalCharacterIndexOrEnd(LongText.Length, false);
+        Frames(desktop, 10);
+
+        textBox.Caret.MoveToOriginalCharacterIndexOrRight(0, true);
+        Frames(desktop, 10);
+
+        Assert.Equal(left, textBox.TextBlockComponent.Element.LayoutBounds.Left);
+    }
+
+    [Theory]
+    [InlineData(false, 5)]
+    [InlineData(false, 44)]
+    [InlineData(true, 5)]
+    [InlineData(true, 44)]
+    public void TheCaret_FollowsItsWindow(bool scrolling, int index)
+    {
+        var (desktop, textBox) = NewBox();
+        textBox.EnableScrolling = scrolling;
+        textBox.SetText(LongText);
+        Frames(desktop, 3);
+        textBox.Caret.MoveToOriginalCharacterIndexOrEnd(index, true);
+        Frames(desktop, 10);
+        var before = textBox.Caret.Position!.Value.Bounds;
+
+        desktop.Windows[0].Left += 100;
+        desktop.Windows[0].Top += 40;
+        Frames(desktop, 5);
+
+        var after = textBox.Caret.Position!.Value.Bounds;
+        Assert.Equal(new Rectangle(before.X + 100, before.Y + 40, before.Width, before.Height), after);
+    }
+
+    private void TypeAtTheEnd(MGDesktop desktop, MGTextBox textBox, string text)
+    {
+        textBox.SetText(text);
+        Frames(desktop, 3);
+        textBox.Caret.MoveToOriginalCharacterIndexOrEnd(text.Length, false);
+        Frames(desktop, 10);
+    }
+
+    private static void AssertTextStartsInside(MGTextBox textBox)
+    {
+        var block = textBox.TextBlockComponent.Element.LayoutBounds;
+        Assert.True(block.Left >= textBox.LayoutBounds.Left, $"text {block} starts before the box {textBox.LayoutBounds}");
+    }
+
     private (MGDesktop Desktop, MGTextBox TextBox) NewBox()
     {
         var desktop = new MGDesktop(_runtime);

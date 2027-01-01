@@ -55,22 +55,6 @@ public class MGTextCaret
         Color = TextBox.GetTheme().TextBlockFallbackForeground.GetValue(true).NormalValue;
         Position = null;
 
-        this.TextBlockElement.OnLayoutBoundsChanged += (sender, e) =>
-        {
-            if (HasPosition)
-            {
-                if (e.PreviousValue.Size != e.NewValue.Size || TextRenderInfo.IsDirty)
-                {
-                    //This is messing up the character index when caret is at end of a line and types a new character
-                    //MoveToOriginalCharacterIndexOrLeft(Position.Value.IndexInParsedText, true);
-                }
-                else
-                {
-                    var Offset = e.NewValue.TopLeft() - e.PreviousValue.TopLeft();
-                    Position = Position.Value.Translate(Offset);
-                }
-            }
-        };
     }
 
     public override string ToString() => $"{Position}";
@@ -359,6 +343,39 @@ public class MGTextCaret
 
         var Line = TextRenderInfo.Lines.FirstOrDefault(x => x.LineIndex == Position.Value.LineIndex);
         return MoveToEndOfLine(Line);
+    }
+
+    /// <summary>Places the caret again on the character it is at, from the lines as they are now. Its blink is not restarted.</summary>
+    internal void PlaceAgain()
+    {
+        if (!HasPosition)
+        {
+            return;
+        }
+
+        var Previous = Position.Value;
+        var Index = Previous.IndexInOriginalText;
+
+        //  The end of a wrapped line and the start of the next one can have the same index: the caret stays on its line.
+        var HasNext = TextRenderInfo.TryGetCharAtOriginalIndex(Index, out var Next);
+        if (HasNext && Next.Line.LineIndex == Previous.LineIndex)
+        {
+            MoveToCharacter(Next, true);
+        }
+        else if (TextRenderInfo.TryGetCharAtOriginalIndex(Index - 1, out var Before))
+        {
+            MoveToCharacter(Before, false);
+        }
+        else if (HasNext)
+        {
+            MoveToCharacter(Next, true);
+        }
+        else
+        {
+            MoveToEndOfLine(TextRenderInfo.LastLine);
+        }
+
+        Position = Position.Value with { InitialShowTime = Previous.InitialShowTime };
     }
 
     internal bool MoveToEndOfLine(LineRenderInfo Line)
