@@ -85,3 +85,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0070 | A letter typed with Control or Alt writes no text | Accepted | 2027-01-01 |
 | ADR-0071 | Clip rectangles are in the space of the view | Accepted | 2027-01-01 |
 | ADR-0072 | A nested drop target keeps the drop | Accepted | 2027-01-01 |
+| ADR-0074 | An Inspector vector row takes two levels when narrow | Accepted | 2027-01-01 |
