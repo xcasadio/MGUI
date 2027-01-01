@@ -295,6 +295,35 @@ public class InspectorNarrowLayoutTests
     }
 
     [Fact]
+    public void A_Drag_Whose_Release_The_Row_Never_Sees_Ends_At_The_Next_Update()
+    {
+        InspectorBuilder builder = new();
+        var value = new Vector3(1, 2, 3);
+        var category = builder.Category("Transform");
+        category.Property("Position", new InspectorProperty<Vector3>(() => value, v => { value = v; return true; }));
+        for (var index = 0; index < 20; index++)
+        {
+            category.Property("Other" + index, new InspectorProperty<string>(() => "y"));
+        }
+
+        var harness = Create(WideWidth, builder.Build());
+        harness.Window.WindowHeight = 120;
+        harness.Settle();
+        var row = harness.Row("Transform/Position");
+        var start = ScreenCenter(row.Splitter);
+        harness.Drag(start, 30);
+        Assert.True(row.Splitter.IsDragging);
+
+        //  The wheel takes the row out of the view before the button is released: the row is no longer updated.
+        harness.Inspector.ScrollViewer.VerticalOffset = 1000;
+        harness.Settle();
+        harness.Mouse(new Point(start.X + 30, start.Y));
+        harness.Resize(NarrowWidth);
+
+        Assert.True(row.IsStacked);
+    }
+
+    [Fact]
     public void A_Theme_Change_Cuts_Names_With_The_New_Font()
     {
         var harness = Create(NarrowWidth, BuildLongNameTree(null));
@@ -311,6 +340,34 @@ public class InspectorNarrowLayoutTests
 
         Assert.True(row.Label.Text.Length < before.Length, row.Label.Text);
         Assert.True(row.Label.MeasureText(row.Label.Text, false, false).X <= harness.Inspector.EffectiveLabelColumnWidth - MGInspector.ArrowSlotWidth);
+    }
+
+    [Fact]
+    public void Tab_Visits_The_Same_Fields_In_The_Same_Order_In_Both_Shapes()
+    {
+        static List<string> Visit(int width)
+        {
+            var harness = Create(width);
+            var position = (InspectorVectorEditor<Vector3>)harness.Row("Transform/Position").Editor;
+            var name = (InspectorStringEditor)harness.Row("Transform/Name").Editor;
+            harness.Desktop.QueueFocusedKeyboardHandler(position.AxisField(0).TextBox, KeyboardFocusSource.Programmatic);
+            harness.Settle();
+
+            List<string> visited = new();
+            for (var step = 0; step < 3; step++)
+            {
+                harness.Tab();
+                var focused = harness.Desktop.FocusedKeyboardHandler;
+                var axis = Enumerable.Range(0, 3).Where(i => ReferenceEquals(position.AxisField(i).TextBox, focused)).Select(i => "Axis" + i);
+                visited.Add(axis.FirstOrDefault() ?? (ReferenceEquals(name.Field.TextBox, focused) ? "Name" : "Other"));
+            }
+
+            return visited;
+        }
+
+        var wide = Visit(WideWidth);
+        Assert.Equal(new[] { "Axis1", "Axis2", "Name" }, wide);
+        Assert.Equal(wide, Visit(NarrowWidth));
     }
 
     [Fact]
@@ -341,6 +398,47 @@ public class InspectorNarrowLayoutTests
         harness.Settle();
         Assert.True(row.ResetButton.Visibility == Visibility.Visible);
         Assert.Equal(row.ValueHost.LayoutBounds.Right, row.ResetSlot.LayoutBounds.Left);
+    }
+
+    [Fact]
+    public void Two_And_Four_Axes_Take_Two_Levels_And_Colours_Do_Not()
+    {
+        var size = new Vector2(1, 2);
+        var rotation = new Vector4(1, 2, 3, 4);
+        var tint = new Vector3(1, 0, 0);
+        InspectorBuilder builder = new();
+        var category = builder.Category("Surface");
+        category.Property("Size", new InspectorProperty<Vector2>(() => size));
+        category.Property("Rotation", new InspectorProperty<Vector4>(() => rotation));
+        category.Property("Tint", new InspectorProperty<Vector3>(() => tint).WithEditorKey("color"));
+        category.Property("Colour", new InspectorProperty<Color>(() => Color.Red));
+        var harness = Create(240, builder.Build());
+
+        Assert.True(harness.Row("Surface/Size").IsStacked);
+        Assert.True(harness.Row("Surface/Rotation").IsStacked);
+        Assert.False(harness.Row("Surface/Tint").IsStacked);
+        Assert.False(harness.Row("Surface/Colour").IsStacked);
+    }
+
+    [Fact]
+    public void Refreshing_Stacked_Rows_And_Cut_Names_Allocates_Nothing()
+    {
+        var harness = Create(NarrowWidth, BuildLongNameTree(null));
+        var stacked = Create(NarrowWidth);
+        harness.Inspector.RefreshValues();
+        stacked.Inspector.RefreshValues();
+
+        var before = AllocationWindow.Start();
+        for (var index = 0; index < 100; index++)
+        {
+            harness.Inspector.RefreshValues();
+            stacked.Inspector.RefreshValues();
+            harness.Row("Shadows/Distance").ApplyColumns(true);
+            stacked.Row("Transform/Position").ApplyColumns(true);
+        }
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated < 100 * 64, allocated.ToString());
     }
 
     private const string LongName = "Maximum visible distance of the shadows cast by this object";

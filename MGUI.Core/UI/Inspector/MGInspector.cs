@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Styling;
@@ -35,7 +36,7 @@ public class MGInspector : MGSingleContentHost
     private float _MinimumLabelColumnFraction = 0.2f;
     private float _MaximumLabelColumnFraction = 0.8f;
     private int _IndentWidth = 12;
-    private bool _IsSplitterDragging;
+    private InspectorSplitterHandle _DraggedSplitter;
     private bool _AreColumnsOutdated;
 
     public MGScrollViewer ScrollViewer { get; }
@@ -434,13 +435,18 @@ public class MGInspector : MGSingleContentHost
 
     /// <summary>While a splitter is dragged no row changes shape, so the splitter stays under the mouse; the shapes are applied at
     /// the release (ADR-0074).</summary>
-    internal void SetSplitterDragging(bool isDragging)
+    internal void SetDraggedSplitter(InspectorSplitterHandle splitter) => _DraggedSplitter = splitter;
+
+    internal void EndSplitterDrag()
     {
-        _IsSplitterDragging = isDragging;
-        if (!isDragging)
-        {
-            ApplyColumnsToRows();
-        }
+        ForgetDraggedSplitter();
+        ApplyColumnsToRows();
+    }
+
+    private void ForgetDraggedSplitter()
+    {
+        _DraggedSplitter?.EndDrag();
+        _DraggedSplitter = null;
     }
 
     private void RebuildVisibleRows()
@@ -456,7 +462,7 @@ public class MGInspector : MGSingleContentHost
 
         _VisibleRows.Clear();
         // A splitter that leaves with its row never reports the end of its drag.
-        _IsSplitterDragging = false;
+        ForgetDraggedSplitter();
 
         using (_RowsPanel.AllowChangingContentTemporarily())
         {
@@ -572,7 +578,8 @@ public class MGInspector : MGSingleContentHost
         _VisibleRows.Clear();
     }
 
-    private void UpdateEffectiveLabelColumnWidth()
+    /// <summary>True when the width changed and the rows were applied.</summary>
+    private bool UpdateEffectiveLabelColumnWidth()
     {
         var width = LayoutBounds.Width;
         var effective = _LabelColumnWidth;
@@ -583,29 +590,40 @@ public class MGInspector : MGSingleContentHost
             effective = Math.Clamp(effective, minimum, maximum);
         }
 
-        if (effective != _EffectiveLabelColumnWidth)
+        if (effective == _EffectiveLabelColumnWidth)
         {
-            _EffectiveLabelColumnWidth = effective;
-            ApplyColumnsToRows();
+            return false;
         }
+
+        _EffectiveLabelColumnWidth = effective;
+        ApplyColumnsToRows();
+        return true;
     }
 
     private void ApplyColumnsToRows()
     {
         foreach (var row in _Rows.Values)
         {
-            row.ApplyColumns(!_IsSplitterDragging);
+            row.ApplyColumns(_DraggedSplitter == null);
         }
     }
 
     public override void UpdateSelf(ElementUpdateArgs UA)
     {
         base.UpdateSelf(UA);
+        //  A row scrolled out of the view is not updated: its splitter never sees the release.
+        if (_DraggedSplitter != null && GetDesktop().InputTracker.Mouse.CurrentState.LeftButton != ButtonState.Pressed)
+        {
+            EndSplitterDrag();
+        }
+
         if (_AreColumnsOutdated)
         {
             _AreColumnsOutdated = false;
-            UpdateEffectiveLabelColumnWidth();
-            ApplyColumnsToRows();
+            if (!UpdateEffectiveLabelColumnWidth())
+            {
+                ApplyColumnsToRows();
+            }
         }
     }
 

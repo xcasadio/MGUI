@@ -670,7 +670,7 @@ internal sealed class InspectorSplitterHandle : MGElement, IActiveMouseDragCaptu
                 _DragStartWidth = _Owner.EffectiveLabelColumnWidth;
                 _DragOffset = 0;
                 IsDragging = true;
-                _Owner.SetSplitterDragging(true);
+                _Owner.SetDraggedSplitter(this);
                 e.SetHandledBy(this, false);
             }
         };
@@ -687,10 +687,9 @@ internal sealed class InspectorSplitterHandle : MGElement, IActiveMouseDragCaptu
 
         MouseHandler.DragEnd += (_, e) =>
         {
-            if (e.IsLMB)
+            if (e.IsLMB && IsDragging)
             {
-                IsDragging = false;
-                _Owner.SetSplitterDragging(false);
+                _Owner.EndSplitterDrag();
             }
         };
     }
@@ -699,6 +698,8 @@ internal sealed class InspectorSplitterHandle : MGElement, IActiveMouseDragCaptu
 
     /// <summary>False on a row on two levels: the line shows only while the splitter is hovered or dragged.</summary>
     public bool IsLineShownAtRest { get; set; } = true;
+
+    internal void EndDrag() => IsDragging = false;
 
     bool IActiveMouseDragCapture.IsActiveMouseDragCapture => IsDragging;
 
