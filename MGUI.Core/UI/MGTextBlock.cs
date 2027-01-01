@@ -1620,6 +1620,9 @@ public class MGTextBlock : MGElement, ITextMeasurer
     private bool AreLinesDirty { get; set; } = true;
     private int LastLineParseWidth { get; set; } = -1;
 
+    /// <summary>Counts the times the lines were computed again.</summary>
+    internal int LinesVersion { get; private set; }
+
     internal void UpdateLines()
     {
         var LineParseWidth = GetTextLineParseWidth();
@@ -1650,6 +1653,7 @@ public class MGTextBlock : MGElement, ITextMeasurer
             _AreFormattedLinesKnown = false;
         }
 
+        LinesVersion++;
         LastLineParseWidth = LineParseWidth;
         AreLinesDirty = false;
         NotifyPropertyChanged(nameof(Lines));

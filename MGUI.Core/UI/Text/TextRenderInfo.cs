@@ -79,12 +79,28 @@ internal class TextRenderInfo
         _IsCaretStale = true;
     }
 
-    /// <summary>True once after each change of the text or of the place of the text block.</summary>
+    /// <summary>What the place of the caret was taken from: a layout that leaves all of it as it was leaves the caret where it is.</summary>
+    private (Rectangle Bounds, Rectangle PaddedBounds, HorizontalAlignment Alignment, float LinePadding, int LinesVersion, string Text) _CaretSource;
+
+    /// <summary>True once after each change of the text, of its lines or of the place of the text block.</summary>
     internal bool ConsumeCaretStale()
     {
-        var Result = _IsCaretStale;
+        if (!_IsCaretStale)
+        {
+            return false;
+        }
+
         _IsCaretStale = false;
-        return Result;
+        var Bounds = TextBlockElement.LayoutBounds;
+        var Source = (Bounds, TextBlockElement.GetPaddedLayoutBounds(Bounds), TextBlockElement.TextAlignment,
+            (float)TextBlockElement.LinePadding, TextBlockElement.LinesVersion, TextBox.Text);
+        if (Source == _CaretSource)
+        {
+            return false;
+        }
+
+        _CaretSource = Source;
+        return true;
     }
 
     //  The per-glyph advances of the run being laid out, kept between updates (grown when a run is longer than any before): each one is read and used in the same iteration.

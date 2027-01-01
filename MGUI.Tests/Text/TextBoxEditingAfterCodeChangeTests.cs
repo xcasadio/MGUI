@@ -80,6 +80,20 @@ public class TextBoxEditingAfterCodeChangeTests
         Assert.Equal("Cube", _textBox.Text);
     }
 
+    [Fact]
+    public void ALayoutThatChangesNothing_DoesNotPlaceTheCaretAgain()
+    {
+        FocusABoxWithTheCaretAtTheEndOf("Cube");
+        var marked = _textBox.Caret.Position!.Value with { Bounds = new Rectangle(1, 2, 3, 4) };
+        _textBox.Caret.Position = marked;
+
+        //  The box is laid out again, and its text with it, at the same place.
+        _textBox.MinWidth = 1;
+        Frames(3);
+
+        Assert.Equal(marked.Bounds, _textBox.Caret.Position!.Value.Bounds);
+    }
+
     private MGTextBlock _other = null!;
 
     private void FocusABoxWithTheCaretAtTheEndOf(string text)
