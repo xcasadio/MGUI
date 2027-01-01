@@ -1465,21 +1465,27 @@ public class MGTextBox : MGElement, ITextEntryHost
         if (CaretBounds.Left < PaddedBounds.Left)
         {
             var NewOffset = Math.Max(0, _TextScrollOffsetX - (PaddedBounds.Left - CaretBounds.Left));
-            if (NewOffset != _TextScrollOffsetX)
-            {
-                _TextScrollOffsetX = NewOffset;
-                LayoutChanged(this, true);
-            }
+            ScrollTextTo(NewOffset);
         }
         else if (CaretBounds.Right > PaddedBounds.Right)
         {
             var NewOffset = _TextScrollOffsetX + (CaretBounds.Right - PaddedBounds.Right);
-            if (NewOffset != _TextScrollOffsetX)
-            {
-                _TextScrollOffsetX = NewOffset;
-                LayoutChanged(this, true);
-            }
+            ScrollTextTo(NewOffset);
         }
+    }
+
+    private void ScrollTextTo(int offset)
+    {
+        if (offset == _TextScrollOffsetX)
+        {
+            return;
+        }
+
+        //  The layout that follows resizes the text block, and the caret does not follow a resize: it is moved here, with the text,
+        //  or it keeps its old place and the same scroll is added again at every frame until the text leaves the box.
+        Caret.Position = Caret.Position.Value.Translate(new Point(_TextScrollOffsetX - offset, 0));
+        _TextScrollOffsetX = offset;
+        LayoutChanged(this, true);
     }
     #endregion Scrolling
 
