@@ -52,15 +52,7 @@ public class GridSelectionClickTests
     public void Grid_SelectsDeselectsAndMoves(GridSelectionMode mode)
     {
         Host host = new();
-        MGGrid grid = new(host.Window) { SelectionMode = mode };
-        for (int i = 0; i < 3; i++)
-        {
-            grid.AddRow(GridLength.CreatePixelLength(30));
-            grid.AddColumn(GridLength.CreatePixelLength(40));
-        }
-
-        host.Window.SetContent(grid);
-        host.Frame();
+        MGGrid grid = NewGrid(host, mode);
 
         host.Click(grid, 1, 1);
         Assert.Same(grid.Rows[1], grid.CurrentSelection!.Value.Cell.Row);
@@ -82,9 +74,7 @@ public class GridSelectionClickTests
     public void UniformGrid_SelectsDeselectsAndMoves(GridSelectionMode mode)
     {
         Host host = new();
-        MGUniformGrid grid = new(host.Window, 3, 3, new Size(40, 30)) { SelectionMode = mode };
-        host.Window.SetContent(grid);
-        host.Frame();
+        MGUniformGrid grid = NewUniformGrid(host, mode);
 
         host.Click(grid, 1, 1);
         Assert.Equal(new GridCellIndex(1, 1), grid.CurrentSelection!.Value.Cell);
@@ -95,5 +85,74 @@ public class GridSelectionClickTests
         host.Click(grid, 1, 1);
         host.Click(grid, 2, 2);
         Assert.Equal(new GridCellIndex(2, 2), grid.CurrentSelection!.Value.Cell);
+    }
+
+    /// <summary>From cell (1,1), a second click elsewhere removes the selection when it falls on it (same row in row mode, same column in
+    /// column mode) and moves it otherwise.</summary>
+    [Theory]
+    [InlineData(GridSelectionMode.Cell, 1, 2, true)]
+    [InlineData(GridSelectionMode.Cell, 2, 1, true)]
+    [InlineData(GridSelectionMode.Row, 1, 2, false)]
+    [InlineData(GridSelectionMode.Row, 2, 1, true)]
+    [InlineData(GridSelectionMode.Column, 1, 2, true)]
+    [InlineData(GridSelectionMode.Column, 2, 1, false)]
+    public void Grid_SecondClickOnTheSameRowOrColumn_FollowsTheMode(GridSelectionMode mode, int row, int column, bool selected)
+    {
+        Host host = new();
+        MGGrid grid = NewGrid(host, mode);
+
+        host.Click(grid, 1, 1);
+        host.Click(grid, row, column);
+
+        Assert.Equal(selected, grid.HasSelection);
+        if (selected)
+        {
+            Assert.Same(grid.Rows[row], grid.CurrentSelection!.Value.Cell.Row);
+            Assert.Same(grid.Columns[column], grid.CurrentSelection!.Value.Cell.Column);
+        }
+    }
+
+    [Theory]
+    [InlineData(GridSelectionMode.Cell, 1, 2, true)]
+    [InlineData(GridSelectionMode.Cell, 2, 1, true)]
+    [InlineData(GridSelectionMode.Row, 1, 2, false)]
+    [InlineData(GridSelectionMode.Row, 2, 1, true)]
+    [InlineData(GridSelectionMode.Column, 1, 2, true)]
+    [InlineData(GridSelectionMode.Column, 2, 1, false)]
+    public void UniformGrid_SecondClickOnTheSameRowOrColumn_FollowsTheMode(GridSelectionMode mode, int row, int column, bool selected)
+    {
+        Host host = new();
+        MGUniformGrid grid = NewUniformGrid(host, mode);
+
+        host.Click(grid, 1, 1);
+        host.Click(grid, row, column);
+
+        Assert.Equal(selected, grid.HasSelection);
+        if (selected)
+        {
+            Assert.Equal(new GridCellIndex(row, column), grid.CurrentSelection!.Value.Cell);
+        }
+    }
+
+    private static MGGrid NewGrid(Host host, GridSelectionMode mode)
+    {
+        MGGrid grid = new(host.Window) { SelectionMode = mode };
+        for (int i = 0; i < 3; i++)
+        {
+            grid.AddRow(GridLength.CreatePixelLength(30));
+            grid.AddColumn(GridLength.CreatePixelLength(40));
+        }
+
+        host.Window.SetContent(grid);
+        host.Frame();
+        return grid;
+    }
+
+    private static MGUniformGrid NewUniformGrid(Host host, GridSelectionMode mode)
+    {
+        MGUniformGrid grid = new(host.Window, 3, 3, new Size(40, 30)) { SelectionMode = mode };
+        host.Window.SetContent(grid);
+        host.Frame();
+        return grid;
     }
 }
