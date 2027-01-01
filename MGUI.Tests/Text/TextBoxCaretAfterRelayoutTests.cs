@@ -43,6 +43,36 @@ public class TextBoxCaretAfterRelayoutTests
         Assert.Equal(9, _textBox.Caret.Position!.Value.IndexInOriginalText);
     }
 
+    [Theory]
+    [InlineData("aaaa bbbb cccc dddd\n\ntwo", 21)]
+    [InlineData("aaaa bbbb", 5)]
+    public void ACaretAtTheStartOfAWord_FollowsItWhenTheLinesChange(string text, int index)
+    {
+        NewBox(300, wrap: true);
+        PlaceTheCaret(text, index, leftSide: true);
+
+        _textBox.PreferredWidth = 60;
+        Frames(5);
+        var shown = _textBox.Caret.Position!.Value.Bounds;
+
+        _textBox.Caret.MoveToOriginalCharacterIndexOrEnd(index, true);
+        Assert.Equal(_textBox.Caret.Position!.Value.Bounds, shown);
+    }
+
+    [Fact]
+    public void ACaretAtTheEndOfAWrappedLine_StaysAtTheEndOfItWhenTheBoxMoves()
+    {
+        NewBox(60, wrap: true);
+        PlaceTheCaret("aaaa bbbb", 0, leftSide: true);
+        Press(Keys.End);
+        var before = _textBox.Caret.Position!.Value.Bounds;
+
+        _desktop.Windows[0].Left += 40;
+        Frames(5);
+
+        Assert.Equal(new Rectangle(before.X + 40, before.Y, before.Width, before.Height), _textBox.Caret.Position!.Value.Bounds);
+    }
+
     private void NewBox(int width, bool wrap)
     {
         _desktop = new MGDesktop(_runtime);

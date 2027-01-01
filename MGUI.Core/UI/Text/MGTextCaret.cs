@@ -12,7 +12,9 @@ public class MGTextCaret
     internal record struct CaretPosition(int LineIndex, int IndexInOriginalText, int IndexInParsedText, Rectangle Bounds)
     {
         public DateTime InitialShowTime { get; init; } = DateTime.Now;
-        public CaretPosition Translate(Point Offset) => new(LineIndex, IndexInOriginalText, IndexInParsedText, Bounds.GetTranslated(Offset)) { InitialShowTime = InitialShowTime };
+        /// <summary>The caret was put after a character, as at the end of a line, and not before one.</summary>
+        public bool IsAfterCharacter { get; init; }
+        public CaretPosition Translate(Point Offset) => this with { Bounds = Bounds.GetTranslated(Offset) };
     }
 
     private CaretPosition? _Position;
@@ -229,7 +231,7 @@ public class MGTextCaret
         {
             //Debug.WriteLine($"{nameof(MGTextCaret)}: Move to right side of ({CharInfo.IndexInOriginalText}|{CharInfo.IndexInParsedText})");
             var Bounds = GetBounds(CharInfo, false);
-            Position = new(CharInfo.Line.LineIndex, CharInfo.IndexInOriginalText + 1, CharInfo.IndexInParsedText + 1, Bounds);
+            Position = new CaretPosition(CharInfo.Line.LineIndex, CharInfo.IndexInOriginalText + 1, CharInfo.IndexInParsedText + 1, Bounds) { IsAfterCharacter = true };
             return true;
         }
     }
@@ -358,12 +360,13 @@ public class MGTextCaret
         var Previous = Position.Value;
         var Index = Previous.IndexInOriginalText;
 
-        //  The end of a wrapped line and the start of the next one can have the same index: the caret stays on its line.
+        //  The end of a wrapped line and the start of the next one have the same index. A caret that was put before a character
+        //  follows it; one that was put after a character stays after it. An empty line has no end to stay at.
         var HasNext = TextRenderInfo.TryGetCharAtOriginalIndex(Index, out var CharInfo);
         var IsAfter = false;
-        if (!HasNext || CharInfo.Line.LineIndex != Previous.LineIndex)
+        if (!HasNext || (Previous.IsAfterCharacter && CharInfo.Line.LineIndex != Previous.LineIndex))
         {
-            if (TextRenderInfo.TryGetCharAtOriginalIndex(Index - 1, out var Before))
+            if (TextRenderInfo.TryGetCharAtOriginalIndex(Index - 1, out var Before) && (!HasNext || !Before.Line.HasOnlyEmptyText))
             {
                 CharInfo = Before;
                 IsAfter = true;
