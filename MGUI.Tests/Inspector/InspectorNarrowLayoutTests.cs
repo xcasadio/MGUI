@@ -22,13 +22,48 @@ public class InspectorNarrowLayoutTests
         public MGInspector Inspector;
         private int _ElapsedMs;
 
+        private Point _Mouse = new(-50, -50);
+        private ButtonState _LeftButton = ButtonState.Released;
+        private KeyboardState _Keyboard;
+
         public void Frame()
         {
             _ElapsedMs += 16;
             Runtime.ApplyFrame(new UpdateBaseArgs(TimeSpan.FromMilliseconds(_ElapsedMs), TimeSpan.FromMilliseconds(16),
-                new MouseState(-50, -50, 0, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released),
-                new KeyboardState()));
+                new MouseState(_Mouse.X, _Mouse.Y, 0, _LeftButton, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released),
+                _Keyboard));
             Desktop.Update();
+        }
+
+        public void Mouse(Point position, ButtonState leftButton = ButtonState.Released)
+        {
+            _Mouse = position;
+            _LeftButton = leftButton;
+            Frame();
+            Frame();
+        }
+
+        /// <summary>Presses at <paramref name="start"/> and moves by steps, the button held: a drag needs the mouse to keep moving.</summary>
+        public void Drag(Point start, int deltaX)
+        {
+            Mouse(start);
+            Mouse(start, ButtonState.Pressed);
+            var step = Math.Sign(deltaX) * 10;
+            for (var moved = step; Math.Abs(moved) < Math.Abs(deltaX); moved += step)
+            {
+                Mouse(new Point(start.X + moved, start.Y), ButtonState.Pressed);
+            }
+
+            Mouse(new Point(start.X + deltaX, start.Y), ButtonState.Pressed);
+        }
+
+        public void Tab()
+        {
+            _Keyboard = new KeyboardState(Keys.Tab);
+            Frame();
+            _Keyboard = new KeyboardState();
+            Frame();
+            Frame();
         }
 
         public void Resize(int width)
@@ -101,7 +136,7 @@ public class InspectorNarrowLayoutTests
 
         var row = harness.Row("Transform/Position");
         Assert.True(row.IsStacked);
-        Assert.Equal(Visibility.Collapsed, row.Splitter.Visibility);
+        Assert.False(row.Splitter.IsLineShownAtRest);
         Assert.True(row.ValueHost.LayoutBounds.Top >= row.LabelArea.LayoutBounds.Bottom);
         Assert.True(row.ValueHost.LayoutBounds.Width > NarrowWidth - 60, row.ValueHost.LayoutBounds.Width.ToString());
         //  The values start where the name starts, after the arrow slot.
@@ -150,7 +185,9 @@ public class InspectorNarrowLayoutTests
             stacked |= row.IsStacked;
             if (!row.IsStacked)
             {
-                var content = editor.AxisField(0).TextBox.LayoutBounds.Width;
+                var textBox = editor.AxisField(0).TextBox;
+                var content = textBox.LayoutBounds.Width - textBox.HorizontalPadding - textBox.BorderThickness.Width
+                    - textBlock.HorizontalMarginAndPadding;
                 Assert.True(content >= needed, $"width {width}: {content} < {needed}");
             }
         }
@@ -208,14 +245,83 @@ public class InspectorNarrowLayoutTests
         var harness = Create(WideWidth);
         var row = harness.Row("Transform/Position");
 
-        harness.Inspector.SetSplitterDragging(true);
-        harness.Inspector.LabelColumnWidth = 450;
-        harness.Frame();
-        harness.Frame();
+        var start = ScreenCenter(row.Splitter);
+        harness.Drag(start, 290);
+        Assert.Equal(450, harness.Inspector.LabelColumnWidth);
         Assert.False(row.IsStacked);
 
-        harness.Inspector.SetSplitterDragging(false);
+        harness.Mouse(new Point(start.X + 290, start.Y));
+        harness.Settle();
         Assert.True(row.IsStacked);
+    }
+
+    [Fact]
+    public void A_Stacked_Row_Keeps_A_Splitter_Where_The_Column_Is()
+    {
+        var harness = Create(NarrowWidth);
+        var row = harness.Row("Transform/Position");
+        var other = harness.Row("Transform/Name");
+
+        Assert.Equal(Visibility.Visible, row.Splitter.Visibility);
+        Assert.False(row.Splitter.IsLineShownAtRest);
+        Assert.True(other.Splitter.IsLineShownAtRest);
+        Assert.Equal(other.Splitter.LayoutBounds.Left, row.Splitter.LayoutBounds.Left);
+        Assert.True(row.Splitter.LayoutBounds.Bottom <= row.ValueHost.LayoutBounds.Top);
+
+        harness.Resize(WideWidth);
+        Assert.True(row.Splitter.IsLineShownAtRest);
+        Assert.Equal(other.Splitter.LayoutBounds.Left, row.Splitter.LayoutBounds.Left);
+    }
+
+    [Fact]
+    public void The_Column_Is_Dragged_From_A_Stacked_Row_When_Every_Row_Is_Stacked()
+    {
+        InspectorBuilder builder = new();
+        var value = new Vector3(1, 2, 3);
+        builder.Category("Transform").Property("Position", new InspectorProperty<Vector3>(() => value, v => { value = v; return true; }));
+        var harness = Create(WideWidth, builder.Build());
+        harness.Inspector.LabelColumnWidth = 450;
+        harness.Settle();
+        var row = harness.Row("Transform/Position");
+        Assert.True(row.IsStacked);
+
+        var start = ScreenCenter(row.Splitter);
+        harness.Drag(start, -290);
+        harness.Mouse(new Point(start.X - 290, start.Y));
+        harness.Settle();
+
+        Assert.Equal(160, harness.Inspector.LabelColumnWidth);
+        Assert.False(row.IsStacked);
+    }
+
+    [Fact]
+    public void A_Stacked_Row_Keeps_The_Disabled_State_Mixed_Values_And_The_Reset_Button()
+    {
+        var value = new Vector3(1, 2, 3);
+        var enabled = false;
+        InspectorBuilder builder = new();
+        var category = builder.Category("Transform");
+        category.Property("Position", new InspectorProperty<Vector3>(() => value, v => { value = v; return true; })
+            .WithDefaultValue(Vector3.Zero).WithIsEnabled(() => enabled));
+        category.Property("Mixed", new InspectorProperty<Vector3>(() => value, v => { value = v; return true; }).WithMixedValues(() => true));
+        var harness = Create(NarrowWidth, builder.Build());
+
+        var row = harness.Row("Transform/Position");
+        Assert.True(row.IsStacked);
+        Assert.False(row.ValueHost.IsEnabled);
+        Assert.False(row.Label.IsEnabled);
+        //  The column can still be dragged from a disabled row.
+        Assert.True(row.Splitter.DerivedIsEnabled);
+
+        var mixed = (InspectorVectorEditor<Vector3>)harness.Row("Transform/Mixed").Editor;
+        Assert.True(harness.Row("Transform/Mixed").IsStacked);
+        Assert.Equal(InspectorValueEditor<Vector3>.MixedValueText, mixed.AxisField(2).TextBox.Text);
+
+        enabled = true;
+        harness.Inspector.RefreshValues();
+        harness.Settle();
+        Assert.True(row.ResetButton.Visibility == Visibility.Visible);
+        Assert.Equal(row.ValueHost.LayoutBounds.Right, row.ResetSlot.LayoutBounds.Left);
     }
 
     private const string LongName = "Maximum visible distance of the shadows cast by this object";
@@ -285,4 +391,7 @@ public class InspectorNarrowLayoutTests
         Assert.NotNull(row.ErrorMessage);
         Assert.Equal(row.ValueHost.LayoutBounds.Left, row.ErrorText.LayoutBounds.Left);
     }
+
+    private static Point ScreenCenter(MGElement element)
+        => element.Parent.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.UnscaledScreen, element.LayoutBounds).Center;
 }

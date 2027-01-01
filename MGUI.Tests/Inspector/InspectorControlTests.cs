@@ -339,7 +339,8 @@ public class InspectorControlTests
         Assert.True(name.IsResetVisible);
         Assert.Equal("Sphere", ((InspectorStringEditor)name.Editor).Field.TextBox.Text);
         Assert.False(shadow.IsRowEnabled);
-        Assert.False(shadow.LabelArea.IsEnabled);
+        Assert.False(shadow.Label.IsEnabled);
+        Assert.True(shadow.Splitter.DerivedIsEnabled);
     }
 
     [Fact]
