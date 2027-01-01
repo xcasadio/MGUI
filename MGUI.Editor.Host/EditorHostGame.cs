@@ -1,3 +1,4 @@
+using Microsoft.Xna.Framework.Graphics;
 using FontStashSharp;
 using MGUI.Backend.MonoGame;
 using MGUI.Core.UI;
@@ -28,6 +29,8 @@ public class EditorHostGame : Game, IObservableUpdate
     public EditorHostGame()
     {
         _graphics = new GraphicsDeviceManager(this);
+        //  The rounded clips of the UI need a stencil buffer.
+        _graphics.PreferredDepthStencilFormat = DepthFormat.Depth24Stencil8;
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
         Window.AllowUserResizing = true;

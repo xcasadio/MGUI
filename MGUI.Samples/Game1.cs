@@ -37,6 +37,8 @@ namespace MGUI.Samples
         public Game1()
         {
             _graphics = new GraphicsDeviceManager(this);
+            //  The rounded clips of the UI need a stencil buffer.
+            _graphics.PreferredDepthStencilFormat = DepthFormat.Depth24Stencil8;
             Content.RootDirectory = "Content";
             IsMouseVisible = true;
             Window.AllowUserResizing = true;
