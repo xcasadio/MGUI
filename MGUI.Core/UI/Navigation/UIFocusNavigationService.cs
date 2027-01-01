@@ -90,12 +90,25 @@ public class UIFocusNavigationService
         var entry = FocusScopes[existingIndex];
         FocusScopes.RemoveAt(existingIndex);
 
-        var shouldRestoreFocus = wasActiveScope
-                                 && Desktop.QueuedFocusedKeyboardHandler == null
-                                 && (Desktop.FocusedKeyboardHandler == null || IsWithinFocusScope(scopeRoot, Desktop.FocusedKeyboardHandler, current => current.Parent));
-        if (shouldRestoreFocus && IsNavigationTarget(entry.RestoreFocusTarget))
+        //  A submenu that closes just before this scope has asked for the focus on a row of it: that row goes away too.
+        var focusTarget = Desktop.QueuedFocusedKeyboardHandler ?? Desktop.FocusedKeyboardHandler;
+        if (!wasActiveScope || (focusTarget != null && !IsWithinFocusScope(scopeRoot, focusTarget, current => current.Parent)))
+        {
+            return;
+        }
+
+        if (IsNavigationTarget(entry.RestoreFocusTarget))
         {
             Desktop.QueueFocus(entry.RestoreFocusTarget, KeyboardFocusSource.Pointer, entry.WasFocusShown);
+        }
+        else
+        {
+            //  Nothing to give the focus back to: what closed does not keep it, or the next confirm would run it again.
+            Desktop.ClearQueuedFocusedKeyboardHandler();
+            if (Desktop.FocusedKeyboardHandler != null)
+            {
+                Desktop.ClearFocusedKeyboardHandler();
+            }
         }
     }
 
