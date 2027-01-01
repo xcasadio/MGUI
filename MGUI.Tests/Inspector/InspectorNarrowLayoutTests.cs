@@ -212,6 +212,58 @@ public class InspectorNarrowLayoutTests
         Assert.True(row.IsStacked);
     }
 
+    private const string LongName = "Maximum visible distance of the shadows cast by this object";
+
+    private static InspectorTree BuildLongNameTree(string description)
+    {
+        InspectorBuilder builder = new();
+        var category = builder.Category("Shadows");
+        var property = new InspectorProperty<string>(() => "x");
+        category.Property("Distance", property, LongName, description);
+        category.Property("Short", new InspectorProperty<string>(() => "y"));
+        return builder.Build();
+    }
+
+    private static string ToolTipText(MGElement element) => ((MGTextBlock)element.ToolTip.Content).Text;
+
+    [Fact]
+    public void A_Name_That_Does_Not_Fit_Ends_With_An_Ellipsis_And_Shows_In_Full_In_Its_Tooltip()
+    {
+        var harness = Create(NarrowWidth, BuildLongNameTree(null));
+
+        var row = harness.Row("Shadows/Distance");
+        var shown = row.Label.Text;
+        Assert.EndsWith("\u2026", shown);
+        Assert.StartsWith(shown[..^1], LongName);
+        var available = harness.Inspector.EffectiveLabelColumnWidth - MGInspector.ArrowSlotWidth;
+        Assert.True(row.Label.MeasureText(shown, false, false).X <= available);
+        Assert.Equal(LongName, ToolTipText(row.Label));
+        Assert.Equal("Short", harness.Row("Shadows/Short").Label.Text);
+        Assert.Null(harness.Row("Shadows/Short").Label.ToolTip);
+    }
+
+    [Fact]
+    public void A_Widened_Label_Column_Gives_The_Whole_Name_Back()
+    {
+        var harness = Create(1200, BuildLongNameTree(null));
+        var row = harness.Row("Shadows/Distance");
+        Assert.EndsWith("\u2026", row.Label.Text);
+
+        harness.Inspector.LabelColumnWidth = 800;
+        harness.Frame();
+
+        Assert.Equal(LongName, row.Label.Text);
+        Assert.Null(row.Label.ToolTip);
+    }
+
+    [Fact]
+    public void A_Cut_Name_Keeps_Its_Description_In_The_Tooltip()
+    {
+        var harness = Create(NarrowWidth, BuildLongNameTree("In world units."));
+
+        Assert.Equal(LongName + "\nIn world units.", ToolTipText(harness.Row("Shadows/Distance").Label));
+    }
+
     [Fact]
     public void The_Error_Line_Of_A_Stacked_Row_Starts_Under_The_Values()
     {

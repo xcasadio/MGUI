@@ -13,6 +13,7 @@ namespace MGUI.Core.UI.Inspector;
 internal sealed class InspectorRow
 {
     private const int RowMinHeight = 22;
+    private const char Ellipsis = '\u2026';
     private static readonly UIInvalidationKind LayoutInvalidation = UIInvalidationKind.Measure | UIInvalidationKind.Arrange;
 
     private readonly MGInspector _Owner;
@@ -24,6 +25,9 @@ internal sealed class InspectorRow
     private readonly MGButton _ResetButton;
     private readonly bool _IsHeader;
     private readonly MGDockPanel _Layout;
+    private readonly bool _HasLabel;
+    private readonly MGToolTip _DescriptionToolTip;
+    private MGToolTip _FullNameToolTip;
 
     private bool _IsEnabled = true;
     private bool _CanReset;
@@ -86,8 +90,11 @@ internal sealed class InspectorRow
 
         if (!string.IsNullOrEmpty(node.ToolTip))
         {
-            _Label.ToolTip = CreateToolTip(window, _Label, node.ToolTip);
+            _DescriptionToolTip = CreateToolTip(window, _Label, node.ToolTip);
+            _Label.ToolTip = _DescriptionToolTip;
         }
+
+        _HasLabel = node.Kind != InspectorNodeKind.CustomRow || !node.CustomElementSpansRow;
 
         MGDockPanel labelArea = new(window, true)
         {
@@ -298,6 +305,7 @@ internal sealed class InspectorRow
         }
 
         _LabelArea.SetMargin(new Thickness(indent, 0, 0, 0), UIValueResolutionSource.LocalValue(LayoutInvalidation));
+        FitLabel();
         var valueIndent = IsStacked ? indent + MGInspector.ArrowSlotWidth : 0;
         if (Splitter != null)
         {
@@ -311,6 +319,80 @@ internal sealed class InspectorRow
         // The error line starts where the value starts.
         _ErrorText?.SetMargin(new Thickness(IsStacked ? valueIndent : labelColumnWidth + MGInspector.SplitterWidth, 0, MGInspector.ResetColumnWidth, 2),
             UIValueResolutionSource.LocalValue(LayoutInvalidation));
+    }
+
+    /// <summary>Cuts a name that does not fit with an ellipsis, and then shows the whole name in the tooltip (ADR-0074).
+    /// Allocates only when the text shown changes.</summary>
+    private void FitLabel()
+    {
+        if (!_HasLabel)
+        {
+            return;
+        }
+
+        var name = Node.DisplayName;
+        var available = LabelWidthAvailable();
+        if (available < 0 || _Label.MeasureText(name, _Label.IsBold, false).X <= available)
+        {
+            _Label.Text = name;
+            _Label.ToolTip = _DescriptionToolTip;
+            return;
+        }
+
+        // The longest start of the name that leaves room for the ellipsis.
+        Span<char> text = name.Length < 256 ? stackalloc char[name.Length + 1] : new char[name.Length + 1];
+        var low = 0;
+        var high = name.Length - 1;
+        while (low < high)
+        {
+            var middle = (low + high + 1) / 2;
+            if (_Label.MeasureText(CutName(name, middle, text), _Label.IsBold, false).X <= available)
+            {
+                low = middle;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        var shown = CutName(name, low, text);
+        if (!shown.SequenceEqual(_Label.Text))
+        {
+            _Label.Text = new string(shown);
+        }
+
+        _FullNameToolTip ??= CreateToolTip(_Owner.SelfOrParentWindow, _Label,
+            string.IsNullOrEmpty(Node.ToolTip) ? name : string.Concat(name, "\n", Node.ToolTip));
+        _Label.ToolTip = _FullNameToolTip;
+    }
+
+    private static ReadOnlySpan<char> CutName(string name, int length, Span<char> buffer)
+    {
+        if (length > 0 && char.IsHighSurrogate(name[length - 1]))
+        {
+            length--;
+        }
+
+        var start = name.AsSpan(0, length).TrimEnd();
+        start.CopyTo(buffer);
+        buffer[start.Length] = Ellipsis;
+        return buffer[..(start.Length + 1)];
+    }
+
+    /// <summary>The width left to the name, or -1 while it is not known.</summary>
+    private int LabelWidthAvailable()
+    {
+        var indent = _LabelArea.Margin.Left;
+        if (Splitter != null && !IsStacked)
+        {
+            return Math.Max(0, _Owner.EffectiveLabelColumnWidth - indent - MGInspector.ArrowSlotWidth);
+        }
+
+        var width = _Owner.LayoutBounds.Width;
+        return width <= 0 ? -1
+            : Math.Max(0, width - _Owner.HorizontalPadding - MGScrollViewer.VSBWidth - Root.BorderThickness.Width - indent
+                - MGInspector.ArrowSlotWidth);
     }
 
     /// <summary>Whether the value column left of the reset button is too narrow for the editor. It depends on widths only, and counts the
@@ -402,6 +484,7 @@ internal sealed class InspectorRow
         {
             _IsOverridden = isOverridden;
             _Label.IsBold = isOverridden;
+            FitLabel();
         }
 
         var errorMessage = property.ErrorMessage;
