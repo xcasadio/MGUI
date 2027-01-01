@@ -87,6 +87,7 @@ namespace MGUI.Shared.Rendering
         internal DrawTransaction(MainRenderer backend, DrawSettings Settings, bool DeferBegin, DrawContext DefaultContext = DrawContext.Sprites)
         {
             this.Backend = backend ?? throw new ArgumentNullException(nameof(backend));
+            CaptureDeviceState();
             PrimitiveDrawing = new PrimitiveDrawing(PrimitiveBatch);
             CurrentSettings = Settings ?? throw new ArgumentNullException(nameof(Settings));
             ClipManager = new(this);
@@ -102,8 +103,8 @@ namespace MGUI.Shared.Rendering
 
         /// <summary>Puts the transaction in the state a new <see cref="DrawTransaction"/> built with the same arguments would be in at this moment: the
         /// initial settings, no previous settings, no batch open, the projection of the primitives from the current viewport, the clip diagnostics at
-        /// zero, and the context started unless <paramref name="DeferBegin"/> (ADR-0032). What the previous use left on the
-        /// <see cref="GraphicsDevice"/> (render target, scissor, states) stays, as it does for a new transaction.<para/>
+        /// zero, and the context started unless <paramref name="DeferBegin"/> (ADR-0032). The state of the <see cref="GraphicsDevice"/> at this moment is the one
+        /// <see cref="Dispose"/> gives back, as for a new transaction (ADR-0069).<para/>
         /// The previous use must have ended its batch (<see cref="Dispose"/>): an open batch is not ended here. The temporary changes and the clips
         /// that the previous use did not dispose are forgotten, and their handles restore nothing (ADR-0031). A mask clip left open keeps the render
         /// target it rented.</summary>
@@ -111,6 +112,7 @@ namespace MGUI.Shared.Rendering
         {
             ArgumentNullException.ThrowIfNull(Settings);
 
+            CaptureDeviceState();
             PrimitiveProjectionMatrix = CreatePrimitiveProjectionMatrix();
             CurrentContext = DrawContext.None;
             CurrentSettings = Settings;
@@ -132,6 +134,75 @@ namespace MGUI.Shared.Rendering
             {
                 BeginDraw(DefaultContext);
             }
+        }
+
+        //  What the caller had on the device when it opened the transaction, given back by Dispose (ADR-0069).
+        private readonly RenderTargetBinding[] _OpeningTarget = new RenderTargetBinding[1];
+        private RenderTargetBinding[] _OpeningTargets;
+        private Viewport _OpeningViewport;
+        private Rectangle _OpeningScissor;
+        private RasterizerState _OpeningRasterizerState;
+        private BlendState _OpeningBlendState;
+        private DepthStencilState _OpeningDepthStencilState;
+        private SamplerState _OpeningSamplerState;
+        private bool _HasOpeningState;
+
+        private void CaptureDeviceState()
+        {
+            GraphicsDevice device = GraphicsDevice;
+            //  The array GetRenderTargets() returns is only needed with several targets, which the UI does not set.
+            switch (device.RenderTargetCount)
+            {
+                case 0:
+                    _OpeningTargets = null;
+                    break;
+                case 1:
+                    device.GetRenderTargets(_OpeningTarget);
+                    _OpeningTargets = _OpeningTarget;
+                    break;
+                default:
+                    _OpeningTargets = device.GetRenderTargets();
+                    break;
+            }
+
+            _OpeningViewport = device.Viewport;
+            _OpeningScissor = device.ScissorRectangle;
+            _OpeningRasterizerState = device.RasterizerState;
+            _OpeningBlendState = device.BlendState;
+            _OpeningDepthStencilState = device.DepthStencilState;
+            _OpeningSamplerState = device.SamplerStates[0];
+            _HasOpeningState = true;
+        }
+
+        private void RestoreDeviceState()
+        {
+            if (!_HasOpeningState)
+            {
+                return;
+            }
+
+            _HasOpeningState = false;
+            GraphicsDevice device = GraphicsDevice;
+
+            //  The targets first: binding one resets the viewport and the scissor rectangle. Binding what is bound already does nothing.
+            if (_OpeningTargets == null)
+            {
+                device.SetRenderTarget(null);
+            }
+            else
+            {
+                device.SetRenderTargets(_OpeningTargets);
+            }
+
+            device.Viewport = _OpeningViewport;
+            device.ScissorRectangle = _OpeningScissor;
+            device.RasterizerState = _OpeningRasterizerState;
+            device.BlendState = _OpeningBlendState;
+            device.DepthStencilState = _OpeningDepthStencilState;
+            device.SamplerStates[0] = _OpeningSamplerState;
+
+            _OpeningTargets = null;
+            _OpeningTarget[0] = default;
         }
 
         private Matrix CreatePrimitiveProjectionMatrix()
@@ -1487,8 +1558,9 @@ namespace MGUI.Shared.Rendering
             }
         }
 
-        /// <summary>Ends the batch and closes the transaction: the renderer hands this same object to its next draw, so it is not to be used after
-        /// this call. The transaction is closed whether ending the batch succeeds or throws.</summary>
+        /// <summary>Ends the batch, gives the <see cref="GraphicsDevice"/> back the render targets, viewport, scissor rectangle and rasterizer, blend,
+        /// depth and sampler states it had when the transaction was opened (ADR-0069), and closes the transaction: the renderer hands this same object
+        /// to its next draw, so it is not to be used after this call. This holds whether ending the batch succeeds or throws.</summary>
         public void Dispose()
         {
             try
@@ -1497,7 +1569,14 @@ namespace MGUI.Shared.Rendering
             }
             finally
             {
-                Backend.CloseDrawTransaction(this);
+                try
+                {
+                    RestoreDeviceState();
+                }
+                finally
+                {
+                    Backend.CloseDrawTransaction(this);
+                }
             }
         }
     }
