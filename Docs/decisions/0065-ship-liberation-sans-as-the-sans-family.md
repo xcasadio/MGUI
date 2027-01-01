@@ -6,7 +6,7 @@
 
 ## Context
 
-MGUI tracked the four Arial files of Microsoft / Monotype and built its 39 `.spritefont` descriptions from the Arial installed on the machine that compiled. The repository held no permission to redistribute them. The only built-in family was named `Arial`.
+MGUI tracked the four Arial files of Microsoft / Monotype and built its 42 `.spritefont` descriptions from the Arial installed on the machine that compiled. The repository held no permission to redistribute them. The only built-in family was named `Arial`.
 
 ## Decision
 
