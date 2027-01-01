@@ -255,6 +255,37 @@ public class MGTreeViewExpanderColumnTests
         Assert.NotEqual(Color.Purple, HeaderColor(parent));
     }
 
+    [Fact]
+    public void A_New_Selection_Brush_Or_Foreground_Repaints_The_Selected_Row()
+    {
+        Harness harness = Harness.Create();
+        MGTreeViewItem first = new(harness.Window) { Header = "First" };
+        MGTreeViewItem second = new(harness.Window) { Header = "Second" };
+        harness.TreeView.AddItem(first);
+        harness.TreeView.AddItem(second);
+        harness.TreeView.SelectionBackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(Color.Orange));
+        harness.TreeView.SelectionForeground = Color.Yellow;
+        harness.Show();
+        harness.TreeView.SelectItem(first);
+        Assert.Equal(Color.Yellow, HeaderForeground(first));
+
+        harness.TreeView.SelectionBackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(Color.Purple));
+        harness.TreeView.SelectionForeground = Color.Lime;
+
+        Assert.Equal(Color.Purple, HeaderColor(first));
+        Assert.Equal(Color.Lime, HeaderForeground(first));
+        Assert.NotEqual(Color.Purple, HeaderColor(second));
+        Assert.NotEqual(Color.Lime, HeaderForeground(second));
+    }
+
+    private static Color? HeaderForeground(MGTreeViewItem item)
+    {
+        var container = (MGElement)typeof(MGTreeViewItem)
+            .GetProperty("HeaderContainer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(item)!;
+        return container.DefaultTextForeground?.NormalValue;
+    }
+
     private static Color? HeaderColor(MGTreeViewItem item)
     {
         var panel = (MGElement)typeof(MGTreeViewItem)

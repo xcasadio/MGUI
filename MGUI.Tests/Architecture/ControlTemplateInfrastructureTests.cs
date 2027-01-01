@@ -805,7 +805,6 @@ public class ControlTemplateInfrastructureTests
         string catalogSource = File.ReadAllText(Path.Combine(RepoRoot, "MGUI.Core", "UI", "Styling", "MGControlTemplateCatalog.cs"));
 
         Assert.Contains("_SelectionBackgroundBrush = value;", treeViewSource);
-        Assert.Contains("SelectedItem?.RefreshSelectionVisual();", treeViewSource);
         Assert.Contains("_SelectionForeground = value;", treeViewSource);
         Assert.Contains("public const int DefaultTreeViewIndentSize = 20;", catalogSource);
         Assert.Contains("public static MGElement CreateDefaultTreeViewItemHeaderContent", catalogSource);
