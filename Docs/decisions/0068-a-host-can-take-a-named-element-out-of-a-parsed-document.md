@@ -1,6 +1,6 @@
 # ADR-0068: A host can take a named element out of a parsed document
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2027-01-01
 - **Source**: this chantier: a host that builds its own rows from an element its document declares, without a list control; branch `feat/take-parsed-element` from `bcee0583`.
 
