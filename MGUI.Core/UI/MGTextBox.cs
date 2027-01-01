@@ -1515,7 +1515,11 @@ public class MGTextBox : MGElement, ITextEntryHost
 
         //  The layout that follows resizes the text block, and the caret does not follow a resize: it is moved here, with the text,
         //  or it keeps its old place and the same scroll is added again at every frame until the text leaves the box.
-        Caret.Position = Caret.Position.Value.Translate(new Point(_TextScrollOffsetX - offset, 0));
+        if (Caret.HasPosition)
+        {
+            Caret.Position = Caret.Position.Value.Translate(new Point(_TextScrollOffsetX - offset, 0));
+        }
+
         _TextScrollOffsetX = offset;
         LayoutChanged(this, true);
     }
@@ -1835,9 +1839,10 @@ public class MGTextBox : MGElement, ITextEntryHost
     public override void UpdateSelf(ElementUpdateArgs UA)
     {
         base.UpdateSelf(UA);
-        if (TextRenderInfo.ConsumeCaretStale() && Caret.HasPosition)
+        if (TextRenderInfo.ConsumeCaretStale())
         {
             Caret.PlaceAgain();
+            //  Without a caret too: a read-only box keeps its scroll, and the code can set a shorter text in it.
             LimitTextScroll();
         }
 
