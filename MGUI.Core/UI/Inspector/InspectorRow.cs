@@ -9,10 +9,12 @@ using MonoGame.Extended;
 namespace MGUI.Core.UI.Inspector;
 
 /// <summary>The elements of one node of an <see cref="MGInspector"/>. Category and group rows are a clickable header; property and
-/// custom rows are [indent, arrow, label | splitter | value | reset]; heading rows are a bold line.</summary>
+/// custom rows are [indent, arrow, label | splitter | value | reset], or [indent, arrow, label | splitter] above [value | reset]
+/// on two levels; heading rows are a bold line.</summary>
 internal sealed class InspectorRow
 {
     private const int RowMinHeight = 22;
+    private const char Ellipsis = '\u2026';
     private static readonly UIInvalidationKind LayoutInvalidation = UIInvalidationKind.Measure | UIInvalidationKind.Arrange;
 
     private readonly MGInspector _Owner;
@@ -23,6 +25,10 @@ internal sealed class InspectorRow
     private readonly MGTextBlock _Label;
     private readonly MGButton _ResetButton;
     private readonly bool _IsHeader;
+    private readonly MGDockPanel _Layout;
+    private readonly bool _HasLabel;
+    private readonly MGToolTip _DescriptionToolTip;
+    private MGToolTip _FullNameToolTip;
 
     private bool _IsEnabled = true;
     private bool _CanReset;
@@ -85,8 +91,11 @@ internal sealed class InspectorRow
 
         if (!string.IsNullOrEmpty(node.ToolTip))
         {
-            _Label.ToolTip = CreateToolTip(window, _Label, node.ToolTip);
+            _DescriptionToolTip = CreateToolTip(window, _Label, node.ToolTip);
+            _Label.ToolTip = _DescriptionToolTip;
         }
+
+        _HasLabel = node.Kind != InspectorNodeKind.CustomRow || !node.CustomElementSpansRow;
 
         MGDockPanel labelArea = new(window, true)
         {
@@ -198,14 +207,20 @@ internal sealed class InspectorRow
                     }
                 }
 
+                //  The splitter ends the name line, so a row on two levels keeps it at the column too.
+                using (labelArea.AllowChangingContentTemporarily())
+                {
+                    labelArea.TryAddChild(Splitter, Dock.Left);
+                }
+
                 layout.TryAddChild(_LabelArea, Dock.Left);
-                layout.TryAddChild(Splitter, Dock.Left);
                 layout.TryAddChild(_ResetSlot, Dock.Right);
                 layout.TryAddChild(ValueHost, Dock.Left);
             }
         }
 
         layout.CanChangeContent = false;
+        _Layout = layout;
 
         if (node.Kind == InspectorNodeKind.Property)
         {
@@ -281,23 +296,147 @@ internal sealed class InspectorRow
         }
     }
 
-    public void ApplyLabelColumnWidth(int labelColumnWidth, int indentWidth)
+    /// <summary>True while the name is above the value instead of left of it (ADR-0074).</summary>
+    public bool IsStacked { get; private set; }
+
+    /// <summary>Applies the label column and the indent of the inspector, and the shape its width allows. With
+    /// <paramref name="allowShapeChange"/> false the row keeps its shape, as while a splitter is dragged.</summary>
+    public void ApplyColumns(bool allowShapeChange)
     {
-        var indent = Math.Max(0, Node.Depth - (Node.Kind == InspectorNodeKind.Category ? 0 : 1)) * indentWidth;
-        if (Node.Kind == InspectorNodeKind.Category)
+        var indent = Node.Kind == InspectorNodeKind.Category ? 0 : Math.Max(0, Node.Depth - 1) * _Owner.IndentWidth;
+        var labelColumnWidth = _Owner.EffectiveLabelColumnWidth;
+        if (allowShapeChange)
         {
-            indent = 0;
+            IsStacked = NeedsTwoLevels(labelColumnWidth);
         }
 
         _LabelArea.SetMargin(new Thickness(indent, 0, 0, 0), UIValueResolutionSource.LocalValue(LayoutInvalidation));
+        FitLabel();
+        var valueIndent = IsStacked ? indent + MGInspector.ArrowSlotWidth : 0;
         if (Splitter != null)
         {
-            _LabelArea.PreferredWidth = Math.Max(0, labelColumnWidth - indent);
+            _Layout.SetDock(_LabelArea, IsStacked ? Dock.Top : Dock.Left);
+            _LabelArea.HorizontalAlignment = IsStacked ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+            _LabelArea.PreferredWidth = IsStacked ? null : Math.Max(0, labelColumnWidth - indent) + MGInspector.SplitterWidth;
+            Splitter.IsLineShownAtRest = !IsStacked;
+            ValueHost.SetMargin(new Thickness(valueIndent, 0, 0, 0), UIValueResolutionSource.LocalValue(LayoutInvalidation));
         }
 
-        // The error line starts where the value column starts: after the label column and the splitter.
-        _ErrorText?.SetMargin(new Thickness(labelColumnWidth + MGInspector.SplitterWidth, 0, MGInspector.ResetColumnWidth, 2),
+        // The error line starts where the value starts.
+        _ErrorText?.SetMargin(new Thickness(IsStacked ? valueIndent : labelColumnWidth + MGInspector.SplitterWidth, 0, MGInspector.ResetColumnWidth, 2),
             UIValueResolutionSource.LocalValue(LayoutInvalidation));
+    }
+
+    /// <summary>Cuts a name that does not fit with an ellipsis, and then shows the whole name in the tooltip (ADR-0074).
+    /// Allocates only when the text shown changes.</summary>
+    private void FitLabel()
+    {
+        if (!_HasLabel)
+        {
+            return;
+        }
+
+        var name = Node.DisplayName;
+        var available = LabelWidthAvailable();
+        if (available < 0 || _Label.MeasureText(name, _Label.IsBold, false).X <= available)
+        {
+            _Label.Text = name;
+            _Label.ToolTip = _DescriptionToolTip;
+            PlaceSplitter(available);
+            return;
+        }
+
+        // The longest start of the name that leaves room for the ellipsis.
+        Span<char> text = name.Length < 256 ? stackalloc char[name.Length + 1] : new char[name.Length + 1];
+        var low = 0;
+        var high = name.Length - 1;
+        while (low < high)
+        {
+            var middle = (low + high + 1) / 2;
+            if (_Label.MeasureText(CutName(name, middle, text), _Label.IsBold, false).X <= available)
+            {
+                low = middle;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        var shown = CutName(name, low, text);
+        if (!shown.SequenceEqual(_Label.Text))
+        {
+            _Label.Text = new string(shown);
+        }
+
+        _FullNameToolTip ??= CreateToolTip(_Owner.SelfOrParentWindow, _Label,
+            string.IsNullOrEmpty(Node.ToolTip) ? name : string.Concat(name, "\n", Node.ToolTip));
+        _Label.ToolTip = _FullNameToolTip;
+        PlaceSplitter(available);
+    }
+
+    /// <summary>The splitter follows the name: its width puts the splitter at the label column, or after a longer name of a row on two
+    /// levels.</summary>
+    private void PlaceSplitter(int available)
+    {
+        if (Splitter == null)
+        {
+            return;
+        }
+
+        var width = Math.Max(0, _Owner.EffectiveLabelColumnWidth - _LabelArea.Margin.Left - MGInspector.ArrowSlotWidth);
+        if (IsStacked && available >= 0)
+        {
+            var nameWidth = (int)Math.Ceiling(_Label.MeasureText(_Label.Text, _Label.IsBold, false).X);
+            width = Math.Min(Math.Max(width, nameWidth), available);
+        }
+
+        // A minimum, not a preferred width: a theme may size a text block from its content, which ignores the preferred one.
+        _Label.MinWidth = width;
+    }
+
+    private static ReadOnlySpan<char> CutName(string name, int length, Span<char> buffer)
+    {
+        if (length > 0 && char.IsHighSurrogate(name[length - 1]))
+        {
+            length--;
+        }
+
+        var start = name.AsSpan(0, length).TrimEnd();
+        start.CopyTo(buffer);
+        buffer[start.Length] = Ellipsis;
+        return buffer[..(start.Length + 1)];
+    }
+
+    /// <summary>The width left to the name, or -1 while it is not known.</summary>
+    private int LabelWidthAvailable()
+    {
+        var indent = _LabelArea.Margin.Left;
+        if (Splitter != null && !IsStacked)
+        {
+            return Math.Max(0, _Owner.EffectiveLabelColumnWidth - indent - MGInspector.ArrowSlotWidth);
+        }
+
+        var width = _Owner.LayoutBounds.Width;
+        return width <= 0 ? -1
+            : Math.Max(0, width - _Owner.HorizontalPadding - MGScrollViewer.VSBWidth - Root.BorderThickness.Width - indent
+                - MGInspector.ArrowSlotWidth - (Splitter == null ? 0 : MGInspector.SplitterWidth));
+    }
+
+    /// <summary>Whether the value column left of the reset button is too narrow for the editor. It depends on widths only, and counts the
+    /// vertical scroll bar whether it is shown or not, so the height of the rows cannot flip the decision back (ADR-0074).</summary>
+    private bool NeedsTwoLevels(int labelColumnWidth)
+    {
+        var width = _Owner.LayoutBounds.Width;
+        if (width <= 0 || Editor is not IInspectorStackableValueEditor editor)
+        {
+            return false;
+        }
+
+        var valueWidth = width - _Owner.HorizontalPadding - MGScrollViewer.VSBWidth - labelColumnWidth - MGInspector.SplitterWidth
+            - MGInspector.ResetColumnWidth - Root.BorderThickness.Width - ValueHost.BorderThickness.Width - ValueHost.HorizontalPadding
+            - _ResetSlot.BorderThickness.Width;
+        return valueWidth < editor.MinimumValueWidth;
     }
 
     public void ApplyTheme(MGThemePropertyGridSettings settings)
@@ -357,7 +496,9 @@ internal sealed class InspectorRow
         if (force || isEnabled != _IsEnabled)
         {
             _IsEnabled = isEnabled;
-            _LabelArea.IsEnabled = isEnabled;
+            //  Not the whole name line: the column is still dragged from the splitter of a disabled row.
+            _ArrowSlot.IsEnabled = isEnabled;
+            _Label.IsEnabled = isEnabled;
             ValueHost.IsEnabled = isEnabled;
         }
 
@@ -373,6 +514,7 @@ internal sealed class InspectorRow
         {
             _IsOverridden = isOverridden;
             _Label.IsBold = isOverridden;
+            FitLabel();
         }
 
         var errorMessage = property.ErrorMessage;
@@ -529,6 +671,7 @@ internal sealed class InspectorSplitterHandle : MGElement, IActiveMouseDragCaptu
                 _DragStartWidth = _Owner.EffectiveLabelColumnWidth;
                 _DragOffset = 0;
                 IsDragging = true;
+                _Owner.SetDraggedSplitter(this);
                 e.SetHandledBy(this, false);
             }
         };
@@ -545,14 +688,19 @@ internal sealed class InspectorSplitterHandle : MGElement, IActiveMouseDragCaptu
 
         MouseHandler.DragEnd += (_, e) =>
         {
-            if (e.IsLMB)
+            if (e.IsLMB && IsDragging)
             {
-                IsDragging = false;
+                _Owner.EndSplitterDrag();
             }
         };
     }
 
     public bool IsDragging { get; private set; }
+
+    /// <summary>False on a row on two levels: the line shows only while the splitter is hovered or dragged.</summary>
+    public bool IsLineShownAtRest { get; set; } = true;
+
+    internal void EndDrag() => IsDragging = false;
 
     bool IActiveMouseDragCapture.IsActiveMouseDragCapture => IsDragging;
 
@@ -568,9 +716,13 @@ internal sealed class InspectorSplitterHandle : MGElement, IActiveMouseDragCaptu
     public override void DrawSelf(ElementDrawArgs DA, Rectangle LayoutBounds)
     {
         var highlighted = IsDragging || IsHovered;
-        var lineWidth = highlighted ? 2 : 1;
-        Rectangle line = new(LayoutBounds.Center.X - lineWidth / 2, LayoutBounds.Top, lineWidth, LayoutBounds.Height);
-        DA.DT.FillRectangle(DA.Offset.ToVector2(), line, (highlighted ? Color.CornflowerBlue : LineColor) * DA.Opacity);
+        if (highlighted || IsLineShownAtRest)
+        {
+            var lineWidth = highlighted ? 2 : 1;
+            Rectangle line = new(LayoutBounds.Center.X - lineWidth / 2, LayoutBounds.Top, lineWidth, LayoutBounds.Height);
+            DA.DT.FillRectangle(DA.Offset.ToVector2(), line, (highlighted ? Color.CornflowerBlue : LineColor) * DA.Opacity);
+        }
+
         base.DrawSelf(DA, LayoutBounds);
     }
 }

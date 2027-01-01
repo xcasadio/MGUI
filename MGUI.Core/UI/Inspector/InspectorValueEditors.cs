@@ -684,9 +684,14 @@ public sealed class InspectorColorEditor<T> : InspectorValueEditor<T>
 
 /// <summary>One number field per axis with a colored mark (X red, Y green, Z blue, W grey), as in the Unreal and Unity transforms.
 /// A change of one axis commits the whole vector.</summary>
-public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>
+public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>, IInspectorStackableValueEditor
     where T : struct
 {
+    private const int AxisSpacing = 4;
+
+    /// <summary>The text each field must have room for before the name moves above the fields: five characters (ADR-0074).</summary>
+    private const string ReadableText = "-3.25";
+
     private static readonly XnaColor[] AxisColors =
     {
         new(200, 60, 60), new(90, 170, 60), new(70, 120, 220), new(140, 140, 140),
@@ -700,6 +705,7 @@ public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>
     private readonly InspectorTextField[] _Fields;
     private readonly float[] _ShownAxes;
     private readonly MGGrid _Grid;
+    private MGBorder _FirstMark;
     private bool _HasShownAxes;
 
     public InspectorVectorEditor(MGWindow window, int count, Func<T, int, float> getAxis, Func<T, int, float, T> withAxis)
@@ -720,7 +726,7 @@ public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
-            ColumnSpacing = 4,
+            ColumnSpacing = AxisSpacing,
         };
         _Grid.AddRow(GridLength.Auto);
         for (var axis = 0; axis < count; axis++)
@@ -744,6 +750,20 @@ public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>
             }
 
             _Grid.TryAddChild(0, axis, mark);
+            _FirstMark ??= mark;
+        }
+    }
+
+    int IInspectorStackableValueEditor.MinimumValueWidth
+    {
+        get
+        {
+            var textBox = _Fields[0].TextBox;
+            var text = textBox.TextBlockComponent.Element;
+            var chrome = _FirstMark.BorderThickness.Width + _FirstMark.HorizontalPadding + textBox.HorizontalMarginAndPadding
+                + textBox.BorderThickness.Width + text.HorizontalMarginAndPadding;
+            var axisWidth = chrome + (int)Math.Ceiling(text.MeasureText(ReadableText, false, false).X);
+            return _Count * axisWidth + (_Count - 1) * AxisSpacing;
         }
     }
 

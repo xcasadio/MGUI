@@ -40,6 +40,14 @@ internal interface IInspectorInputErrorSource
     Action InputErrorChanged { set; }
 }
 
+/// <summary>An editor whose row puts the name above the value when the value column is narrower than <see cref="MinimumValueWidth"/>
+/// (ADR-0074).</summary>
+internal interface IInspectorStackableValueEditor
+{
+    /// <summary>The narrowest value column that shows every field of the editor, in pixels. Read when a width changes, never per frame.</summary>
+    int MinimumValueWidth { get; }
+}
+
 /// <summary>An editor that may have a popup open in the window when the inspector drops it.</summary>
 internal interface IInspectorPopupOwner
 {

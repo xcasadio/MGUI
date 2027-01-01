@@ -86,3 +86,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0071 | Clip rectangles are in the space of the view | Accepted | 2027-01-01 |
 | ADR-0072 | A nested drop target keeps the drop | Accepted | 2027-01-01 |
 | ADR-0073 | A host can use the renderer only to draw | Accepted | 2027-01-01 |
+| ADR-0074 | An Inspector vector row takes two levels when narrow | Accepted | 2027-01-01 |

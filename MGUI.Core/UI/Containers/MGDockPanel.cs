@@ -141,6 +141,28 @@ public class MGDockPanel : MGMultiContentHost
         throw new ArgumentException("The element is not a child of this panel.", nameof(Item));
     }
 
+    /// <summary>Docks <paramref name="Item"/>, a child of this panel, on another side. The child is not removed, so it keeps the keyboard focus
+    /// and its place in the navigation order.</summary>
+    internal void SetDock(MGElement Item, Dock Dock)
+    {
+        for (var i = 0; i < DockedChildren.Count; i++)
+        {
+            if (DockedChildren[i].Item == Item)
+            {
+                if (DockedChildren[i].Position != Dock)
+                {
+                    DockedChildren[i] = new(Item, Dock);
+                    InvalidateChildMeasurementCache();
+                    LayoutChanged(this, true);
+                }
+
+                return;
+            }
+        }
+
+        throw new ArgumentException("The element is not a child of this panel.", nameof(Item));
+    }
+
     public bool TryRemoveChild(MGElement Item)
     {
         if (!CanChangeContent)
