@@ -533,6 +533,8 @@ public class FocusMarkTests
     [InlineData(Choice.Mouse, true)]
     [InlineData(Choice.Keyboard, false)]
     [InlineData(Choice.Keyboard, true)]
+    [InlineData(Choice.Gamepad, false)]
+    [InlineData(Choice.Gamepad, true)]
     public void AMenuThatCloses_GivesTheFocusBackToTheButtonThatHadIt(Choice choice, bool isInASubmenu)
     {
         FocusFirst();
@@ -546,9 +548,35 @@ public class FocusMarkTests
         Assert.Equal(1, runs);
         AssertOnlyMarked(_first);
 
-        PressConfirm(isGamepad: false);
+        PressConfirm(choice == Choice.Gamepad);
         Assert.Equal(1, runs);
         Assert.Equal(1, clicks());
+    }
+
+    /// <summary>The button that chose the row stays down: neither the row nor the button under the menu answers its repeats.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHeldConfirmThatChoosesARow_RunsItOnce(bool hadFocus)
+    {
+        if (hadFocus)
+        {
+            FocusFirst();
+        }
+
+        var clicks = CountClicks(_first);
+        var runs = 0;
+        MGContextMenu menu = new(_window, "");
+        menu.AddButton("Item", _ => runs++);
+        OpenMenu(menu, new Point(300, 300));
+        PressDownOnTheGamepad();
+        Assert.Same(menu.Items[0], _desktop.FocusedKeyboardHandler);
+
+        HoldOnTheGamepad(HoldingA);
+
+        Assert.Equal(1, runs);
+        Assert.Equal(0, clicks());
+        AssertOnlyMarked(_first);
     }
 
     [Fact]
