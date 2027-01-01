@@ -121,7 +121,12 @@ public class DerivedDrawSettingsCacheTests
         DerivedDrawSettingsCache cache = new();
         DrawSettings[] sources = { new(Matrix.Identity), new(Matrix.Identity) };
         object effect = new();
-        cache.WithEffect(cache.WithTransform(cache.WithTransform(sources[0], Moved), Scaled), effect);
+        //  Both sources: only the second one is compared by value with the entries of the first, and the first comparison of a
+        //  process creates the equality comparers of the fields.
+        foreach (DrawSettings source in sources)
+        {
+            cache.WithEffect(cache.WithTransform(cache.WithTransform(source, Moved), Scaled), effect);
+        }
 
         long before = AllocationWindow.Start();
         for (int i = 0; i < 1000; i++)
