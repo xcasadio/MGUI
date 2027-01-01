@@ -381,7 +381,9 @@ public class MGTextCaret
             }
         }
 
-        Position = Previous with { LineIndex = CharInfo.Line.LineIndex, Bounds = GetBounds(CharInfo, !IsAfter) };
+        //  The parsed index does not count the line breaks, and the arrows start from it: it is taken again with the place.
+        var IndexInParsedText = IsAfter ? CharInfo.IndexInParsedText + 1 : CharInfo.IndexInParsedText;
+        Position = Previous with { LineIndex = CharInfo.Line.LineIndex, IndexInParsedText = IndexInParsedText, Bounds = GetBounds(CharInfo, !IsAfter) };
     }
 
     /// <summary>Where the caret is drawn, on the given side of the given character.</summary>
