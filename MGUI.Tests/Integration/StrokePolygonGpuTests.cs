@@ -338,7 +338,6 @@ public class StrokePolygonGpuTests
         });
     }
 
-    /// <summary>An enumeration that is not a list keeps its copy (<c>ToList()</c> in the explicit <see cref="IUIDrawContext"/> member): rare, and the pixels are those of the array.</summary>
     /// <summary>The winding the caller gives is the one the lines inside the vertices are drawn with, not one computed from the vertices.</summary>
     [GpuFact]
     public void StrokeAndFillPolygon_DrawsItsContourWithTheWindingItReceives()
@@ -367,6 +366,7 @@ public class StrokePolygonGpuTests
         });
     }
 
+    /// <summary>An enumeration that is not a list keeps its copy (<c>ToList()</c> in the explicit <see cref="IUIDrawContext"/> member): rare, and the pixels are those of the array.</summary>
     [GpuFact]
     public void StrokeAndFillPolygon_FromAnEnumeration_DrawsThePixelsOfTheArray()
     {
