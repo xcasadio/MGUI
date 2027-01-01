@@ -489,8 +489,8 @@ public class MainRendererDrawTransactionGpuTests
                 DrawTransaction second = (DrawTransaction)harness.Renderer.BeginDrawTransaction(initial, true);
                 Assert.Same(first, second);
                 Assert.Same(initial, second.CurrentSettings);
-                //  A new transaction has no previous settings.
-                Assert.Null(second.PreviousSettings);
+                //  The previous settings of a new transaction are the default ones, and a re-armed one is given the same object again.
+                Assert.Equal(DrawSettings.Default, second.PreviousSettings);
                 Assert.Equal(0, second.ClipDiagnostics.ScissorClipCount);
                 second.Dispose();
 
@@ -882,7 +882,7 @@ public class MainRendererDrawTransactionGpuTests
                 staleTarget.Dispose();
 
                 Assert.Same(initial, second.CurrentSettings);
-                Assert.Null(second.PreviousSettings);
+                Assert.Equal(DrawSettings.Default, second.PreviousSettings);
                 Assert.Equal(scissor, device.ScissorRectangle);
                 Assert.Same(target, device.GetRenderTargets()[0].RenderTarget);
                 Assert.False(staleClip.IsActive);

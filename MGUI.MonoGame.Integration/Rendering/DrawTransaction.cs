@@ -94,6 +94,8 @@ namespace MGUI.Shared.Rendering
 
         public DrawSettings CurrentSettings { get; private set; }
         public DrawSettings PreviousSettings { get; private set; }
+        //  Kept: DrawSettings.Default builds a new object at each read, and a re-arm hands this one out at every frame.
+        private readonly DrawSettings _DefaultPreviousSettings = DrawSettings.Default;
         public ClipDiagnosticsSnapshot ClipDiagnostics => ClipManager.GetDiagnostics();
 
         /// <param name="Settings">See also: <see cref="DrawSettings.Default"/></param>
@@ -106,6 +108,7 @@ namespace MGUI.Shared.Rendering
             CaptureDeviceState();
             PrimitiveDrawing = new PrimitiveDrawing(PrimitiveBatch);
             CurrentSettings = Settings ?? throw new ArgumentNullException(nameof(Settings));
+            PreviousSettings = _DefaultPreviousSettings;
             ClipManager = new(this);
             _ClipSlots = new ClipSlots(this);
 
@@ -132,7 +135,7 @@ namespace MGUI.Shared.Rendering
             PrimitiveProjectionMatrix = CreatePrimitiveProjectionMatrix();
             CurrentContext = DrawContext.None;
             CurrentSettings = Settings;
-            PreviousSettings = null;
+            PreviousSettings = _DefaultPreviousSettings;
             _TemporarySettings.ReleaseAll();
             _TemporaryTargets.ReleaseAll();
             _ClipSlots.ReleaseAll();
