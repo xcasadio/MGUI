@@ -158,7 +158,7 @@ namespace MGUI.Samples.Dialogs
         {
             MGResources Resources = Desktop.Resources;
 
-            IUIImageResource AngryMeteor = Resources.Textures["AngryMeteor"].Image;
+            IUIImageResource Sheet = Resources.Textures[SampleIcons.SheetName].Image;
 
             int TextureTopMargin = 6;
             int TextureSpacing = 1;
@@ -175,7 +175,7 @@ namespace MGUI.Samples.Dialogs
             foreach (var (Name, Row, Column) in Icons)
             {
                 Rectangle SourceRect = new(Column * (TextureIconSize + TextureSpacing), TextureTopMargin + Row * (TextureIconSize + TextureSpacing), TextureIconSize, TextureIconSize);
-                Resources.AddTexture(Name, new MGTextureData(AngryMeteor, SourceRect));
+                Resources.AddTexture(Name, new MGTextureData(Sheet, SourceRect));
             }
 
             TextureSpacing = 1;
@@ -197,7 +197,7 @@ namespace MGUI.Samples.Dialogs
             foreach (var (Name, Row, Column) in Icons)
             {
                 Rectangle SourceRect = new(Column * (TextureIconSize + TextureSpacing), TextureTopMargin + Row * (TextureIconSize + TextureSpacing), TextureIconSize, TextureIconSize);
-                Resources.AddTexture(Name, new MGTextureData(AngryMeteor, SourceRect));
+                Resources.AddTexture(Name, new MGTextureData(Sheet, SourceRect));
             }
         }
 

@@ -4,7 +4,7 @@ namespace MGUI.Core.UI.Brushes.FillBrushes;
 
 /// <summary>A regular grid of equally-sized cells inside a texture region (ADR-0011, decision C4), used by <see cref="MGTextureFillBrush.FrameGrid"/>
 /// to pick one cell of a sprite sheet as the effective source rectangle for a given <see cref="MGTextureFillBrush.FrameIndex"/>.<para/>
-/// Frames are numbered left-to-right, then top-to-bottom (row-major), starting at 0. Example, the AngryMeteor sample sheet's four green arrow
+/// Frames are numbered left-to-right, then top-to-bottom (row-major), starting at 0. Example, the samples' icon sheet's four green arrow
 /// icons: cells of 16 px, spacing 1 px, top margin 6 px, left margin 0 - <c>new MGSpriteSheetGrid(2, 2, new Point(16, 16), new Point(1, 1), new Point(0, 6))</c>
 /// numbers them 0 (right arrow, row 0 column 0), 1 (down arrow, row 0 column 1), 2 (left arrow, row 1 column 0), 3 (up arrow, row 1 column 1).</summary>
 /// <param name="Columns">The number of cells per row. Must be at least 1.</param>

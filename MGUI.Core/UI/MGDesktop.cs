@@ -1619,72 +1619,9 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
 
     public void LoadDefaultResources()
     {
-        #region Sample Icons
         var CheckMark_64x64 = Resources.AssetProvider.LoadImage(Path.Combine("Icons", "CheckMark_64x64"));
         Resources.AddTexture("CheckMark_64x64", new(CheckMark_64x64));
 
-        var AngryMeteor_MilitaryIconsSet = Resources.AssetProvider.LoadImage(Path.Combine("Icons", "AngryMeteor_MilitaryIconsSet"));
-        Resources.AddTexture("AngryMeteor", new(AngryMeteor_MilitaryIconsSet));
-
-        var TextureTopMargin = 6;
-        var TextureSpacing = 1;
-        var TextureIconSize = 16;
-        List<(string Name, int Row, int Column)> Icons = new()
-        {
-            ("ArrowRightGreen", 0, 0),
-            ("ArrowDownGreen", 0, 1),
-            ("ArrowLeftGreen", 1, 0),
-            ("ArrowUpGreen", 1, 1),
-
-            ("GoldBullion", 1, 4),
-            ("SilverBullion", 1, 5),
-            ("BronzeBullion", 1, 6),
-
-            ("SkullOpen", 1, 7),
-            ("SkullClosed", 1, 8),
-            ("SkullAndCrossbones", 4, 3),
-
-            ("Wrench", 1, 10),
-            ("Gear", 8, 3),
-
-            ("Backpack", 1, 11),
-
-            ("Diamond", 2, 9),
-            ("Emerald", 2, 10),
-            ("Ruby", 2, 11),
-
-            ("GoldMedal", 2, 4),
-            ("SilverMedal", 2, 5),
-            ("BronzeMedal", 2, 6),
-
-            ("Delete", 5, 3),
-            ("CheckMarkGreen", 5, 4),
-
-            ("Computer", 4, 10),
-            ("Save", 4, 11),
-
-            ("SteelFloor", 2, 2)
-        };
-        foreach (var (Name, Row, Column) in Icons)
-        {
-            Rectangle SourceRect = new(Column * (TextureIconSize + TextureSpacing), TextureTopMargin + Row * (TextureIconSize + TextureSpacing), TextureIconSize, TextureIconSize);
-            MGTextureData TextureData = new(AngryMeteor_MilitaryIconsSet, SourceRect);
-            Resources.AddTexture(Name, TextureData);
-        }
-
-        TextureTopMargin = 166;
-        TextureIconSize = 12;
-        Icons = new List<(string Name, int Row, int Column)>()
-        {
-            ("CheckMarkGreen_12x12", 1, 2)
-        };
-        foreach (var (Name, Row, Column) in Icons)
-        {
-            Rectangle SourceRect = new(Column * (TextureIconSize + TextureSpacing), TextureTopMargin + Row * (TextureIconSize + TextureSpacing), TextureIconSize, TextureIconSize);
-            MGTextureData TextureData = new(AngryMeteor_MilitaryIconsSet, SourceRect);
-            Resources.AddTexture(Name, TextureData);
-        }
-        #endregion Sample Icons
 
         #region Docking Icons
         string[] DockIconEntries = {
