@@ -21,6 +21,7 @@ namespace MGUI.Shared.Rendering
     {
         /// <summary>MonoGame-specific compatibility surface. Core UI code should continue to use <see cref="IUIDesktopRuntime"/>.</summary>
         public IRenderHost Host { get; }
+        /// <summary>Where the input of the UI is read from, or null for a renderer that only draws (<see cref="CreateForDrawingOnly"/>).</summary>
         public IRawInputSource RawInputSource { get; }
         public IUISurface Surface { get; }
         private List<IUIView> MutableViews { get; } = new();
@@ -75,6 +76,7 @@ namespace MGUI.Shared.Rendering
         public event EventHandler<EventArgs<ITextMeasurementEngine>> TextEngineChanged;
         public event EventHandler<EventArgs> EndUpdate;
 
+        /// <summary>The input of the UI, or null for a renderer that only draws (<see cref="CreateForDrawingOnly"/>).</summary>
         public InputTracker Input { get; }
         public UpdateBaseArgs UpdateArgs { get; private set; }
 
@@ -200,9 +202,25 @@ namespace MGUI.Shared.Rendering
         /// <param name="Host">Consider using an instance of <see cref="GameRenderHost{TObservableGame}"/> to quickly create an implementation of <see cref="IRenderHost"/></param>
         /// <param name="RawInputSource">Optional explicit raw-input provider. If null, <paramref name="Host"/> must implement <see cref="IRawInputSource"/>.</param>
         public MainRenderer(IRenderHost Host, IRawInputSource RawInputSource = null, IUISurface Surface = null, IUIAssetProvider AssetProvider = null)
+            : this(Host, ResolveInputSource(Host, RawInputSource), true, Surface, AssetProvider)
+        {
+        }
+
+        /// <summary>Creates a renderer for a host that is itself the <see cref="IUIDesktopRuntime"/> of its desktops and keeps its own input: the
+        /// renderer gives the draw transaction and the drawing resources, subscribes to no event of <paramref name="Host"/> and reads no input,
+        /// so that none is read twice (ADR-0073).<para/>
+        /// Its <see cref="Input"/> and <see cref="RawInputSource"/> are null, its <see cref="UpdateArgs"/> stays at its default and it never raises <see cref="EndUpdate"/>:
+        /// it cannot be the runtime of a desktop. Its host assigns it the <see cref="TextEngine"/> it measures its own text with.</summary>
+        public static MainRenderer CreateForDrawingOnly(IRenderHost Host, IUISurface Surface = null, IUIAssetProvider AssetProvider = null)
+        {
+            ArgumentNullException.ThrowIfNull(Host);
+            return new MainRenderer(Host, null, false, Surface, AssetProvider);
+        }
+
+        private MainRenderer(IRenderHost Host, IRawInputSource RawInputSource, bool ReadsInput, IUISurface Surface, IUIAssetProvider AssetProvider)
         {
             this.Host = Host;
-            this.RawInputSource = ResolveInputSource(Host, RawInputSource);
+            this.RawInputSource = RawInputSource;
             this.Surface = Surface ?? new BackBufferSurface(Host);
             SpriteBatch = new(GraphicsDevice);
             PrimitiveBatch = new(GraphicsDevice, 1024);
@@ -211,9 +229,14 @@ namespace MGUI.Shared.Rendering
             FontManager = new(Content, "Sans");
             this.AssetProvider = AssetProvider ?? new RendererAssetProvider(Content, FontManager);
             TextEngine = new SpriteFontTextEngine(FontManager);
-            Input = new();
-
             ScrollMarker = Content.Load<Texture2D>(Path.Combine("Icons", "ScrollMarker"));
+
+            if (!ReadsInput)
+            {
+                return;
+            }
+
+            Input = new();
 
             Host.PreviewUpdate += (sender, e) =>
             {

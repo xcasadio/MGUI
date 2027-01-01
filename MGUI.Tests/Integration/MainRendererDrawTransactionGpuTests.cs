@@ -258,6 +258,43 @@ public class MainRendererDrawTransactionGpuTests
         }
     }
 
+    /// <summary>A renderer that only draws takes nothing from the update events of its host and reads no input (ADR-0073).</summary>
+    [GpuFact]
+    public void ARendererThatOnlyDraws_ReadsNoInput_AndDrawsWithItsTransaction()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
+            try
+            {
+                TestRenderHost host = new(GpuDeviceHost.Instance.Game);
+                MainRenderer renderer = MainRenderer.CreateForDrawingOnly(host);
+                int ended = 0;
+                renderer.EndUpdate += (_, _) => ended++;
+                host.RaiseFrameStart(default, TimeSpan.FromMilliseconds(16));
+                host.RaiseFrameEnd();
+
+                Assert.Null(renderer.Input);
+                Assert.Null(renderer.RawInputSource);
+                Assert.Equal(default, renderer.UpdateArgs);
+                Assert.Equal(0, ended);
+
+                using RenderTarget2D target = CreateTarget(device);
+                string blank = HashOf(target, device);
+                using (IUIDrawTransaction transaction = renderer.BeginDrawTransaction(DrawSettings.Default, false))
+                {
+                    transaction.FillRectangle(Vector2.Zero, new MonoGame.Extended.RectangleF(10, 10, 20, 20), Color.Red);
+                }
+
+                Assert.NotEqual(blank, HashOf(target, device));
+            }
+            finally
+            {
+                device.SetRenderTarget(null);
+            }
+        });
+    }
+
     [GpuFact]
     public void AGradientDrawnAgain_AllocatesNothing()
     {
