@@ -312,7 +312,7 @@ public class UIFocusNavigationService
             return false;
         }
 
-        if (IsRepeatOfAPressThatGaveTheFocus(PressedActionsThatGaveTheFocus, action, action, isRepeat))
+        if (IsRepeatToIgnore(ActionPresses, action, action, isRepeat))
         {
             return TryConsumeRepeat();
         }
@@ -363,7 +363,7 @@ public class UIFocusNavigationService
                 continue;
             }
 
-            if (IsRepeatOfAPressThatGaveTheFocus(PressedButtonsThatGaveTheFocus, button, action, !Desktop.InputTracker.GamePad.WasPressed(button)))
+            if (IsRepeatToIgnore(ButtonPresses, button, action, !Desktop.InputTracker.GamePad.WasPressed(button)))
             {
                 handledAny |= TryConsumeRepeat();
                 continue;
@@ -415,29 +415,28 @@ public class UIFocusNavigationService
         => action is UINavigationAction.MoveNext or UINavigationAction.MovePrevious or UINavigationAction.MoveUp or UINavigationAction.MoveDown
             or UINavigationAction.MoveLeft or UINavigationAction.MoveRight or UINavigationAction.Submit;
 
-    /// <summary>The gamepad buttons, and the actions an application sends, whose last press found nothing focused.</summary>
-    private readonly HashSet<GamePadButton> PressedButtonsThatGaveTheFocus = new();
-    private readonly HashSet<UINavigationAction> PressedActionsThatGaveTheFocus = new();
+    /// <summary>What the interface was when a press began. It holds ids, not elements: a closed window is not kept alive.</summary>
+    private readonly record struct PressOrigin(string RootId, string FocusedId, bool GaveTheFocus);
 
-    /// <summary>True for the repeats of a move or a confirm whose press found nothing focused: a button held a little long neither runs nor leaves the
-    /// element that press marked, until it is pressed again (ADR-0062). A press is only remembered here.</summary>
-    private bool IsRepeatOfAPressThatGaveTheFocus<T>(HashSet<T> presses, T press, UINavigationAction action, bool isRepeat)
+    /// <summary>The last press of each gamepad button, and of each action an application sends.</summary>
+    private readonly Dictionary<GamePadButton, PressOrigin> ButtonPresses = new();
+    private readonly Dictionary<UINavigationAction, PressOrigin> ActionPresses = new();
+
+    /// <summary>True for the repeats of a held press that must do nothing until it is pressed again. A press is only remembered here.<para/>
+    /// A move or a confirm whose press found nothing focused neither leaves nor runs the element it marked (ADR-0062). A press belongs to the
+    /// window, or the menu, where it began: its repeats do nothing on another one. Those of a confirm belong to the element it ran (ADR-0064).</summary>
+    private bool IsRepeatToIgnore<T>(Dictionary<T, PressOrigin> presses, T press, UINavigationAction action, bool isRepeat)
     {
-        if (isRepeat)
+        var focused = Desktop.FocusedKeyboardHandler;
+        var rootId = GetNavigationRoot()?.UniqueId;
+        if (!isRepeat)
         {
-            return presses.Contains(press);
+            presses[press] = new(rootId, focused?.UniqueId, IsMoveOrConfirm(action) && (focused == null || focused == AutoFocusedElement));
+            return false;
         }
 
-        if (IsMoveOrConfirm(action) && (Desktop.FocusedKeyboardHandler == null || Desktop.FocusedKeyboardHandler == AutoFocusedElement))
-        {
-            presses.Add(press);
-        }
-        else
-        {
-            presses.Remove(press);
-        }
-
-        return false;
+        return presses.TryGetValue(press, out var origin)
+               && (origin.GaveTheFocus || origin.RootId != rootId || (action == UINavigationAction.Submit && origin.FocusedId != focused?.UniqueId));
     }
 
     /// <summary>A repeat that does nothing is still for the interface, once an element has the focus.</summary>

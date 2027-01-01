@@ -76,3 +76,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0061 | A block of text keeps its width and is never broken | Proposed | 2026-12-29 |
 | ADR-0062 | A focused button or drop-down list shows it, and a screen can choose how | Proposed | 2026-12-31 |
 | ADR-0063 | A laid out stack child that only slides is shifted instead of arranged again | Accepted | 2026-12-31 |
+| ADR-0064 | A press belongs to the screen where it began | Proposed | 2027-01-01 |
