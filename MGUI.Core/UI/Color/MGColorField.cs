@@ -509,26 +509,8 @@ public class MGColorField : MGElement
     }
 
     private void DrawCheckerboard(ElementDrawArgs DA, Rectangle bounds)
-    {
-        var cellSize = Math.Max(1, CheckerboardCellSize);
-        for (var y = bounds.Top; y < bounds.Bottom; y += cellSize)
-        {
-            var height = Math.Min(cellSize, bounds.Bottom - y);
-            for (var x = bounds.Left; x < bounds.Right; x += cellSize)
-            {
-                var width = Math.Min(cellSize, bounds.Right - x);
-                var light = ((x - bounds.Left) / cellSize + (y - bounds.Top) / cellSize) % 2 == 0;
-                DA.DT.FillRectangle(DA.Offset.ToVector2(), new Rectangle(x, y, width, height), (light ? CheckerboardLightColor : CheckerboardDarkColor) * DA.Opacity);
-            }
-        }
-    }
+        => ColorControlDrawing.DrawCheckerboard(DA, bounds, CheckerboardCellSize, CheckerboardLightColor, CheckerboardDarkColor);
 
     private void DrawRectangleBorder(ElementDrawArgs DA, Rectangle bounds, Color color)
-    {
-        var actual = color * DA.Opacity;
-        DA.DT.FillRectangle(DA.Offset.ToVector2(), new Rectangle(bounds.X, bounds.Y, bounds.Width, 1), actual);
-        DA.DT.FillRectangle(DA.Offset.ToVector2(), new Rectangle(bounds.X, bounds.Bottom - 1, bounds.Width, 1), actual);
-        DA.DT.FillRectangle(DA.Offset.ToVector2(), new Rectangle(bounds.X, bounds.Y, 1, bounds.Height), actual);
-        DA.DT.FillRectangle(DA.Offset.ToVector2(), new Rectangle(bounds.Right - 1, bounds.Y, 1, bounds.Height), actual);
-    }
+        => ColorControlDrawing.DrawBorder(DA, bounds, 1, color);
 }

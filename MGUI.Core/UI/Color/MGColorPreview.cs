@@ -239,20 +239,7 @@ public class MGColorPreview : MGElement
     }
 
     private void DrawCheckerboard(ElementDrawArgs DA, Rectangle bounds)
-    {
-        var cellSize = Math.Max(1, CheckerboardCellSize);
-        for (var y = bounds.Top; y < bounds.Bottom; y += cellSize)
-        {
-            var height = Math.Min(cellSize, bounds.Bottom - y);
-            for (var x = bounds.Left; x < bounds.Right; x += cellSize)
-            {
-                var width = Math.Min(cellSize, bounds.Right - x);
-                var light = ((x - bounds.Left) / cellSize + (y - bounds.Top) / cellSize) % 2 == 0;
-                var color = (light ? CheckerboardLightColor : CheckerboardDarkColor) * DA.Opacity;
-                DA.DT.FillRectangle(DA.Offset.ToVector2(), new Rectangle(x, y, width, height), color);
-            }
-        }
-    }
+        => ColorControlDrawing.DrawCheckerboard(DA, bounds, CheckerboardCellSize, CheckerboardLightColor, CheckerboardDarkColor);
 
     private void DrawBorder(ElementDrawArgs DA, Rectangle bounds)
     {
