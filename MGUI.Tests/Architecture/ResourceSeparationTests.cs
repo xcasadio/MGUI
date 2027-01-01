@@ -7,7 +7,7 @@ public class ResourceSeparationTests
     [Fact]
     public void MGResources_ExposesDefinitionAndRuntimeViews()
     {
-        MGResources resources = new(new MGTheme("Arial"));
+        MGResources resources = new(new MGTheme("Sans"));
 
         Assert.NotNull(resources.Definitions);
         Assert.NotNull(resources.RuntimeCache);
@@ -16,7 +16,7 @@ public class ResourceSeparationTests
     [Fact]
     public void DefinitionView_ExposesNamedDefinitions()
     {
-        MGResources resources = new(new MGTheme("Arial"));
+        MGResources resources = new(new MGTheme("Sans"));
 
         Assert.Same(resources.Themes, resources.Definitions.Themes);
         Assert.Same(resources.Styles, resources.Definitions.Styles);
@@ -27,7 +27,7 @@ public class ResourceSeparationTests
     [Fact]
     public void RuntimeCacheView_ExposesTextureCache()
     {
-        MGResources resources = new(new MGTheme("Arial"));
+        MGResources resources = new(new MGTheme("Sans"));
 
         Assert.Same(resources.Textures, resources.RuntimeCache.Textures);
     }

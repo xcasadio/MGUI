@@ -8,7 +8,7 @@ public class ResourceScopeLookupTests
     [Fact]
     public void Child_Scope_Falls_Back_To_Parent_Static_Resources()
     {
-        MGResources desktop = new(new MGTheme("Arial"));
+        MGResources desktop = new(new MGTheme("Sans"));
         desktop.AddStaticResource("Accent", 42);
 
         MGResources window = new(desktop, UIResourceScope.Window);
@@ -20,7 +20,7 @@ public class ResourceScopeLookupTests
     [Fact]
     public void Child_Scope_Can_Override_Parent_Static_Resources()
     {
-        MGResources desktop = new(new MGTheme("Arial"));
+        MGResources desktop = new(new MGTheme("Sans"));
         desktop.AddStaticResource("Accent", 42);
 
         MGResources window = new(desktop, UIResourceScope.Window);
@@ -33,7 +33,7 @@ public class ResourceScopeLookupTests
     [Fact]
     public void Child_Scope_Inherits_Theme_And_Runtime_Cache_Metadata()
     {
-        MGResources desktop = new(new MGTheme("Arial"));
+        MGResources desktop = new(new MGTheme("Sans"));
         MGResources subtree = new(desktop, UIResourceScope.Subtree);
 
         Assert.Same(desktop.DefaultTheme, subtree.DefaultTheme);
@@ -44,7 +44,7 @@ public class ResourceScopeLookupTests
     [Fact]
     public void Child_Scope_Falls_Back_To_Parent_Element_Templates()
     {
-        MGResources desktop = new(new MGTheme("Arial"));
+        MGResources desktop = new(new MGTheme("Sans"));
         MGElementTemplate template = new("DummyTemplate", false, window => new MGSpacer(window, 1, 1));
         desktop.AddElementTemplate(template);
 

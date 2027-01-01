@@ -13,311 +13,314 @@
 
 #---------------------------------- Content ---------------------------------#
 
-#begin Fonts/Arial/10_Bold.spritefont
+#begin Fonts/Sans/10_Bold.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/10_Bold.spritefont
+/build:Fonts/Sans/10_Bold.spritefont
 
-#begin Fonts/Arial/10_Italic.spritefont
+#begin Fonts/Sans/10_Italic.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/10_Italic.spritefont
+/build:Fonts/Sans/10_Italic.spritefont
 
-#begin Fonts/Arial/10_Normal.spritefont
+#begin Fonts/Sans/10_Normal.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/10_Normal.spritefont
+/build:Fonts/Sans/10_Normal.spritefont
 
-#begin Fonts/Arial/11_Bold.spritefont
+#begin Fonts/Sans/11_Bold.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/11_Bold.spritefont
+/build:Fonts/Sans/11_Bold.spritefont
 
-#begin Fonts/Arial/11_Italic.spritefont
+#begin Fonts/Sans/11_Italic.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/11_Italic.spritefont
+/build:Fonts/Sans/11_Italic.spritefont
 
-#begin Fonts/Arial/11_Normal.spritefont
+#begin Fonts/Sans/11_Normal.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/11_Normal.spritefont
+/build:Fonts/Sans/11_Normal.spritefont
 
-#begin Fonts/Arial/12_Bold.spritefont
+#begin Fonts/Sans/12_Bold.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/12_Bold.spritefont
+/build:Fonts/Sans/12_Bold.spritefont
 
-#begin Fonts/Arial/12_Italic.spritefont
+#begin Fonts/Sans/12_Italic.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/12_Italic.spritefont
+/build:Fonts/Sans/12_Italic.spritefont
 
-#begin Fonts/Arial/12_Normal.spritefont
+#begin Fonts/Sans/12_Normal.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/12_Normal.spritefont
+/build:Fonts/Sans/12_Normal.spritefont
 
-#begin Fonts/Arial/13_Bold.spritefont
+#begin Fonts/Sans/13_Bold.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/13_Bold.spritefont
+/build:Fonts/Sans/13_Bold.spritefont
 
-#begin Fonts/Arial/13_Italic.spritefont
+#begin Fonts/Sans/13_Italic.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/13_Italic.spritefont
+/build:Fonts/Sans/13_Italic.spritefont
 
-#begin Fonts/Arial/13_Normal.spritefont
+#begin Fonts/Sans/13_Normal.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/13_Normal.spritefont
+/build:Fonts/Sans/13_Normal.spritefont
 
-#begin Fonts/Arial/14_Bold.spritefont
+#begin Fonts/Sans/14_Bold.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/14_Bold.spritefont
+/build:Fonts/Sans/14_Bold.spritefont
 
-#begin Fonts/Arial/14_Italic.spritefont
+#begin Fonts/Sans/14_Italic.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/14_Italic.spritefont
+/build:Fonts/Sans/14_Italic.spritefont
 
-#begin Fonts/Arial/14_Normal.spritefont
+#begin Fonts/Sans/14_Normal.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/14_Normal.spritefont
+/build:Fonts/Sans/14_Normal.spritefont
 
-#begin Fonts/Arial/16_Bold.spritefont
+#begin Fonts/Sans/16_Bold.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/16_Bold.spritefont
+/build:Fonts/Sans/16_Bold.spritefont
 
-#begin Fonts/Arial/16_Italic.spritefont
+#begin Fonts/Sans/16_Italic.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/16_Italic.spritefont
+/build:Fonts/Sans/16_Italic.spritefont
 
-#begin Fonts/Arial/16_Normal.spritefont
+#begin Fonts/Sans/16_Normal.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/16_Normal.spritefont
+/build:Fonts/Sans/16_Normal.spritefont
 
-#begin Fonts/Arial/18_Bold.spritefont
+#begin Fonts/Sans/18_Bold.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/18_Bold.spritefont
+/build:Fonts/Sans/18_Bold.spritefont
 
-#begin Fonts/Arial/18_Italic.spritefont
+#begin Fonts/Sans/18_Italic.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/18_Italic.spritefont
+/build:Fonts/Sans/18_Italic.spritefont
 
-#begin Fonts/Arial/18_Normal.spritefont
+#begin Fonts/Sans/18_Normal.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/18_Normal.spritefont
+/build:Fonts/Sans/18_Normal.spritefont
 
-#begin Fonts/Arial/20_Bold.spritefont
+#begin Fonts/Sans/20_Bold.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/20_Bold.spritefont
+/build:Fonts/Sans/20_Bold.spritefont
 
-#begin Fonts/Arial/20_Italic.spritefont
+#begin Fonts/Sans/20_Italic.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/20_Italic.spritefont
+/build:Fonts/Sans/20_Italic.spritefont
 
-#begin Fonts/Arial/20_Normal.spritefont
+#begin Fonts/Sans/20_Normal.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/20_Normal.spritefont
+/build:Fonts/Sans/20_Normal.spritefont
 
-#begin Fonts/Arial/24_Bold.spritefont
+#begin Fonts/Sans/24_Bold.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/24_Bold.spritefont
+/build:Fonts/Sans/24_Bold.spritefont
 
-#begin Fonts/Arial/24_Italic.spritefont
+#begin Fonts/Sans/24_Italic.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/24_Italic.spritefont
+/build:Fonts/Sans/24_Italic.spritefont
 
-#begin Fonts/Arial/24_Normal.spritefont
+#begin Fonts/Sans/24_Normal.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/24_Normal.spritefont
+/build:Fonts/Sans/24_Normal.spritefont
 
-#begin Fonts/Arial/36_Bold.spritefont
+#begin Fonts/Sans/36_Bold.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/36_Bold.spritefont
+/build:Fonts/Sans/36_Bold.spritefont
 
-#begin Fonts/Arial/36_Italic.spritefont
+#begin Fonts/Sans/36_Italic.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/36_Italic.spritefont
+/build:Fonts/Sans/36_Italic.spritefont
 
-#begin Fonts/Arial/36_Normal.spritefont
+#begin Fonts/Sans/36_Normal.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/36_Normal.spritefont
+/build:Fonts/Sans/36_Normal.spritefont
 
-#begin Fonts/Arial/48_Bold.spritefont
+#begin Fonts/Sans/48_Bold.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/48_Bold.spritefont
+/build:Fonts/Sans/48_Bold.spritefont
 
-#begin Fonts/Arial/48_Italic.spritefont
+#begin Fonts/Sans/48_Italic.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/48_Italic.spritefont
+/build:Fonts/Sans/48_Italic.spritefont
 
-#begin Fonts/Arial/48_Normal.spritefont
+#begin Fonts/Sans/48_Normal.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/48_Normal.spritefont
+/build:Fonts/Sans/48_Normal.spritefont
 
-#begin Fonts/Arial/72_Bold.spritefont
+#begin Fonts/Sans/72_Bold.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/72_Bold.spritefont
+/build:Fonts/Sans/72_Bold.spritefont
 
-#begin Fonts/Arial/72_Italic.spritefont
+#begin Fonts/Sans/72_Italic.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/72_Italic.spritefont
+/build:Fonts/Sans/72_Italic.spritefont
 
-#begin Fonts/Arial/72_Normal.spritefont
+#begin Fonts/Sans/72_Normal.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:Fonts/Arial/72_Normal.spritefont
+/build:Fonts/Sans/72_Normal.spritefont
 
-#begin Fonts/Arial/8_Bold.spritefont
+#begin Fonts/Sans/8_Bold.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/8_Bold.spritefont
+/build:Fonts/Sans/8_Bold.spritefont
 
-#begin Fonts/Arial/8_Italic.spritefont
+#begin Fonts/Sans/8_Italic.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/8_Italic.spritefont
+/build:Fonts/Sans/8_Italic.spritefont
 
-#begin Fonts/Arial/8_Normal.spritefont
+#begin Fonts/Sans/8_Normal.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/8_Normal.spritefont
+/build:Fonts/Sans/8_Normal.spritefont
 
-#begin Fonts/Arial/9_Bold.spritefont
+#begin Fonts/Sans/9_Bold.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/9_Bold.spritefont
+/build:Fonts/Sans/9_Bold.spritefont
 
-#begin Fonts/Arial/9_Italic.spritefont
+#begin Fonts/Sans/9_Italic.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/9_Italic.spritefont
+/build:Fonts/Sans/9_Italic.spritefont
 
-#begin Fonts/Arial/9_Normal.spritefont
+#begin Fonts/Sans/9_Normal.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:Fonts/Arial/9_Normal.spritefont
+/build:Fonts/Sans/9_Normal.spritefont
 
-#begin Fonts/ttf/arial.ttf
-/copy:Fonts/ttf/arial.ttf
+#begin Fonts/ttf/LiberationSans.txt
+/copy:Fonts/ttf/LiberationSans.txt
 
-#begin Fonts/ttf/arialbd.ttf
-/copy:Fonts/ttf/arialbd.ttf
+#begin Fonts/ttf/LiberationSans-Regular.ttf
+/copy:Fonts/ttf/LiberationSans-Regular.ttf
 
-#begin Fonts/ttf/arialbi.ttf
-/copy:Fonts/ttf/arialbi.ttf
+#begin Fonts/ttf/LiberationSans-Bold.ttf
+/copy:Fonts/ttf/LiberationSans-Bold.ttf
 
-#begin Fonts/ttf/ariali.ttf
-/copy:Fonts/ttf/ariali.ttf
+#begin Fonts/ttf/LiberationSans-BoldItalic.ttf
+/copy:Fonts/ttf/LiberationSans-BoldItalic.ttf
+
+#begin Fonts/ttf/LiberationSans-Italic.ttf
+/copy:Fonts/ttf/LiberationSans-Italic.ttf
 
 #begin Icons/AngryMeteor_MilitaryIconsSet.png
 /importer:TextureImporter

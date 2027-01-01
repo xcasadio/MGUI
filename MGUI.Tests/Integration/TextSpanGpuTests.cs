@@ -165,8 +165,8 @@ public class TextSpanGpuTests
             }
             else
             {
-                family = "Arial";
-                byte[] ttfData = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fonts", "arial.ttf"));
+                family = "Sans";
+                byte[] ttfData = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fonts", "LiberationSans-Regular.ttf"));
                 FontStashSharpTextEngine fontStashEngine = new();
                 FontSystem fontSystem = new();
                 fontSystem.AddFont(ttfData);

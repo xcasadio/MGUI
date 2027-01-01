@@ -150,7 +150,7 @@ public class FocusedBackgroundTests
     {
         var button = Load("<Button Name='B' FocusedBackground='Yellow' />");
 
-        button.SelfOrParentWindow.Theme = new MGTheme(MGTheme.BuiltInTheme.Light_Gray, "Arial");
+        button.SelfOrParentWindow.Theme = new MGTheme(MGTheme.BuiltInTheme.Light_Gray, "Sans");
         Focus(button);
 
         Assert.Equal(Color.Yellow, Drawn(button));

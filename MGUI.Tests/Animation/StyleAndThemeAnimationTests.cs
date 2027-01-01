@@ -266,7 +266,7 @@ public class StyleAndThemeAnimationTests
         {
             Name = "BezierHover",
             Animation = new ThemeAnimationSettingsDefinition { HoverEasing = "cubic-bezier(0.42,0,1,1)", Enabled = true },
-        }, "Arial");
+        }, "Sans");
 
         Assert.Equal("cubic-bezier(0.42,0,1,1)", theme.Animation.HoverEasing);
         Assert.True(UIEasing.TryGet(theme.Animation.HoverEasing, out IUIEasingFunction easing));
@@ -280,7 +280,7 @@ public class StyleAndThemeAnimationTests
         {
             Name = "Quick",
             Animation = new ThemeAnimationSettingsDefinition { HoverDuration = "0.25", PressDuration = "40ms", HoverEasing = "QuadIn", Enabled = true },
-        }, "Arial");
+        }, "Sans");
 
         Assert.True(theme.Animation.Enabled);
         Assert.Equal(TimeSpan.FromMilliseconds(250), theme.Animation.HoverDuration);
@@ -289,7 +289,7 @@ public class StyleAndThemeAnimationTests
         Assert.Equal("QuadIn", theme.Animation.HoverEasing);
         Assert.Equal("CubicOut", theme.Animation.PressEasing);
 
-        MGTheme derived = ThemeDefinitionBuilder.Build(new ThemeDefinition { Name = "Derived", Animation = new ThemeAnimationSettingsDefinition { PressEasing = "SineOut" } }, "Arial", theme);
+        MGTheme derived = ThemeDefinitionBuilder.Build(new ThemeDefinition { Name = "Derived", Animation = new ThemeAnimationSettingsDefinition { PressEasing = "SineOut" } }, "Sans", theme);
         Assert.True(derived.Animation.Enabled);
         Assert.Equal(TimeSpan.FromMilliseconds(250), derived.Animation.HoverDuration);
         Assert.Equal("SineOut", derived.Animation.PressEasing);
@@ -298,13 +298,13 @@ public class StyleAndThemeAnimationTests
         Assert.Equal(derived.Animation.HoverDuration, copy.Animation.HoverDuration);
         Assert.Equal(derived.Animation.PressEasing, copy.Animation.PressEasing);
         Assert.True(copy.Animation.Enabled);
-        Assert.False(ThemeDefinitionBuilder.Build(new ThemeDefinition { Name = "Plain" }, "Arial").Animation.Enabled);
+        Assert.False(ThemeDefinitionBuilder.Build(new ThemeDefinition { Name = "Plain" }, "Sans").Animation.Enabled);
 
         InvalidOperationException badEasing = Assert.Throws<InvalidOperationException>(() => ThemeDefinitionBuilder.Build(
-            new ThemeDefinition { Name = "Bad", Animation = new ThemeAnimationSettingsDefinition { HoverEasing = "Wobbly" } }, "Arial"));
+            new ThemeDefinition { Name = "Bad", Animation = new ThemeAnimationSettingsDefinition { HoverEasing = "Wobbly" } }, "Sans"));
         Assert.Contains("Wobbly", badEasing.Message);
         InvalidOperationException badDuration = Assert.Throws<InvalidOperationException>(() => ThemeDefinitionBuilder.Build(
-            new ThemeDefinition { Name = "Bad", Animation = new ThemeAnimationSettingsDefinition { PressDuration = "soon" } }, "Arial"));
+            new ThemeDefinition { Name = "Bad", Animation = new ThemeAnimationSettingsDefinition { PressDuration = "soon" } }, "Sans"));
         Assert.Contains("soon", badDuration.Message);
 
         Assert.Equal(UIThemeValueInvalidation.RenderOnly, UIThemeValueInvalidation.GetInvalidation("Animation.HoverDuration"));
@@ -327,7 +327,7 @@ public class StyleAndThemeAnimationTests
                 OpenEasing = "QuadIn",
                 PopupEffect = UIEnterExitEffect.SlideUp,
             },
-        }, "Arial");
+        }, "Sans");
 
         Assert.True(theme.Animation.Enabled);
         Assert.Equal(TimeSpan.FromMilliseconds(200), theme.Animation.OpenDuration);
@@ -336,7 +336,7 @@ public class StyleAndThemeAnimationTests
         Assert.Equal("CubicIn", theme.Animation.CloseEasing); // default, untouched
         Assert.Equal(UIEnterExitEffect.SlideUp, theme.Animation.PopupEffect);
 
-        MGTheme derived = ThemeDefinitionBuilder.Build(new ThemeDefinition { Name = "Derived", Animation = new ThemeAnimationSettingsDefinition { PopupEffect = UIEnterExitEffect.Fade } }, "Arial", theme);
+        MGTheme derived = ThemeDefinitionBuilder.Build(new ThemeDefinition { Name = "Derived", Animation = new ThemeAnimationSettingsDefinition { PopupEffect = UIEnterExitEffect.Fade } }, "Sans", theme);
         Assert.Equal(TimeSpan.FromMilliseconds(200), derived.Animation.OpenDuration); // inherited, untouched
         Assert.Equal(UIEnterExitEffect.Fade, derived.Animation.PopupEffect);
 
@@ -348,14 +348,14 @@ public class StyleAndThemeAnimationTests
         Assert.Equal(derived.Animation.PopupEffect, copy.Animation.PopupEffect);
 
         InvalidOperationException badEasing = Assert.Throws<InvalidOperationException>(() => ThemeDefinitionBuilder.Build(
-            new ThemeDefinition { Name = "Bad", Animation = new ThemeAnimationSettingsDefinition { OpenEasing = "Wobbly" } }, "Arial"));
+            new ThemeDefinition { Name = "Bad", Animation = new ThemeAnimationSettingsDefinition { OpenEasing = "Wobbly" } }, "Sans"));
         Assert.Contains("Wobbly", badEasing.Message);
         InvalidOperationException badDuration = Assert.Throws<InvalidOperationException>(() => ThemeDefinitionBuilder.Build(
-            new ThemeDefinition { Name = "Bad", Animation = new ThemeAnimationSettingsDefinition { CloseDuration = "soon" } }, "Arial"));
+            new ThemeDefinition { Name = "Bad", Animation = new ThemeAnimationSettingsDefinition { CloseDuration = "soon" } }, "Sans"));
         Assert.Contains("soon", badDuration.Message);
 
         // Built without any Animation definition at all: the popup group keeps every built-in default, Enabled false.
-        MGTheme plain = ThemeDefinitionBuilder.Build(new ThemeDefinition { Name = "Plain" }, "Arial");
+        MGTheme plain = ThemeDefinitionBuilder.Build(new ThemeDefinition { Name = "Plain" }, "Sans");
         Assert.False(plain.Animation.Enabled);
         Assert.Equal(TimeSpan.FromMilliseconds(180), plain.Animation.OpenDuration);
         Assert.Equal(TimeSpan.FromMilliseconds(140), plain.Animation.CloseDuration);
@@ -373,7 +373,7 @@ public class StyleAndThemeAnimationTests
     {
         foreach (MGTheme.BuiltInTheme builtIn in Enum.GetValues<MGTheme.BuiltInTheme>())
         {
-            MGTheme theme = new(builtIn, "Arial");
+            MGTheme theme = new(builtIn, "Sans");
             Assert.False(theme.Animation.Enabled);
         }
     }

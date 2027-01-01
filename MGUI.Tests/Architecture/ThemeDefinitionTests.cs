@@ -88,7 +88,7 @@ public class ThemeDefinitionTests
     [Fact]
     public void ThemeDefinitionBuilder_Applies_Partial_Overrides_Over_Base_Theme()
     {
-        MGTheme baseTheme = new(MGTheme.BuiltInTheme.Dark_Blue, "Arial");
+        MGTheme baseTheme = new(MGTheme.BuiltInTheme.Dark_Blue, "Sans");
         ThemeDefinition definition = new()
         {
             Name = "OverlayTheme",
@@ -126,7 +126,7 @@ public class ThemeDefinitionTests
             }
         };
 
-        MGTheme built = ThemeDefinitionBuilder.Build(definition, "Arial", baseTheme);
+        MGTheme built = ThemeDefinitionBuilder.Build(definition, "Sans", baseTheme);
 
         Assert.Equal(18, built.FontSettings.DefaultFontSize);
         Assert.Equal(Color.Red, built.DropdownArrowColor);
@@ -143,7 +143,7 @@ public class ThemeDefinitionTests
   [Fact]
   public void ThemeDefinitionBuilder_Merges_Control_Template_Mappings_Over_Base_Theme()
   {
-    MGTheme baseTheme = MGTheme.CreateEmpty("Arial");
+    MGTheme baseTheme = MGTheme.CreateEmpty("Sans");
     baseTheme.SetControlTemplateMapping(MGElementType.ComboBox, "ComboBox.Base");
     baseTheme.SetControlTemplateMapping(MGElementType.TextBox, "TextBox.Base");
     baseTheme.SetControlTemplateMapping(typeof(MGWindow), "Window.Base");
@@ -171,7 +171,7 @@ public class ThemeDefinitionTests
       }
     };
 
-    MGTheme built = ThemeDefinitionBuilder.Build(definition, "Arial", baseTheme);
+    MGTheme built = ThemeDefinitionBuilder.Build(definition, "Sans", baseTheme);
 
     Assert.True(built.TryGetControlTemplateMapping(MGElementType.ComboBox, out string comboBoxTemplate));
     Assert.Equal("ComboBox.Derived", comboBoxTemplate);
@@ -186,7 +186,7 @@ public class ThemeDefinitionTests
   [Fact]
   public void ThemeDefinitionBuilder_Seeds_Unspecified_Text_Fallback_States_From_Normal_Value()
   {
-    MGTheme baseTheme = MGTheme.CreateEmpty("Arial");
+    MGTheme baseTheme = MGTheme.CreateEmpty("Sans");
     ThemeDefinition definition = new()
     {
       Name = "DerivedTheme",
@@ -204,7 +204,7 @@ public class ThemeDefinitionTests
       }
     };
 
-    MGTheme built = ThemeDefinitionBuilder.Build(definition, "Arial", baseTheme);
+    MGTheme built = ThemeDefinitionBuilder.Build(definition, "Sans", baseTheme);
     VisualStateColorBrush foreground = built.TextBlockFallbackForeground.GetValue(true);
 
     Assert.NotNull(foreground);
@@ -217,8 +217,8 @@ public class ThemeDefinitionTests
     [Fact]
     public void ThemeDefinitionLoader_Resolves_BasedOn_From_Same_Document_And_Resources()
     {
-        MGResources resources = new(new MGTheme(MGTheme.BuiltInTheme.Dark_Blue, "Arial"));
-        resources.AddTheme("BaseTheme", new MGTheme(MGTheme.BuiltInTheme.Dark_Blue, "Arial"));
+        MGResources resources = new(new MGTheme(MGTheme.BuiltInTheme.Dark_Blue, "Sans"));
+        resources.AddTheme("BaseTheme", new MGTheme(MGTheme.BuiltInTheme.Dark_Blue, "Sans"));
 
         string xaml = @"
 <ThemeDefinitionsDocument xmlns=""clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"">
@@ -247,7 +247,7 @@ public class ThemeDefinitionTests
     [Fact]
     public void ThemeDefinitionLoader_Resolves_BuiltIn_Base_Themes()
     {
-        MGResources resources = new(MGTheme.CreateEmpty("Arial"));
+        MGResources resources = new(MGTheme.CreateEmpty("Sans"));
 
         string xaml = @"
 <ThemeDefinition xmlns=""clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core""
@@ -268,7 +268,7 @@ public class ThemeDefinitionTests
       [Fact]
       public void ThemeDefinitionLoader_Loads_Control_Template_Mappings_From_Xaml_Document()
       {
-        MGResources resources = new(MGTheme.CreateEmpty("Arial"));
+        MGResources resources = new(MGTheme.CreateEmpty("Sans"));
 
         string xaml = @"
     <ThemeDefinitionsDocument xmlns=""clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"">
@@ -306,7 +306,7 @@ public class ThemeDefinitionTests
       [Fact]
       public void Theme_Template_Resolution_Uses_Theme_When_No_Local_Override_Is_Set()
       {
-        MGTheme theme = MGTheme.CreateEmpty("Arial");
+        MGTheme theme = MGTheme.CreateEmpty("Sans");
         theme.SetControlTemplateMapping(MGElementType.ComboBox, "ComboBox.Themed");
         MGResources resources = new(theme);
         TemplateResolutionStub stub = new(resources, MGElementType.ComboBox)
@@ -320,7 +320,7 @@ public class ThemeDefinitionTests
       [Fact]
       public void Theme_Template_Resolution_Preserves_Local_Override_Over_Theme()
       {
-        MGTheme theme = MGTheme.CreateEmpty("Arial");
+        MGTheme theme = MGTheme.CreateEmpty("Sans");
         theme.SetControlTemplateMapping(MGElementType.ComboBox, "ComboBox.Themed");
         MGResources resources = new(theme);
         TemplateResolutionStub stub = new(resources, MGElementType.ComboBox)
@@ -335,7 +335,7 @@ public class ThemeDefinitionTests
       [Fact]
       public void Theme_Template_Resolution_Prefers_Runtime_Control_Type_Over_Element_Type()
       {
-        MGTheme theme = MGTheme.CreateEmpty("Arial");
+        MGTheme theme = MGTheme.CreateEmpty("Sans");
         theme.SetControlTemplateMapping(MGElementType.Window, "Window.ByElementType");
         theme.SetControlTemplateMapping(typeof(MGWindow), "Window.ByRuntimeType");
         MGResources resources = new(theme);
@@ -350,9 +350,9 @@ public class ThemeDefinitionTests
       [Fact]
       public void Theme_Template_Resolution_Tracks_Parent_And_Child_Theme_Scopes()
       {
-        MGTheme parentTheme = MGTheme.CreateEmpty("Arial");
+        MGTheme parentTheme = MGTheme.CreateEmpty("Sans");
         parentTheme.SetControlTemplateMapping(MGElementType.ComboBox, "ComboBox.Parent");
-        MGTheme childTheme = MGTheme.CreateEmpty("Arial");
+        MGTheme childTheme = MGTheme.CreateEmpty("Sans");
         childTheme.SetControlTemplateMapping(MGElementType.ComboBox, "ComboBox.Child");
 
         MGResources parentResources = new(parentTheme);
@@ -372,9 +372,9 @@ public class ThemeDefinitionTests
       [Fact]
       public void Theme_Template_Resolution_Updates_When_Runtime_Theme_Changes()
       {
-        MGTheme theme1 = MGTheme.CreateEmpty("Arial");
+        MGTheme theme1 = MGTheme.CreateEmpty("Sans");
         theme1.SetControlTemplateMapping(MGElementType.ComboBox, "ComboBox.Theme1");
-        MGTheme theme2 = MGTheme.CreateEmpty("Arial");
+        MGTheme theme2 = MGTheme.CreateEmpty("Sans");
         theme2.SetControlTemplateMapping(MGElementType.ComboBox, "ComboBox.Theme2");
 
         MGResources resources = new(theme1);
@@ -397,13 +397,13 @@ public class ThemeDefinitionTests
         ThemeDefinition second = new() { Name = "B", BasedOn = "A" };
 
         Assert.Throws<InvalidOperationException>(() =>
-            ThemeDefinitionLoader.BuildThemes(new[] { first, second }, _ => null, "Arial"));
+            ThemeDefinitionLoader.BuildThemes(new[] { first, second }, _ => null, "Sans"));
     }
 
       [Fact]
       public void BuiltInTheme_Dark_Can_Be_Created()
       {
-        MGTheme theme = new(MGTheme.BuiltInTheme.Dark, "Arial");
+        MGTheme theme = new(MGTheme.BuiltInTheme.Dark, "Sans");
 
         Assert.Equal(new Color(30, 30, 30), ((MGSolidFillBrush)theme.GetBackgroundBrush(MGElementType.Window).NormalValue).Color);
         Assert.Equal(new Color(37, 37, 38), ((MGSolidFillBrush)theme.ComboBoxDropdownBackground.GetValue(true).NormalValue).Color);
@@ -415,7 +415,7 @@ public class ThemeDefinitionTests
       [Fact]
       public void BuiltInTheme_Dark_Maps_Control_Templates()
       {
-        MGTheme theme = new(MGTheme.BuiltInTheme.Dark, "Arial");
+        MGTheme theme = new(MGTheme.BuiltInTheme.Dark, "Sans");
 
         Assert.True(theme.TryGetControlTemplateMapping(MGElementType.Window, out string windowTemplate));
         Assert.Equal("Dark.Window", windowTemplate);
@@ -432,8 +432,8 @@ public class ThemeDefinitionTests
       [Fact]
       public void BuiltInTheme_Dark_Does_Not_Replace_Default_Constructor()
       {
-        MGTheme defaultTheme = new("Arial");
-        MGTheme darkBlueTheme = new(MGTheme.BuiltInTheme.Dark_Blue, "Arial");
+        MGTheme defaultTheme = new("Sans");
+        MGTheme darkBlueTheme = new(MGTheme.BuiltInTheme.Dark_Blue, "Sans");
 
         Assert.Equal(((MGSolidFillBrush)darkBlueTheme.GetBackgroundBrush(MGElementType.Window).NormalValue).Color,
           ((MGSolidFillBrush)defaultTheme.GetBackgroundBrush(MGElementType.Window).NormalValue).Color);

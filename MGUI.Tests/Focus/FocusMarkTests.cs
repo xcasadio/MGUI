@@ -625,7 +625,7 @@ public class FocusMarkTests
     [MemberData(nameof(ButtonsOfEveryTheme))]
     public void EveryTheme_RingsTheFocusedButton_WithAColorThatStandsOut(MGTheme.BuiltInTheme theme, MGElementType type)
     {
-        var background = new MGTheme(theme, "Arial").GetBackgroundBrush(type);
+        var background = new MGTheme(theme, "Sans").GetBackgroundBrush(type);
 
         var focused = Assert.IsType<MGBorderedFillBrush>(background.FocusedValue);
         Assert.True(focused.BorderThickness.Left >= 2 && focused.BorderThickness.Top >= 2);

@@ -24,7 +24,7 @@ public class GraphControlRegistrationTests
     [Fact]
     public void ControlTemplateCatalog_RegistersGraphTemplates()
     {
-        MGResources resources = new(new MGTheme("Arial"));
+        MGResources resources = new(new MGTheme("Sans"));
 
         MGControlTemplateCatalog.RegisterDefaults(resources);
 
@@ -72,7 +72,7 @@ public class GraphControlRegistrationTests
             }
         };
 
-        MGTheme theme = ThemeDefinitionBuilder.Build(definition, "Arial", MGTheme.CreateEmpty("Arial"));
+        MGTheme theme = ThemeDefinitionBuilder.Build(definition, "Sans", MGTheme.CreateEmpty("Sans"));
 
         Assert.Equal(new MonoGame.Extended.Thickness(4), theme.Graph.Padding);
         Assert.Equal(new MonoGame.Extended.Thickness(2), theme.Graph.BorderThickness);
@@ -84,7 +84,7 @@ public class GraphControlRegistrationTests
     {
         foreach (MGTheme.BuiltInTheme builtInTheme in Enum.GetValues<MGTheme.BuiltInTheme>())
         {
-            MGTheme theme = new(builtInTheme, "Arial");
+            MGTheme theme = new(builtInTheme, "Sans");
 
             Assert.NotNull(theme.Graph.CanvasBackground.GetUnderlay(PrimaryVisualState.Normal));
             Assert.NotNull(theme.Graph.EdgeBrush);

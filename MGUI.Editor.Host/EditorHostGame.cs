@@ -14,7 +14,7 @@ namespace MGUI.Editor.Host;
 
 /// <summary>Hosts the XAML editor in its own MonoGame window: a single, chrome-less <see cref="MGWindow"/> that
 /// covers the whole client area and follows the game window's size, containing one <see cref="XamlEditorView"/>.
-/// The desktop uses the built-in Dark theme and a FontStashSharp text engine loaded with the tracked Arial
+/// The desktop uses the built-in Dark theme and a FontStashSharp text engine loaded with the tracked Liberation Sans
 /// TrueType fonts, falling back to the renderer's default SpriteFont engine if that setup fails.</summary>
 public class EditorHostGame : Game, IObservableUpdate
 {
@@ -77,7 +77,7 @@ public class EditorHostGame : Game, IObservableUpdate
     }
 
     /// <summary>Loads a FontStashSharp engine for the desktop's default font family (Normal, Bold, Italic,
-    /// from the tracked Arial TrueType fonts) and calibrates it against <paramref name="renderer"/>'s
+    /// from the tracked Liberation Sans TrueType fonts) and calibrates it against <paramref name="renderer"/>'s
     /// <see cref="FontManager"/>, then makes it the desktop's text engine. If any step fails, the reason
     /// is logged and the renderer's default SpriteFont engine is left in place.</summary>
     private void InitializeFontStashSharpTextEngine(IMonoGameDesktopBackend renderer)
@@ -89,18 +89,18 @@ public class EditorHostGame : Game, IObservableUpdate
 
             FontStashSharpTextEngine engine = new();
 
-            byte[] arialBytes = File.ReadAllBytes(Path.Combine(ttfDir, "arial.ttf"));
-            FontSystem arialNormal = new();
-            arialNormal.AddFont(arialBytes);
-            engine.AddFontSystem(family, CustomFontStyles.Normal, arialNormal, arialBytes);
+            byte[] sansBytes = File.ReadAllBytes(Path.Combine(ttfDir, "LiberationSans-Regular.ttf"));
+            FontSystem sansNormal = new();
+            sansNormal.AddFont(sansBytes);
+            engine.AddFontSystem(family, CustomFontStyles.Normal, sansNormal, sansBytes);
 
-            FontSystem arialBold = new();
-            arialBold.AddFont(File.ReadAllBytes(Path.Combine(ttfDir, "arialbd.ttf")));
-            engine.AddFontSystem(family, CustomFontStyles.Bold, arialBold);
+            FontSystem sansBold = new();
+            sansBold.AddFont(File.ReadAllBytes(Path.Combine(ttfDir, "LiberationSans-Bold.ttf")));
+            engine.AddFontSystem(family, CustomFontStyles.Bold, sansBold);
 
-            FontSystem arialItalic = new();
-            arialItalic.AddFont(File.ReadAllBytes(Path.Combine(ttfDir, "ariali.ttf")));
-            engine.AddFontSystem(family, CustomFontStyles.Italic, arialItalic);
+            FontSystem sansItalic = new();
+            sansItalic.AddFont(File.ReadAllBytes(Path.Combine(ttfDir, "LiberationSans-Italic.ttf")));
+            engine.AddFontSystem(family, CustomFontStyles.Italic, sansItalic);
 
             engine.MatchSpriteFontSizing(renderer.FontManager);
 

@@ -208,7 +208,7 @@ namespace MGUI.Shared.Rendering
             PrimitiveBatch = new(GraphicsDevice, 1024);
             TexturedPrimitiveEffect = new(GraphicsDevice) { TextureEnabled = true, VertexColorEnabled = true, LightingEnabled = false };
             Content = new(Host, "Content");
-            FontManager = new(Content, "Arial");
+            FontManager = new(Content, "Sans");
             this.AssetProvider = AssetProvider ?? new RendererAssetProvider(Content, FontManager);
             TextEngine = new SpriteFontTextEngine(FontManager);
             Input = new();

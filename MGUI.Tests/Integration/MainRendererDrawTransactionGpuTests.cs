@@ -94,7 +94,7 @@ public class MainRendererDrawTransactionGpuTests
             Renderer = MonoGameBackendBootstrap.Create(_host, _host).Renderer;
             Desktop = new MGDesktop(Renderer);
 
-            byte[] ttfData = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fonts", "arial.ttf"));
+            byte[] ttfData = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fonts", "LiberationSans-Regular.ttf"));
             FontStashSharpTextEngine engine = new();
             FontSystem fontSystem = new();
             fontSystem.AddFont(ttfData);
