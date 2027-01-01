@@ -725,7 +725,7 @@ public class UIFocusNavigationService
         return focusedElement is ITextEntryHost focusedTextEntryHost && focusedTextEntryHost.ShouldPreserveTextEntryKey(keyValue);
     }
 
-    private static void EnsureNavigationTargetVisible(MGElement focusedElement)
+    internal static void EnsureNavigationTargetVisible(MGElement focusedElement)
     {
         if (focusedElement is INavigationTargetVisibilityHandler navigationTargetVisibilityHandler)
         {
@@ -733,15 +733,15 @@ public class UIFocusNavigationService
         }
     }
 
-    private static T GetActiveFocusScopeRoot<T>(IReadOnlyList<T> scopeRoots)
+    internal static T GetActiveFocusScopeRoot<T>(IReadOnlyList<T> scopeRoots)
         where T : class
         => scopeRoots?.LastOrDefault();
 
-    private static T ResolveNavigationRoot<T>(T activeScopeRoot, T focusedWindowRoot, T hoveredWindowRoot, T topWindowRoot)
+    internal static T ResolveNavigationRoot<T>(T activeScopeRoot, T focusedWindowRoot, T hoveredWindowRoot, T topWindowRoot)
         where T : class
         => activeScopeRoot ?? focusedWindowRoot ?? hoveredWindowRoot ?? topWindowRoot;
 
-    private static bool IsWithinFocusScope<T>(T scopeRoot, T element, Func<T, T> getParent)
+    internal static bool IsWithinFocusScope<T>(T scopeRoot, T element, Func<T, T> getParent)
         where T : class
     {
         if (scopeRoot == null || element == null || getParent == null)
@@ -763,7 +763,7 @@ public class UIFocusNavigationService
         return false;
     }
 
-    private static bool TryMapNavigationAction(Keys key, bool isShiftDown, out UINavigationAction action)
+    internal static bool TryMapNavigationAction(Keys key, bool isShiftDown, out UINavigationAction action)
     {
         switch (key)
         {
@@ -810,7 +810,7 @@ public class UIFocusNavigationService
         }
     }
 
-    private static bool TryMapGamePadNavigationAction(GamePadButton button, out UINavigationAction action)
+    internal static bool TryMapGamePadNavigationAction(GamePadButton button, out UINavigationAction action)
     {
         switch (button)
         {

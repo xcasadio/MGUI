@@ -268,7 +268,7 @@ public class FocusTests
         var hovered = new ScopeNode();
         var top = new ScopeNode();
 
-        var result = MGUI.Core.UI.MGDesktop.ResolveNavigationRoot<ScopeNode>(activeScopeRoot: null, focusedWindowRoot: null, hoveredWindowRoot: hovered, topWindowRoot: top);
+        var result = MGUI.Core.UI.Navigation.UIFocusNavigationService.ResolveNavigationRoot<ScopeNode>(activeScopeRoot: null, focusedWindowRoot: null, hoveredWindowRoot: hovered, topWindowRoot: top);
 
         Assert.Same(hovered, result);
     }
@@ -280,7 +280,7 @@ public class FocusTests
         var hovered = new ScopeNode();
         var top = new ScopeNode();
 
-        var result = MGUI.Core.UI.MGDesktop.ResolveNavigationRoot<ScopeNode>(activeScopeRoot: null, focusedWindowRoot: focused, hoveredWindowRoot: hovered, topWindowRoot: top);
+        var result = MGUI.Core.UI.Navigation.UIFocusNavigationService.ResolveNavigationRoot<ScopeNode>(activeScopeRoot: null, focusedWindowRoot: focused, hoveredWindowRoot: hovered, topWindowRoot: top);
 
         Assert.Same(focused, result);
     }
@@ -292,7 +292,7 @@ public class FocusTests
         var hovered = new ScopeNode();
         var top = new ScopeNode();
 
-        var result = MGUI.Core.UI.MGDesktop.ResolveNavigationRoot<ScopeNode>(activeScopeRoot: scope, focusedWindowRoot: null, hoveredWindowRoot: hovered, topWindowRoot: top);
+        var result = MGUI.Core.UI.Navigation.UIFocusNavigationService.ResolveNavigationRoot<ScopeNode>(activeScopeRoot: scope, focusedWindowRoot: null, hoveredWindowRoot: hovered, topWindowRoot: top);
 
         Assert.Same(scope, result);
     }
@@ -465,7 +465,7 @@ public class FocusTests
     [InlineData(Microsoft.Xna.Framework.Input.Keys.Right, false, MGUI.Core.UI.UINavigationAction.MoveRight)]
     public void TryMapNavigationAction_MapsExpectedKeys(Microsoft.Xna.Framework.Input.Keys key, bool isShiftDown, MGUI.Core.UI.UINavigationAction expected)
     {
-        bool mapped = MGUI.Core.UI.MGDesktop.TryMapNavigationAction(key, isShiftDown, out var actual);
+        bool mapped = MGUI.Core.UI.Navigation.UIFocusNavigationService.TryMapNavigationAction(key, isShiftDown, out var actual);
 
         Assert.True(mapped);
         Assert.Equal(expected, actual);
@@ -474,7 +474,7 @@ public class FocusTests
     [Fact]
     public void TryMapNavigationAction_UnknownKey_ReturnsFalse()
     {
-        bool mapped = MGUI.Core.UI.MGDesktop.TryMapNavigationAction(Microsoft.Xna.Framework.Input.Keys.A, false, out _);
+        bool mapped = MGUI.Core.UI.Navigation.UIFocusNavigationService.TryMapNavigationAction(Microsoft.Xna.Framework.Input.Keys.A, false, out _);
 
         Assert.False(mapped);
     }
@@ -488,7 +488,7 @@ public class FocusTests
     [InlineData(MGUI.Shared.Input.GamePad.GamePadButton.RightTrigger, MGUI.Core.UI.UINavigationAction.Increment)]
     public void TryMapGamePadNavigationAction_MapsExpectedButtons(MGUI.Shared.Input.GamePad.GamePadButton button, MGUI.Core.UI.UINavigationAction expected)
     {
-        bool mapped = MGUI.Core.UI.MGDesktop.TryMapGamePadNavigationAction(button, out var actual);
+        bool mapped = MGUI.Core.UI.Navigation.UIFocusNavigationService.TryMapGamePadNavigationAction(button, out var actual);
 
         Assert.True(mapped);
         Assert.Equal(expected, actual);
@@ -497,7 +497,7 @@ public class FocusTests
     [Fact]
     public void TryMapGamePadNavigationAction_UnknownButton_ReturnsFalse()
     {
-        bool mapped = MGUI.Core.UI.MGDesktop.TryMapGamePadNavigationAction(MGUI.Shared.Input.GamePad.GamePadButton.Start, out _);
+        bool mapped = MGUI.Core.UI.Navigation.UIFocusNavigationService.TryMapGamePadNavigationAction(MGUI.Shared.Input.GamePad.GamePadButton.Start, out _);
 
         Assert.False(mapped);
     }
@@ -819,7 +819,7 @@ public class FocusTests
     [Fact]
     public void GetActiveFocusScopeRoot_ReturnsLastScope()
     {
-        string? actual = MGUI.Core.UI.MGDesktop.GetActiveFocusScopeRoot(new[] { "window", "dropdown", "submenu" });
+        string? actual = MGUI.Core.UI.Navigation.UIFocusNavigationService.GetActiveFocusScopeRoot(new[] { "window", "dropdown", "submenu" });
 
         Assert.Equal("submenu", actual);
     }
@@ -827,7 +827,7 @@ public class FocusTests
     [Fact]
     public void ResolveNavigationRoot_PrefersActiveScope()
     {
-        string? actual = MGUI.Core.UI.MGDesktop.ResolveNavigationRoot("submenu", "window", null, "top-window");
+        string? actual = MGUI.Core.UI.Navigation.UIFocusNavigationService.ResolveNavigationRoot("submenu", "window", null, "top-window");
 
         Assert.Equal("submenu", actual);
     }
@@ -835,8 +835,8 @@ public class FocusTests
     [Fact]
     public void ResolveNavigationRoot_FallsBackToFocusedWindowThenTopWindow()
     {
-        string? actualWithFocusedWindow = MGUI.Core.UI.MGDesktop.ResolveNavigationRoot<string>(null!, "window", null!, "top-window");
-        string? actualWithTopWindow = MGUI.Core.UI.MGDesktop.ResolveNavigationRoot<string>(null!, null!, null!, "top-window");
+        string? actualWithFocusedWindow = MGUI.Core.UI.Navigation.UIFocusNavigationService.ResolveNavigationRoot<string>(null!, "window", null!, "top-window");
+        string? actualWithTopWindow = MGUI.Core.UI.Navigation.UIFocusNavigationService.ResolveNavigationRoot<string>(null!, null!, null!, "top-window");
 
         Assert.Equal("window", actualWithFocusedWindow);
         Assert.Equal("top-window", actualWithTopWindow);
@@ -906,7 +906,7 @@ public class FocusTests
         var scopeRoot = new ScopeNode();
         var descendant = new ScopeNode { Parent = new ScopeNode { Parent = scopeRoot } };
 
-        bool actual = MGUI.Core.UI.MGDesktop.IsWithinFocusScope(scopeRoot, descendant, node => node.Parent!);
+        bool actual = MGUI.Core.UI.Navigation.UIFocusNavigationService.IsWithinFocusScope(scopeRoot, descendant, node => node.Parent!);
 
         Assert.True(actual);
     }
@@ -918,7 +918,7 @@ public class FocusTests
         var otherRoot = new ScopeNode();
         var descendant = new ScopeNode { Parent = otherRoot };
 
-        bool actual = MGUI.Core.UI.MGDesktop.IsWithinFocusScope(scopeRoot, descendant, node => node.Parent!);
+        bool actual = MGUI.Core.UI.Navigation.UIFocusNavigationService.IsWithinFocusScope(scopeRoot, descendant, node => node.Parent!);
 
         Assert.False(actual);
     }

@@ -1,3 +1,4 @@
+using MGUI.Core.UI.Navigation;
 using Microsoft.Xna.Framework.Input;
 
 namespace MGUI.Core.UI;
@@ -29,7 +30,7 @@ internal static class FocusInputPolicy
             return false;
         }
 
-        return MGDesktop.TryMapNavigationAction(key, isShiftDown, out action);
+        return UIFocusNavigationService.TryMapNavigationAction(key, isShiftDown, out action);
     }
 
     internal static bool ShouldProcessWindowInputs(bool isOverlayWindow, bool hasActiveOverlay, bool overlayIsModal)
