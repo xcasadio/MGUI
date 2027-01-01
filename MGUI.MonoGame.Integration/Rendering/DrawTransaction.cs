@@ -808,7 +808,7 @@ namespace MGUI.Shared.Rendering
             else
             {
                 FillPolygon(Origin, Vertices, FillColor);
-                StrokePolygon(Origin, Vertices, StrokeColor, StrokeThickness, CenterLinesOnVertices, null, DrawContext.Primitives);
+                StrokePolygon(Origin, Vertices, StrokeColor, StrokeThickness, CenterLinesOnVertices, Order, DrawContext.Primitives);
             }
         }
 

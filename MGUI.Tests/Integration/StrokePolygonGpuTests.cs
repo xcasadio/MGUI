@@ -24,8 +24,8 @@ namespace MGUI.Tests.Integration;
 /// <see cref="MeasuredIterations"/> are measured; the number asserted is the total of the measured calls (T0.1 measured 84000 to 316000 bytes over the 500 calls of the rows that allocated, 140000 in the centred rows).<para/>
 /// The contour that goes through the sprites context with the lines inside the vertices ends in MonoGame.Extended's <c>SpriteBatch.DrawPolygon</c>, which allocates nothing (measured alone too) and neither
 /// modifies nor keeps the list it receives (proved below, so that the polygon of the caller, or a view of it, can be handed to it). <c>StrokeAndFillPolygon</c> has no context to choose: it fills in the primitives
-/// context and strokes in the primitives context, whatever the context that is current. <c>DrawTransaction.StrokeAndFillPolygon</c> hands <c>null</c> to <c>StrokePolygon</c> as the winding, whatever
-/// <c>Order</c> it receives; the engine backend passes the order on.<para/>
+/// context and strokes in the primitives context, whatever the context that is current. <c>DrawTransaction.StrokeAndFillPolygon</c> hands the winding it receives to
+/// <c>StrokePolygon</c> (the controls pass <c>null</c>).<para/>
 /// What the contour draws is unchanged: <see cref="OldStrokePolygon"/> is a literal copy of the lines of <c>StrokePolygon</c> before T1.1 (the iterator <c>SelectConsecutivePairs(true)</c>, the closed array
 /// <c>Vertices.Append(Vertices[0]).ToArray()</c>, the copy <c>Vertices.ToArray()</c>), and the vertices that the <see cref="PrimitiveBatch"/> receives from the new code are compared with it bit for bit, on the whole
 /// corpus of <see cref="PolygonCorpus"/> (both windings, the winding given or computed, three thicknesses, a fractional origin); the same corpus is also frozen as a fingerprint of the vertex stream per variant,
@@ -221,8 +221,8 @@ public class StrokePolygonGpuTests
         }
     }
 
-    /// <summary>The old <c>StrokeAndFillPolygon</c>: the fill (unchanged) then the old contour in the primitives context, with a null winding (what the MGUI backend always passes).</summary>
-    private static void OldStrokeAndFillPolygon(MainRenderer renderer, DrawTransaction dt, Vector2 Origin, IReadOnlyList<Vector2> Vertices, Color StrokeColor, Color FillColor, float StrokeThickness, bool CenterLinesOnVertices)
+    /// <summary>The old <c>StrokeAndFillPolygon</c>: the fill (unchanged) then the old contour in the primitives context, with the winding the caller gives.</summary>
+    private static void OldStrokeAndFillPolygon(MainRenderer renderer, DrawTransaction dt, Vector2 Origin, IReadOnlyList<Vector2> Vertices, Color StrokeColor, Color FillColor, float StrokeThickness, bool CenterLinesOnVertices, WindingOrder? Order)
     {
         if (!CenterLinesOnVertices && StrokeColor == FillColor)
         {
@@ -231,7 +231,7 @@ public class StrokePolygonGpuTests
         else
         {
             dt.FillPolygon(Origin, Vertices, FillColor);
-            OldStrokePolygon(renderer, dt, Origin, Vertices, StrokeColor, StrokeThickness, CenterLinesOnVertices, null, DrawContext.Primitives);
+            OldStrokePolygon(renderer, dt, Origin, Vertices, StrokeColor, StrokeThickness, CenterLinesOnVertices, Order, DrawContext.Primitives);
         }
     }
 
@@ -339,6 +339,34 @@ public class StrokePolygonGpuTests
     }
 
     /// <summary>An enumeration that is not a list keeps its copy (<c>ToList()</c> in the explicit <see cref="IUIDrawContext"/> member): rare, and the pixels are those of the array.</summary>
+    /// <summary>The winding the caller gives is the one the lines inside the vertices are drawn with, not one computed from the vertices.</summary>
+    [GpuFact]
+    public void StrokeAndFillPolygon_DrawsItsContourWithTheWindingItReceives()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            MainRenderer renderer = CreateRenderer();
+            Vector2[] vertices = { new(20, 20), new(100, 30), new(40, 100) };
+            bool anyDifference = false;
+            foreach (WindingOrder order in new[] { WindingOrder.Clockwise, WindingOrder.CounterClockwise })
+            {
+                Color[] expected = Render(renderer, dt =>
+                {
+                    dt.FillPolygon(Vector2.Zero, vertices, Color.Blue);
+                    dt.StrokePolygon(Vector2.Zero, vertices, Color.Red, 6, false, order, DrawContext.Primitives);
+                });
+                Color[] actual = Render(renderer, dt => dt.StrokeAndFillPolygon(Vector2.Zero, vertices, Color.Red, Color.Blue, 6, false, order));
+                Color[] computed = Render(renderer, dt => dt.StrokeAndFillPolygon(Vector2.Zero, vertices, Color.Red, Color.Blue, 6, false));
+
+                AssertSamePixels(expected, actual, $"winding {order}");
+                anyDifference |= !expected.AsSpan().SequenceEqual(computed);
+            }
+
+            //  One of the two windings is not the computed one, or the comparison above proves nothing.
+            Assert.True(anyDifference);
+        });
+    }
+
     [GpuFact]
     public void StrokeAndFillPolygon_FromAnEnumeration_DrawsThePixelsOfTheArray()
     {
@@ -486,7 +514,7 @@ public class StrokePolygonGpuTests
 
                 foreach (bool centred in new[] { true, false })
                 {
-                    Color[] expected = Render(renderer, dt => OldStrokeAndFillPolygon(renderer, dt, Origin, vertices, StrokeColor, FillColor, Thickness, centred));
+                    Color[] expected = Render(renderer, dt => OldStrokeAndFillPolygon(renderer, dt, Origin, vertices, StrokeColor, FillColor, Thickness, centred, WindingOrder.Clockwise));
                     drawn += expected.Any(p => p != Color.Black) ? 1 : 0;
                     foreach ((string inputName, IReadOnlyList<Vector2> input) in new (string, IReadOnlyList<Vector2>)[] { ("array", vertices), ("list", list) })
                     {
@@ -528,7 +556,7 @@ public class StrokePolygonGpuTests
 
     /// <summary>The fingerprint of the vertex stream of each variant over the whole corpus (the number of vertices and a SHA-256 of their bits), captured on the product code of before T1.1: <c>StrokePolygon</c> and
     /// <c>StrokeAndFillPolygon</c> were called on the polygons of <see cref="CorpusPlusSmallPolygons"/> (the thickness of the polygon <c>i</c> is <c>Thicknesses[i % 3]</c>, the origin <see cref="FractionalOrigin"/>) and
-    /// the vertices that each call left in the <see cref="PrimitiveBatch"/> were hashed in order, as X, Y, Z (the bits of the three floats) and the packed colour.</summary>
+    /// the vertices that each call left in the <see cref="PrimitiveBatch"/> were hashed in order, as X, Y, Z (the bits of the three floats) and the packed colour. The two "winding given" streams of <c>StrokeAndFillPolygon</c> were captured again when it started to pass that winding on; they are those of the engine backend.</summary>
     private static readonly Dictionary<string, (long Vertices, string Hash)> FrozenStreams = new()
     {
         ["StrokePolygon, centred"] = (2912760L, "AF6F4FACB7714D1F556AC65017F6BDB4"),
@@ -537,8 +565,8 @@ public class StrokePolygonGpuTests
         ["StrokePolygon, inside, winding given counter-clockwise"] = (3165570L, "261C1BD261CD61787AA7D67E32C41E02"),
         ["StrokeAndFillPolygon, centred"] = (3812235L, "09A77285DD87303311ECEA84B5D7B99A"),
         ["StrokeAndFillPolygon, inside, winding computed"] = (4065045L, "5E9DA9D5FC94F402A92DA17862787133"),
-        ["StrokeAndFillPolygon, inside, winding given clockwise"] = (4065045L, "5E9DA9D5FC94F402A92DA17862787133"),
-        ["StrokeAndFillPolygon, inside, winding given counter-clockwise"] = (4065045L, "5E9DA9D5FC94F402A92DA17862787133"),
+        ["StrokeAndFillPolygon, inside, winding given clockwise"] = (4065045L, "562BA7716A95FF291080D9547D9D4F86"),
+        ["StrokeAndFillPolygon, inside, winding given counter-clockwise"] = (4065045L, "D58F254F9B644A75F8C66277C4AAA1FD"),
     };
 
     /// <summary>The corpus of <see cref="PolygonCorpus"/> and the polygons of one and two vertices (the corpus has none of one vertex, and the two-vertex polygon of <c>StrokePolygon</c> is a single edge).</summary>
@@ -595,7 +623,7 @@ public class StrokePolygonGpuTests
                         foreach ((string inputName, IReadOnlyList<Vector2> input) in new (string, IReadOnlyList<Vector2>)[] { ("array", c.Vertices), ("list", list) })
                         {
                             Action reference = variant.Fill
-                                ? () => OldStrokeAndFillPolygon(renderer, dt, FractionalOrigin, c.Vertices, StrokeColor, FillColor, thickness, variant.Centred)
+                                ? () => OldStrokeAndFillPolygon(renderer, dt, FractionalOrigin, c.Vertices, StrokeColor, FillColor, thickness, variant.Centred, variant.Order)
                                 : () => OldStrokePolygon(renderer, dt, FractionalOrigin, c.Vertices, StrokeColor, thickness, variant.Centred, variant.Order, DrawContext.Primitives);
                             Action product = variant.Fill
                                 ? () => dt.StrokeAndFillPolygon(FractionalOrigin, input, StrokeColor, FillColor, thickness, variant.Centred, variant.Order)
