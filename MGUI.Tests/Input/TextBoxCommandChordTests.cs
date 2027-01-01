@@ -44,6 +44,45 @@ public class TextBoxCommandChordTests
         Assert.Equal(character.ToString(), h.TextBox.Text);
     }
 
+    // Control with these letters is a shortcut (cut, copy, paste, undo, redo, select all, duplicate): AltGr is not.
+    [Theory]
+    [InlineData(Keys.X, 'ź')]
+    [InlineData(Keys.C, 'ć')]
+    [InlineData(Keys.V, '@')]
+    [InlineData(Keys.Z, 'ż')]
+    [InlineData(Keys.Y, '¥')]
+    [InlineData(Keys.A, 'ą')]
+    [InlineData(Keys.D, 'đ')]
+    public void AltGrWithAShortcutLetter_WritesItsCharacter(Keys key, char character)
+    {
+        Harness h = Harness.Focused();
+
+        h.KeyFrame(Keys.LeftControl, Keys.RightAlt);
+        h.Runtime.Input.Keyboard.QueueTextInput(character, key);
+        h.KeyFrame(Keys.LeftControl, Keys.RightAlt, key);
+        h.KeyFrame();
+
+        Assert.Equal(character.ToString(), h.TextBox.Text);
+    }
+
+    [Fact]
+    public void ControlAlone_KeepsTheShortcut()
+    {
+        Harness h = Harness.Focused();
+        h.Runtime.Input.Keyboard.QueueTextInput('b', Keys.B);
+        h.KeyFrame(Keys.B);
+        h.KeyFrame();
+
+        h.KeyFrame(Keys.LeftControl);
+        h.KeyFrame(Keys.LeftControl, Keys.A);
+        h.KeyFrame();
+        h.Runtime.Input.Keyboard.QueueTextInput('n', Keys.N);
+        h.KeyFrame(Keys.N);
+        h.KeyFrame();
+
+        Assert.Equal("n", h.TextBox.Text);
+    }
+
     // A host that reports AltGr as the right Alt alone must not lose what is typed.
     [Fact]
     public void ALetterWithTheRightAltAlone_IsWritten()
