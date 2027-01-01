@@ -295,6 +295,25 @@ public class InspectorNarrowLayoutTests
     }
 
     [Fact]
+    public void A_Theme_Change_Cuts_Names_With_The_New_Font()
+    {
+        var harness = Create(NarrowWidth, BuildLongNameTree(null));
+        var row = harness.Row("Shadows/Distance");
+        //  The same theme twice, so that only the size of the font differs: nothing else may move the width of the rows.
+        harness.Desktop.Resources.DefaultTheme = new MGTheme(MGTheme.BuiltInTheme.Dark, harness.Desktop.DefaultFontFamily);
+        harness.Settle();
+        var before = row.Label.Text;
+
+        var theme = new MGTheme(MGTheme.BuiltInTheme.Dark, harness.Desktop.DefaultFontFamily);
+        theme.FontSettings.DefaultFontSize *= 2;
+        harness.Desktop.Resources.DefaultTheme = theme;
+        harness.Settle();
+
+        Assert.True(row.Label.Text.Length < before.Length, row.Label.Text);
+        Assert.True(row.Label.MeasureText(row.Label.Text, false, false).X <= harness.Inspector.EffectiveLabelColumnWidth - MGInspector.ArrowSlotWidth);
+    }
+
+    [Fact]
     public void A_Stacked_Row_Keeps_The_Disabled_State_Mixed_Values_And_The_Reset_Button()
     {
         var value = new Vector3(1, 2, 3);

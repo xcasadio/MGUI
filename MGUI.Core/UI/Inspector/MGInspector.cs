@@ -621,8 +621,8 @@ public class MGInspector : MGSingleContentHost
             row.ApplyTheme(settings);
         }
 
-        // The borders and the font of the theme change the room an editor has and needs.
-        ApplyColumnsToRows();
+        // The borders and the font of the theme change the room an editor has and needs. The rows get the new font after this call.
+        _AreColumnsOutdated = true;
     }
 
     internal bool IsInViewport(MGElement element, Rectangle viewport)
