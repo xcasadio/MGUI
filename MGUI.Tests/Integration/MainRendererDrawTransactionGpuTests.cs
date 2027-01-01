@@ -367,6 +367,56 @@ public class MainRendererDrawTransactionGpuTests
         Assert.Equal(0, mask);
     }
 
+    /// <summary>A family the text engine cannot resolve measures and draws nothing; one it can resolve does both.</summary>
+    [GpuFact]
+    public void AMissingFont_MeasuresAndDrawsNothing_AndAPresentOneBoth()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
+            try
+            {
+                Harness harness = new();
+                using RenderTarget2D target = CreateTarget(device);
+                device.Clear(Color.Transparent);
+                string blank = HashOf(target, device);
+                string family = harness.Renderer.DefaultFontFamily;
+
+                (Vector2 Measured, Vector2 Shadowed, string Pixels) Draw()
+                {
+                    device.Clear(Color.Transparent);
+                    Vector2 measured, shadowed;
+                    using (DrawTransaction dt = (DrawTransaction)harness.Renderer.BeginDrawTransaction(DrawSettings.Default, true))
+                    {
+                        measured = dt.MeasureText(family, CustomFontStyles.Normal, "Text", 12);
+                        shadowed = dt.DrawShadowedText(family, "Text", new Vector2(10, 10), Color.White, Color.Red, 12);
+                        ResolvedFont font = dt.TextEngine.ResolveFont(new FontSpec(family, 12, CustomFontStyles.Normal));
+                        dt.DrawTextViaEngine(font, "Text", new Vector2(10, 40), Color.White, font.DrawOrigin, font.ExactScale);
+                        dt.DrawTextViaEngine(font, "Text".AsSpan(), new Vector2(10, 70), Color.White, font.DrawOrigin, font.ExactScale);
+                    }
+
+                    return (measured, shadowed, HashOf(target, device));
+                }
+
+                var present = Draw();
+                Assert.True(present.Measured.X > 0);
+                Assert.True(present.Shadowed.X > 0);
+                Assert.NotEqual(blank, present.Pixels);
+
+                //  An engine with no font registered resolves no family.
+                harness.Renderer.TextEngine = new FontStashSharpTextEngine();
+                var missing = Draw();
+                Assert.Equal(Vector2.Zero, missing.Measured);
+                Assert.Equal(Vector2.Zero, missing.Shadowed);
+                Assert.Equal(blank, missing.Pixels);
+            }
+            finally
+            {
+                device.SetRenderTarget(null);
+            }
+        });
+    }
+
     /// <summary>The real path: <c>MGDesktop.Update()</c> then <c>MGDesktop.Draw()</c>, which asks the renderer for its transaction. At rest, nothing
     /// is allocated by the update or by the draw, the total over the measured frames being exactly zero, and the frames do draw.</summary>
     [GpuFact]
