@@ -1371,6 +1371,14 @@ public class MGDesktop : ViewModelBase, IMouseHandlerHost, IKeyboardHandlerHost,
     internal void ClearQueuedFocusedKeyboardHandler() => _QueuedFocusedKeyboardHandler = null;
     internal void ClearFocusedKeyboardHandler() => FocusedKeyboardHandler = null;
 
+    /// <summary>Takes the keyboard focus away from whatever has it, at once: <see cref="FocusedKeyboardHandlerChanged"/> is raised before
+    /// this returns, so a field that applies its value when it loses the focus has applied it. A focus request still queued is dropped.</summary>
+    public void ClearKeyboardFocus()
+    {
+        ClearQueuedFocusedKeyboardHandler();
+        ClearFocusedKeyboardHandler();
+    }
+
     /// <summary>Clears the focus, the queued focus and the focus history entries that point at <paramref name="root"/> or inside it, for a subtree
     /// that left its window for good.</summary>
     internal void ForgetKeyboardFocusWithin(MGElement root)

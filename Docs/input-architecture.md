@@ -97,6 +97,7 @@ Les fenetres nested **non modales** n'etablissent aucun contrat d'occlusion clav
 
 ### Livraison et navigation
 
+- **Lettre avec Ctrl ou Alt** (ADR-0070) : une zone de texte n'ecrit rien pour une lettre tapee avec Ctrl sans Alt, ou avec Alt gauche. Ctrl+Alt et Alt droit seuls ecrivent (AltGr). `MGDesktop.ClearKeyboardFocus()` retire le focus sur-le-champ, pour qu'un champ applique sa valeur avant une commande de l'hote.
 - **Livraison exclusive** : `KeyboardHandler` ne livre `Pressed` que si `Owner.HasKeyboardFocus()`. Pas de bubbling : une touche non traitee par l'element focus **n'est pas offerte a ses ancetres**. Les raccourcis de conteneur passent par le `HighPriorityKeyboardHandler` global ou par `TryHandleNavigationAction`.
 - **Ordre de routage** : le desktop detecte les touches de navigation globales ; la navigation n'est routee que si l'evenement n'est pas deja handled ; l'eligibilite du focus est revalidee avant de deleguer ; l'element focus tente `TryHandleNavigationAction(...)` d'abord ; repli de deplacement de focus global sinon.
 - **Navigation semantique** : `UINavigationAction` (Tab/fleches/Submit/Cancel/...) est dispatchee via le virtuel `TryHandleNavigationAction` (surcharge par 23 controles). Clavier et gamepad alimentent le meme vocabulaire.
