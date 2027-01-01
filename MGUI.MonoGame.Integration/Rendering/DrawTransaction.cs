@@ -161,6 +161,8 @@ namespace MGUI.Shared.Rendering
         private BlendState _OpeningBlendState;
         private DepthStencilState _OpeningDepthStencilState;
         private SamplerState _OpeningSamplerState;
+        private SamplerState _OpeningSamplerState1;
+        private SamplerState _OpeningSamplerState2;
         private bool _HasOpeningState;
 
         private void CaptureDeviceState()
@@ -187,6 +189,8 @@ namespace MGUI.Shared.Rendering
             _OpeningBlendState = device.BlendState;
             _OpeningDepthStencilState = device.DepthStencilState;
             _OpeningSamplerState = device.SamplerStates[0];
+            _OpeningSamplerState1 = device.SamplerStates[1];
+            _OpeningSamplerState2 = device.SamplerStates[2];
             _HasOpeningState = true;
         }
 
@@ -216,6 +220,8 @@ namespace MGUI.Shared.Rendering
             device.BlendState = _OpeningBlendState;
             device.DepthStencilState = _OpeningDepthStencilState;
             device.SamplerStates[0] = _OpeningSamplerState;
+            device.SamplerStates[1] = _OpeningSamplerState1;
+            device.SamplerStates[2] = _OpeningSamplerState2;
 
             _OpeningTargets = null;
             _OpeningTarget[0] = default;

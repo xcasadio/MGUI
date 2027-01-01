@@ -247,12 +247,13 @@ public class MainRendererDrawTransactionGpuTests
     }
 
     private sealed record DeviceState(
-        RasterizerState Rasterizer, BlendState Blend, DepthStencilState DepthStencil, SamplerState Sampler, Rectangle Scissor, Viewport View, RenderTarget2D Target)
+        RasterizerState Rasterizer, BlendState Blend, DepthStencilState DepthStencil, SamplerState Sampler, SamplerState Sampler1, SamplerState Sampler2, Rectangle Scissor, Viewport View, RenderTarget2D Target)
     {
         public static DeviceState Of(GraphicsDevice device)
         {
             RenderTargetBinding[] targets = device.GetRenderTargets();
-            return new DeviceState(device.RasterizerState, device.BlendState, device.DepthStencilState, device.SamplerStates[0], device.ScissorRectangle,
+            return new DeviceState(device.RasterizerState, device.BlendState, device.DepthStencilState, device.SamplerStates[0], device.SamplerStates[1],
+                device.SamplerStates[2], device.ScissorRectangle,
                 device.Viewport, targets.Length > 0 ? (RenderTarget2D)targets[0].RenderTarget : null);
         }
     }
@@ -665,6 +666,8 @@ public class MainRendererDrawTransactionGpuTests
         device.BlendState = BlendState.Additive;
         device.DepthStencilState = DepthStencilState.DepthRead;
         device.SamplerStates[0] = SamplerState.AnisotropicWrap;
+        device.SamplerStates[1] = SamplerState.PointWrap;
+        device.SamplerStates[2] = SamplerState.AnisotropicClamp;
         return DeviceState.Of(device);
     }
 
@@ -675,6 +678,37 @@ public class MainRendererDrawTransactionGpuTests
         device.BlendState = BlendState.Opaque;
         device.DepthStencilState = DepthStencilState.Default;
         device.SamplerStates[0] = SamplerState.LinearWrap;
+        device.SamplerStates[1] = SamplerState.LinearWrap;
+        device.SamplerStates[2] = SamplerState.LinearWrap;
+    }
+
+    /// <summary>What is drawn inside a transaction, an effect that reads several textures for instance, sets other samplers than the first one.</summary>
+    [GpuFact]
+    public void ATransaction_GivesBackTheSamplersThatWhatItDrawsSets()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
+            using RenderTarget2D target = CreateTarget(device);
+            try
+            {
+                Harness harness = new();
+                DeviceState caller = SetTheStatesOfACaller(device, target);
+
+                using (harness.Renderer.BeginDrawTransaction(DrawSettings.Default, true))
+                {
+                    device.SamplerStates[0] = SamplerState.PointClamp;
+                    device.SamplerStates[1] = SamplerState.PointClamp;
+                    device.SamplerStates[2] = SamplerState.PointClamp;
+                }
+
+                Assert.Equal(caller, DeviceState.Of(device));
+            }
+            finally
+            {
+                ResetTheStates(device);
+            }
+        });
     }
 
     [GpuFact]

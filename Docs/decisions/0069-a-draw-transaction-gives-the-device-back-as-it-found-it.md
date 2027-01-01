@@ -10,9 +10,9 @@ The UI draws with the scissor test on, and its transaction left it on the `Graph
 
 ## Decision
 
-- When a transaction is opened (constructed or re-armed), it keeps the render targets, the viewport, the scissor rectangle, the rasterizer, blend and depth-stencil states and the sampler of slot 0 of the device.
+- When a transaction is opened (constructed or re-armed), it keeps the render targets, the viewport, the scissor rectangle, the rasterizer, blend and depth-stencil states and the samplers of slots 0 to 2 of the device (slots 1 and 2 since 2027-01-01, as the transaction of CasaEngine did).
 - `Dispose` ends the batch, then gives them back, whether the end of the batch succeeds or throws. This replaces what ADR-0032 said about the states left on the device.
-- The same holds for the transaction of the CasaEngine backend (`CasaDrawTransaction`), which also gives back the samplers of slots 1 and 2.
+- The same holds for the transaction of the CasaEngine backend (`CasaDrawTransaction`).
 - A transaction opened while another one draws, on another renderer, gives back the states of the middle of that draw.
 
 ## Consequences
