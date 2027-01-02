@@ -1,4 +1,4 @@
-# ADR-0077: A graph host supplies its type rule and its history
+# ADR-0078: A graph host supplies its type rule and its history
 
 - **Status**: Accepted
 - **Date**: 2027-01-02
