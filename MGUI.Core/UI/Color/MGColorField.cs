@@ -523,7 +523,7 @@ public partial class MGColorField : MGElement
         else
         {
             DrawCheckerboard(DA, bounds);
-            DA.DT.FillRectangle(DA.Offset.ToVector2(), bounds, Value.Value.ToXnaColor() * DA.Opacity);
+            DA.DT.FillRectangle(DA.Offset.ToVector2(), bounds, ColorControlDrawing.ToDrawColor(Value.Value) * DA.Opacity);
         }
 
         DrawRectangleBorder(DA, bounds, BorderColor);

@@ -98,7 +98,7 @@ public class MGColorPaletteView : MGElement
         {
             var swatchBounds = GetSwatchBounds(bounds, index, Columns, SwatchSize, Spacing, BorderThickness);
             DrawCheckerboard(DA, swatchBounds);
-            DA.DT.FillRectangle(DA.Offset.ToVector2(), swatchBounds, Palette.Swatches[index].Value.ToXnaColor() * DA.Opacity);
+            DA.DT.FillRectangle(DA.Offset.ToVector2(), swatchBounds, ColorControlDrawing.ToDrawColor(Palette.Swatches[index].Value) * DA.Opacity);
             DrawRectangleBorder(DA, swatchBounds, ReferenceEquals(Palette.Swatches[index], SelectedSwatch) ? SelectedBorderColor : BorderColor);
             if (index == FocusedSwatchIndex && !ReferenceEquals(Palette.Swatches[index], SelectedSwatch))
             {

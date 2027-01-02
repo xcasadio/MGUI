@@ -235,7 +235,7 @@ public class MGColorPreview : MGElement
         }
 
         var actual = forceOpaque ? value.WithAlpha(1f) : value;
-        DA.DT.FillRectangle(DA.Offset.ToVector2(), bounds, actual.ToXnaColor() * DA.Opacity);
+        DA.DT.FillRectangle(DA.Offset.ToVector2(), bounds, ColorControlDrawing.ToDrawColor(actual) * DA.Opacity);
     }
 
     private void DrawCheckerboard(ElementDrawArgs DA, Rectangle bounds)

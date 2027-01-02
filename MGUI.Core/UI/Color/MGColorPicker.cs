@@ -1080,8 +1080,8 @@ public class MGColorPicker : MGElement
             {
                 var top = content.Top + content.Height * segment / 6;
                 var bottom = content.Top + content.Height * (segment + 1) / 6;
-                var from = MGColorSlider.GetGradientColor(ColorSliderChannel.Hue, segment / 6f, Value).ToXnaColor() * DA.Opacity;
-                var to = MGColorSlider.GetGradientColor(ColorSliderChannel.Hue, (segment + 1) / 6f, Value).ToXnaColor() * DA.Opacity;
+                var from = MGColorSlider.GetGradientColor(ColorSliderChannel.Hue, segment / 6f, Value.WithAlpha(1f)).ToXnaColor() * DA.Opacity;
+                var to = MGColorSlider.GetGradientColor(ColorSliderChannel.Hue, (segment + 1) / 6f, Value.WithAlpha(1f)).ToXnaColor() * DA.Opacity;
                 FillGradient(DA, new Rectangle(content.Left, top, content.Width, bottom - top), from, from, to, to);
             }
 
@@ -1117,7 +1117,7 @@ public class MGColorPicker : MGElement
         for (var x = content.Left; x < content.Right; x++)
         {
             var percent = content.Width <= 1 ? 0f : (x - content.Left) / (float)(content.Width - 1);
-            var color = MGColorSlider.GetGradientColor(ColorSliderChannel.Alpha, percent, opaqueBase).ToXnaColor() * DA.Opacity;
+            var color = ColorControlDrawing.ToDrawColor(MGColorSlider.GetGradientColor(ColorSliderChannel.Alpha, percent, opaqueBase)) * DA.Opacity;
             DA.DT.FillRectangle(DA.Offset.ToVector2(), new Rectangle(x, content.Top, 1, content.Height), color);
         }
 
@@ -1187,7 +1187,7 @@ public class MGColorPicker : MGElement
             for (var index = 0; index < _hueSliderCache.Length; index++)
             {
                 var percent = _hueSliderCache.Length <= 1 ? 0f : index / (float)(_hueSliderCache.Length - 1);
-                _hueSliderCache[index] = MGColorSlider.GetGradientColor(ColorSliderChannel.Hue, percent, Value).ToXnaColor();
+                _hueSliderCache[index] = MGColorSlider.GetGradientColor(ColorSliderChannel.Hue, percent, Value.WithAlpha(1f)).ToXnaColor();
             }
         }
 
@@ -1233,8 +1233,8 @@ public class MGColorPicker : MGElement
         else
         {
             DrawCheckerboard(DA, content);
-            DA.DT.FillRectangle(DA.Offset.ToVector2(), previousBounds, PreviousValue.ToXnaColor() * DA.Opacity);
-            DA.DT.FillRectangle(DA.Offset.ToVector2(), currentBounds, currentPreview.ToXnaColor() * DA.Opacity);
+            DA.DT.FillRectangle(DA.Offset.ToVector2(), previousBounds, ColorControlDrawing.ToDrawColor(PreviousValue) * DA.Opacity);
+            DA.DT.FillRectangle(DA.Offset.ToVector2(), currentBounds, ColorControlDrawing.ToDrawColor(currentPreview) * DA.Opacity);
         }
 
         var border = GetPreviewBorderColor(currentPreview);
@@ -1248,7 +1248,7 @@ public class MGColorPicker : MGElement
         Rectangle darkBounds = new(bounds.X, bounds.Y + topHeight, bounds.Width, Math.Max(0, bounds.Height - topHeight));
         DA.DT.FillRectangle(DA.Offset.ToVector2(), lightBounds, Color.White * DA.Opacity);
         DA.DT.FillRectangle(DA.Offset.ToVector2(), darkBounds, Color.Black * DA.Opacity);
-        var overlay = value.ToXnaColor() * DA.Opacity;
+        var overlay = ColorControlDrawing.ToDrawColor(value) * DA.Opacity;
         DA.DT.FillRectangle(DA.Offset.ToVector2(), lightBounds, overlay);
         DA.DT.FillRectangle(DA.Offset.ToVector2(), darkBounds, overlay);
     }

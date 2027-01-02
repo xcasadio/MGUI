@@ -143,6 +143,7 @@ public class MGColorSlider : MGElement
     private int GradientCacheLength;
     private ColorSliderChannel GradientCacheChannel;
     private ColorValue GradientCacheBaseColor;
+    private bool GradientCacheOverCheckerboard;
 
     public MGColorSlider(MGWindow window, ColorSliderChannel channel)
         : this(window, channel, Orientation.Horizontal)
@@ -393,16 +394,19 @@ public class MGColorSlider : MGElement
     private Color[] GetGradientCache(int length)
     {
         var actualLength = Math.Max(0, length);
-        if (GradientCache == null || GradientCacheLength != actualLength || GradientCacheChannel != Channel || GradientCacheBaseColor != BaseColor)
+        if (GradientCache == null || GradientCacheLength != actualLength || GradientCacheChannel != Channel || GradientCacheBaseColor != BaseColor || GradientCacheOverCheckerboard != ShowCheckerboard)
         {
             GradientCacheLength = actualLength;
             GradientCacheChannel = Channel;
             GradientCacheBaseColor = BaseColor;
+            GradientCacheOverCheckerboard = ShowCheckerboard;
             GradientCache = new Color[actualLength];
             for (var index = 0; index < GradientCache.Length; index++)
             {
                 var percent = GradientCache.Length <= 1 ? 0f : index / (float)(GradientCache.Length - 1);
-                GradientCache[index] = GetGradientColor(Channel, percent, BaseColor).ToXnaColor();
+                //  The ramp of the alpha, or one shown over a checkerboard, is translucent; the others do not depend on the alpha.
+                var color = GetGradientColor(Channel, percent, BaseColor);
+                GradientCache[index] = ColorControlDrawing.ToDrawColor(Channel == ColorSliderChannel.Alpha || ShowCheckerboard ? color : color.WithAlpha(1f));
             }
         }
 

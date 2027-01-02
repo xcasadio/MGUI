@@ -21,6 +21,14 @@ internal static class ColorControlDrawing
         }
     }
 
+    /// <summary>The color to hand to the batch of the interface, which blends premultiplied colors: <see cref="ColorValue.ToXnaColor"/>
+    /// keeps the channels apart from the alpha. An opaque color is unchanged.</summary>
+    internal static Color ToDrawColor(ColorValue value)
+    {
+        var color = value.ToXnaColor();
+        return Color.FromNonPremultiplied(color.R, color.G, color.B, color.A);
+    }
+
     /// <summary>Fills the four edges of <paramref name="bounds"/>, inside it.</summary>
     internal static void DrawBorder(ElementDrawArgs DA, Rectangle bounds, int thickness, Color color)
     {
