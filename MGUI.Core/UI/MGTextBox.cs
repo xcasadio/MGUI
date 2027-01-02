@@ -1713,20 +1713,19 @@ public class MGTextBox : MGElement, ITextEntryHost
                                     int SelectionStart = CurrentSelection.Value.ActualStartIndex(Text);
                                     int SelectionEnd = CurrentSelection.Value.ActualEndIndex(Text);
                                     var NewValue = CurrentText.Substring(0, SelectionStart) + ClipboardText + CurrentText.Substring(SelectionEnd);
-                                    if (SetText(NewValue))
+                                    var Changed = SetText(NewValue);
+                                    if (Changed)
                                     {
                                         AddUndoState(UndoState);
+                                    }
+
+                                    //  Pasting the selected text changes nothing, but the selection is still replaced by what was pasted.
+                                    if (Changed || GetTextBackingField() == NewValue)
+                                    {
                                         CurrentSelection = null;
                                         TextBlockElement.UpdateLines();
                                         var NumCharactersInserted = ClipboardText.Length;
                                         _ = Caret.MoveToOriginalCharacterIndexOrRight(SelectionStart + NumCharactersInserted - 1, false);
-                                    }
-                                    //  We should still clear the selection even if pasting didn't change the text value.
-                                    //  EX: Text="Foo", Clipboard="oo", Select the text "oo" and paste.
-                                    //  Text attempts to change from "Foo" to "Foo", SetText returns false since nothing changed, so previous if-statement didn't execute
-                                    else if (GetTextBackingField() == NewValue)
-                                    {
-                                        CurrentSelection = null;
                                     }
                                 }
                                 else if (Caret.HasPosition)
@@ -1806,9 +1805,15 @@ public class MGTextBox : MGElement, ITextEntryHost
                     int SelectionEnd = CurrentSelection.Value.ActualEndIndex(Text);
                     var CurrentText = GetTextBackingField();
                     var NewValue = CurrentText.Substring(0, SelectionStart) + e.PrintableValue + CurrentText.Substring(SelectionEnd);
-                    if (SetText(NewValue))
+                    var Changed = SetText(NewValue);
+                    if (Changed)
                     {
                         AddUndoState(UndoState);
+                    }
+
+                    //  Typing the selected text again changes nothing, but the selection is still replaced by what was typed.
+                    if (Changed || GetTextBackingField() == NewValue)
+                    {
                         CurrentSelection = null;
                         TextBlockElement.UpdateLines();
                         var NumCharactersInserted = IsTab ? MGTextRun.TabSpacesCount : 1;
