@@ -25,6 +25,24 @@ public class ColorFieldThemeTests
         Assert.Equal(text, Assert.Single(transaction.DrawTextCalls).Color);
     }
 
+    [Theory]
+    [InlineData(MGTheme.BuiltInTheme.Dark)]
+    [InlineData(MGTheme.BuiltInTheme.Dark_Blue)]
+    [InlineData(MGTheme.BuiltInTheme.Light_Gray)]
+    public void TheValueTextIsReadableOnEveryBuiltInTheme(MGTheme.BuiltInTheme name)
+    {
+        var (field, transaction, theme) = Draw(_ => { }, name);
+        Color text = Assert.Single(transaction.DrawTextCalls).Color;
+
+        Assert.True(ThemeContrast.Ratio(text, field.TextStripBackgroundColor) >= 4.5f, $"{name}: {text} on {field.TextStripBackgroundColor}");
+        Assert.True(ThemeContrast.Ratio(text, field.TextStripInvalidBackgroundColor) >= 4.5f, $"{name}: {text} on {field.TextStripInvalidBackgroundColor}");
+        if (theme.GetBackgroundBrush(MGElementType.TextBox).NormalValue is MGSolidFillBrush input)
+        {
+            Assert.Equal(input.Color, field.BackgroundColor);
+            Assert.Equal(input.Color, field.TextStripBackgroundColor);
+        }
+    }
+
     [Fact]
     public void ColoursTheHostSets_WinOverTheTheme()
     {
@@ -44,11 +62,12 @@ public class ColorFieldThemeTests
     private static Color InputColor(MGTheme theme)
         => Assert.IsType<MGSolidFillBrush>(theme.GetBackgroundBrush(MGElementType.TextBox).NormalValue).Color;
 
-    private static (MGColorField, GraphNoOpDrawTransaction, MGTheme) Draw(Action<MGColorField> setUp)
+    private static (MGColorField, GraphNoOpDrawTransaction, MGTheme) Draw(Action<MGColorField> setUp,
+        MGTheme.BuiltInTheme name = MGTheme.BuiltInTheme.Dark)
     {
         GraphTestRuntime runtime = new(new Rectangle(0, 0, 640, 360));
         MGDesktop desktop = new(runtime);
-        MGTheme theme = new(MGTheme.BuiltInTheme.Dark, desktop.DefaultFontFamily);
+        MGTheme theme = new(name, desktop.DefaultFontFamily);
         desktop.Resources.DefaultTheme = theme;
         MGWindow window = new(desktop, 0, 0, 300, 200);
         desktop.Windows.Add(window);

@@ -571,16 +571,20 @@ public class InspectorFixesTests
         Assert.Equal(new Vector3(4, 9, 6), property.Second);
     }
 
-    [Fact]
-    public void The_Color_Field_Text_Stays_Readable_On_Its_Strip()
+    [Theory]
+    [InlineData(MGTheme.BuiltInTheme.Dark)]
+    [InlineData(MGTheme.BuiltInTheme.Dark_Blue)]
+    [InlineData(MGTheme.BuiltInTheme.Light_Gray)]
+    public void The_Color_Field_Text_Stays_Readable_On_Its_Strip(MGTheme.BuiltInTheme theme)
     {
         var runtime = new GraphTestRuntime(new Rectangle(0, 0, 320, 200));
         var desktop = new MGDesktop(runtime);
+        desktop.Resources.DefaultTheme = new MGTheme(theme, desktop.DefaultFontFamily);
         var window = new MGWindow(desktop, 0, 0, 300, 180);
         var field = new MGColorField(window);
 
         // The strip and its text follow the theme together, so one is light and the other dark.
-        Assert.True(Math.Abs(Luminance(field.TextStripBackgroundColor) - Luminance(field.TextStripForegroundColor)) > 0.5f);
+        Assert.True(Math.Abs(Luminance(field.TextStripBackgroundColor) - Luminance(field.TextStripForegroundColor)) > 0.6f);
     }
 
     private static float Luminance(Color color) => (0.2126f * color.R + 0.7152f * color.G + 0.0722f * color.B) / 255f;

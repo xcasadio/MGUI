@@ -621,7 +621,7 @@ public class MGSlider : MGElement
 
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     private bool _ShowValueLabel;
-    /// <summary>If true, the current value will be displayed as a text overlay centered on this slider.<para/>
+    /// <summary>If true, the current value is displayed as text beside the track: on the right of a horizontal slider, under a vertical one.<para/>
     /// Default value: false<para/>
     /// See also: <see cref="ValueLabelFormat"/></summary>
     public bool ShowValueLabel
@@ -780,7 +780,7 @@ public class MGSlider : MGElement
 
             AcceptsMouseScrollWheel = false;
 
-            ValueLabelElement = new(Window, "", Color.White, Theme.FontSettings.SmallFontSize);
+            ValueLabelElement = new(Window, "", null, Theme.FontSettings.SmallFontSize);
             ValueLabelComponent = new(ValueLabelElement, ComponentUpdatePriority.AfterContents, ComponentDrawPriority.BeforeContents,
                 true, true, false, false, false, false, false,
                 (AvailableBounds, ComponentSize) => Orientation == Orientation.Vertical
@@ -919,6 +919,12 @@ public class MGSlider : MGElement
     private void HandleSliderInput(Vector2 CursorPosition)
     {
         var NumberLineBounds = ComputeNumberLineBounds(LayoutBounds);
+        //  The room of the value label and the thumb can leave no track: a position on it then stands for no value.
+        if (Orientation == Orientation.Horizontal ? NumberLineBounds.Width <= 0 : NumberLineBounds.Height <= 0)
+        {
+            return;
+        }
+
         if (Orientation == Orientation.Horizontal)
         {
             var Percent = (CursorPosition.X - NumberLineBounds.Left) / NumberLineBounds.Width;
