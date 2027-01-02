@@ -159,12 +159,17 @@ internal sealed class InspectorTextField
     private readonly EventHandler<BaseKeyPressedEventArgs> _KeyPressed;
     private readonly EventHandler<EventArgs<MGElement>> _FocusChanged;
     private MGDesktop _SubscribedDesktop;
+    private readonly Func<string> _FullText;
     private string _ShownText = string.Empty;
+    private string _RoundedText;
     private bool _IsCommitting;
 
-    public InspectorTextField(MGWindow window, int characterLimit, bool isMultiline, Func<string, bool> tryCommit)
+    /// <param name="fullText">The whole value behind a rounded text (<see cref="ShowRounded"/>), formatted only while the field has the
+    /// focus.</param>
+    public InspectorTextField(MGWindow window, int characterLimit, bool isMultiline, Func<string, bool> tryCommit, Func<string> fullText = null)
     {
         _TryCommit = tryCommit;
+        _FullText = fullText;
         _TextBox = new MGTextBox(window, characterLimit)
         {
             AcceptsReturn = isMultiline,
@@ -192,6 +197,15 @@ internal sealed class InspectorTextField
             if (ReferenceEquals(e.PreviousValue, _TextBox) && !ReferenceEquals(e.NewValue, _TextBox))
             {
                 CommitText();
+                if (_RoundedText != null && !string.Equals(_ShownText, _RoundedText, StringComparison.Ordinal))
+                {
+                    Display(_RoundedText);
+                }
+            }
+            else if (_RoundedText != null && ReferenceEquals(e.NewValue, _TextBox) && !ReferenceEquals(e.PreviousValue, _TextBox)
+                     && string.Equals(_TextBox.Text, _ShownText, StringComparison.Ordinal))
+            {
+                ShowWholeValue();
             }
         };
         _TextBox.KeyboardHandler.Pressed += _KeyPressed;
@@ -245,6 +259,31 @@ internal sealed class InspectorTextField
     /// <summary>Shows <paramref name="text"/> unless the user is typing.</summary>
     public void Show(string text)
     {
+        _RoundedText = null;
+        Display(text);
+    }
+
+    /// <summary>Shows a rounded number; the whole value replaces it while the field has the focus. The text of the focused field is what a
+    /// commit compares with, so neither of the two is ever written back.</summary>
+    public void ShowRounded(string rounded)
+    {
+        _RoundedText = rounded;
+        Display(IsFocused ? _FullText() : rounded);
+    }
+
+    private void ShowWholeValue()
+    {
+        var caret = _TextBox.Caret;
+        var wasAtEnd = caret.HasPosition && caret.Position.Value.IndexInOriginalText >= (_TextBox.Text?.Length ?? 0);
+        Display(_FullText());
+        if (wasAtEnd)
+        {
+            caret.MoveToOriginalCharacterIndexOrEnd(_ShownText.Length, true);
+        }
+    }
+
+    private void Display(string text)
+    {
         _TextBox.ClearTextHistory();
         text ??= string.Empty;
         _ShownText = text;
@@ -285,7 +324,7 @@ internal sealed class InspectorTextField
         {
             if (!_TryCommit(text))
             {
-                Show(_ShownText);
+                RestoreShownText();
             }
         }
         finally
@@ -382,15 +421,14 @@ public sealed class InspectorBoolEditor : InspectorValueEditor<bool>
 public sealed class InspectorNumberEditor<T> : InspectorValueEditor<T>
     where T : struct, INumber<T>
 {
-    private static readonly bool IsFractional = typeof(T) == typeof(float) || typeof(T) == typeof(double)
-        || typeof(T) == typeof(decimal) || typeof(T) == typeof(Half);
+    private static readonly bool IsFractional = InspectorNumberFormat.IsFractional<T>();
 
     private readonly InspectorTextField _Field;
 
     public InspectorNumberEditor(MGWindow window)
         : base(window)
     {
-        _Field = new InspectorTextField(window, 64, false, TryCommitText);
+        _Field = new InspectorTextField(window, 64, false, TryCommitText, () => ShownValue.ToString(null, CultureInfo.InvariantCulture));
     }
 
     public override MGElement Element => _Field.TextBox;
@@ -400,7 +438,7 @@ public sealed class InspectorNumberEditor<T> : InspectorValueEditor<T>
     protected override void OnBound(IInspectorProperty<T> property) => _Field.Attach();
     public override void CommitPendingEdit() => _Field.CommitIfEditing();
     protected override void OnUnbinding() => _Field.Detach();
-    protected override void Show(T value) => _Field.Show(value.ToString(null, CultureInfo.InvariantCulture));
+    protected override void Show(T value) => _Field.ShowRounded(InspectorNumberFormat.Rounded(value));
     protected override void ShowMixed() => _Field.Show(MixedValueText);
     public override void SetReadOnly(bool isReadOnly) => _Field.TextBox.IsReadonly = isReadOnly;
 
@@ -733,7 +771,8 @@ public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>, IInspect
         {
             _Grid.AddColumn(GridLength.CreateWeightedLength(1));
             var axisIndex = axis;
-            var field = new InspectorTextField(window, 64, false, text => TryCommitAxis(axisIndex, text));
+            var field = new InspectorTextField(window, 64, false, text => TryCommitAxis(axisIndex, text),
+                () => _ShownAxes[axisIndex].ToString(CultureInfo.InvariantCulture));
             _Fields[axis] = field;
 
             var mark = new MGBorder(window)
@@ -823,7 +862,7 @@ public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>, IInspect
             if (!_HasShownAxes || component != _ShownAxes[axis])
             {
                 _ShownAxes[axis] = component;
-                _Fields[axis].Show(component.ToString(CultureInfo.InvariantCulture));
+                _Fields[axis].ShowRounded(InspectorNumberFormat.Rounded(component));
             }
             else
             {
