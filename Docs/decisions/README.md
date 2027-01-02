@@ -88,3 +88,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0073 | A host can use the renderer only to draw | Accepted | 2027-01-01 |
 | ADR-0074 | An Inspector vector row takes two levels when narrow | Accepted | 2027-01-01 |
 | ADR-0076 | An element keeps its rounded geometry, and the shared geometry cache is bounded | Accepted | 2027-01-02 |
+| ADR-0077 | A graph host supplies its type rule and its history | Accepted | 2027-01-02 |

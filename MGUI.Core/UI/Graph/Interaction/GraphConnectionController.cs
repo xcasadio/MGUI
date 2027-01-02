@@ -5,7 +5,6 @@ namespace MGUI.Core.UI.Graph;
 public sealed class GraphConnectionController
 {
     private readonly MGGraphView GraphView;
-    private readonly GraphTypeCompatibilityService CompatibilityService = new();
 
     public bool IsDragging { get; private set; }
     public Guid StartPortId { get; private set; }
@@ -105,7 +104,7 @@ public sealed class GraphConnectionController
             return GraphConnectionValidationResult.Invalid(nameof(GraphConnectionController), diagnostic);
         }
 
-        return CompatibilityService.ValidateConnection(GraphView.Document, edge.SourceNodeId, edge.SourcePortId, edge.TargetNodeId, edge.TargetPortId);
+        return Validate(edge, FindReplacedEdge(edge));
     }
 
     public bool TryCreateConnection(Guid firstPortId, Guid secondPortId)
@@ -116,7 +115,8 @@ public sealed class GraphConnectionController
             return false;
         }
 
-        var validation = CompatibilityService.ValidateConnection(GraphView.Document, edge.SourceNodeId, edge.SourcePortId, edge.TargetNodeId, edge.TargetPortId);
+        var replaced = FindReplacedEdge(edge);
+        var validation = Validate(edge, replaced);
         PreviewValidationResult = validation;
         LastDiagnostic = validation.Message;
         if (!validation.IsValid)
@@ -124,7 +124,36 @@ public sealed class GraphConnectionController
             return false;
         }
 
-        return GraphView.Commands.Execute(GraphView.Document, new ConnectPortsCommand(edge));
+        IGraphCommand command = replaced == null
+            ? new ConnectPortsCommand(edge)
+            : new GraphBatchCommand("Replace Connection", new IGraphCommand[] { new DisconnectPortsCommand(replaced.Id), new ConnectPortsCommand(edge) });
+        return GraphView.Commands.Execute(GraphView.Document, command);
+    }
+
+    private GraphConnectionValidationResult Validate(GraphEdgeModel edge, GraphEdgeModel replaced)
+        => GraphView.Document.Compatibility.ValidateConnection(GraphView.Document, edge.SourceNodeId, edge.SourcePortId,
+            edge.TargetNodeId, edge.TargetPortId, replaced?.Id);
+
+    // The wire a new one takes the place of: another source into the same single input, when the view asks for it.
+    private GraphEdgeModel FindReplacedEdge(GraphEdgeModel edge)
+    {
+        if (!GraphView.ReplaceSingleInputConnections
+            || GraphView.Document.TryGetPort(edge.TargetNodeId, edge.TargetPortId)?.Cardinality != GraphPortCardinality.Single)
+        {
+            return null;
+        }
+
+        for (var i = 0; i < GraphView.Document.Edges.Count; i++)
+        {
+            var existing = GraphView.Document.Edges[i];
+            if (existing.TargetNodeId == edge.TargetNodeId && existing.TargetPortId == edge.TargetPortId
+                && (existing.SourceNodeId != edge.SourceNodeId || existing.SourcePortId != edge.SourcePortId))
+            {
+                return existing;
+            }
+        }
+
+        return null;
     }
 
     public bool DeleteSelectedEdges()

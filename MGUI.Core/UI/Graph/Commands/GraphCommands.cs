@@ -281,7 +281,8 @@ public sealed class DisconnectPortsCommand : IGraphCommand
             return false;
         }
 
-        document.AddEdge(Edge, validate: true);
+        // The edge was there before: restoring it needs no new validation, which a host rule could refuse half way through a batch.
+        document.AddEdge(Edge, validate: false);
         return true;
     }
 }
@@ -440,6 +441,62 @@ public sealed class EditCommentCommand : IGraphCommand
         comment.Title = title ?? string.Empty;
         comment.Text = text ?? string.Empty;
         comment.Bounds = bounds;
+        document.NotifyGraphChanged();
+        return true;
+    }
+}
+
+/// <summary>Sets one of <see cref="GraphNodeModel.Properties"/>, or removes it when the new value is null.</summary>
+public sealed class SetNodePropertyCommand : IGraphCommand
+{
+    private readonly Guid NodeId;
+    private readonly string Key;
+    private readonly string NewValue;
+    private string OldValue;
+    public string Name => "Set Node Property";
+
+    public SetNodePropertyCommand(Guid nodeId, string key, string newValue)
+    {
+        NodeId = nodeId;
+        Key = string.IsNullOrEmpty(key) ? throw new ArgumentException("Property key is required.", nameof(key)) : key;
+        NewValue = newValue;
+    }
+
+    /// <summary>Returns false, and enters no history, when the node is missing or already has the value.</summary>
+    public bool Execute(GraphDocument document)
+    {
+        var node = document?.TryGetNode(NodeId);
+        if (node == null)
+        {
+            return false;
+        }
+
+        node.Properties.TryGetValue(Key, out OldValue);
+        return Apply(document, node, OldValue, NewValue);
+    }
+
+    public bool Undo(GraphDocument document)
+    {
+        var node = document?.TryGetNode(NodeId);
+        return node != null && Apply(document, node, NewValue, OldValue);
+    }
+
+    private bool Apply(GraphDocument document, GraphNodeModel node, string from, string to)
+    {
+        if (string.Equals(from, to, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (to == null)
+        {
+            node.Properties.Remove(Key);
+        }
+        else
+        {
+            node.Properties[Key] = to;
+        }
+
         document.NotifyGraphChanged();
         return true;
     }

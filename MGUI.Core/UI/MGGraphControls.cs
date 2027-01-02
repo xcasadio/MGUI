@@ -77,7 +77,26 @@ public class MGGraphView : MGSingleContentHost
     public GraphViewportTransform Viewport => ViewportTransform;
     public GraphEdgeGeometryCache EdgeGeometryCache { get; } = new();
     public GraphCullingService CullingService { get; } = new();
-    public GraphCommandStack Commands { get; } = new();
+    private GraphCommandStack _Commands = new();
+
+    /// <summary>Where every gesture is executed and undone. A host gives its own to share its history; null restores a local one.</summary>
+    public GraphCommandStack Commands
+    {
+        get => _Commands;
+        set => _Commands = value ?? new GraphCommandStack();
+    }
+
+    /// <summary>Whether a wire dropped on a single input that has one takes its place, as one undoable step.</summary>
+    public bool ReplaceSingleInputConnections { get; set; }
+
+    /// <summary>
+    /// The key of <see cref="GraphNodeModel.EditorMetadata"/> that, set to "true", keeps a node from being deleted or copied.
+    /// </summary>
+    public const string PermanentNodeMetadataKey = "Permanent";
+
+    private static bool IsPermanent(GraphNodeModel node)
+        => node.EditorMetadata.TryGetValue(PermanentNodeMetadataKey, out var value)
+           && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
     public GraphSelectionManager Selection { get; }
     public GraphConnectionController ConnectionController { get; }
     public GraphNodePalette NodePalette { get; set; } = GraphNodePalette.CreateDefault();
@@ -1136,6 +1155,7 @@ public class MGGraphView : MGSingleContentHost
         }
 
         HashSet<Guid> selectedNodeIds = new(SelectedNodeIds);
+        selectedNodeIds.RemoveWhere(id => Document.TryGetNode(id) is { } selected && IsPermanent(selected));
         List<IGraphCommand> commands = new();
 
         foreach (var edgeId in SelectedEdgeIds)
@@ -1281,7 +1301,7 @@ public class MGGraphView : MGSingleContentHost
         foreach (var nodeId in selectedNodeIds)
         {
             var node = Document.TryGetNode(nodeId);
-            if (node != null)
+            if (node != null && !IsPermanent(node))
             {
                 selectionDocument.AddNode(CloneNode(node));
             }
@@ -1290,7 +1310,7 @@ public class MGGraphView : MGSingleContentHost
         for (var edgeIndex = 0; edgeIndex < Document.Edges.Count; edgeIndex++)
         {
             var edge = Document.Edges[edgeIndex];
-            if (edge != null && selectedNodeIds.Contains(edge.SourceNodeId) && selectedNodeIds.Contains(edge.TargetNodeId))
+            if (edge != null && selectionDocument.TryGetNode(edge.SourceNodeId) != null && selectionDocument.TryGetNode(edge.TargetNodeId) != null)
             {
                 selectionDocument.AddEdge(new GraphEdgeModel(edge.Id, edge.SourceNodeId, edge.SourcePortId, edge.TargetNodeId, edge.TargetPortId)
                 {
@@ -1518,7 +1538,7 @@ public class MGGraphView : MGSingleContentHost
         if (connectFromPortId.HasValue)
         {
             var draggedPort = Document.TryGetPort(connectFromPortId.Value);
-            if (draggedPort != null && NodePalette?.TryFindCompatiblePort(node, draggedPort, out GraphPortModel compatiblePort) == true)
+            if (draggedPort != null && NodePalette?.TryFindCompatiblePort(node, draggedPort, out GraphPortModel compatiblePort, Document) == true)
             {
                 node.Position = GetNodePositionForPortAnchor(node, compatiblePort, worldPosition);
                 positionedFromConnectionAnchor = true;
@@ -1541,7 +1561,7 @@ public class MGGraphView : MGSingleContentHost
         if (connectFromPortId.HasValue)
         {
             var draggedPort = Document.TryGetPort(connectFromPortId.Value);
-            if (draggedPort != null && NodePalette?.TryFindCompatiblePort(node, draggedPort, out GraphPortModel compatiblePort) == true)
+            if (draggedPort != null && NodePalette?.TryFindCompatiblePort(node, draggedPort, out GraphPortModel compatiblePort, Document) == true)
             {
                 ConnectionController.TryCreateConnection(connectFromPortId.Value, compatiblePort.Id);
             }
@@ -1625,7 +1645,7 @@ public class MGGraphView : MGSingleContentHost
         }
 
         var draggedPort = connectFromPortId.HasValue ? Document?.TryGetPort(connectFromPortId.Value) : null;
-        IEnumerable<GraphNodeDefinition> definitions = NodePalette?.GetDefinitions(draggedPort) ?? Array.Empty<GraphNodeDefinition>();
+        IEnumerable<GraphNodeDefinition> definitions = NodePalette?.GetDefinitions(draggedPort, Document) ?? Array.Empty<GraphNodeDefinition>();
         string previousCategory = null;
         var addedAny = false;
         foreach (var definition in definitions)
