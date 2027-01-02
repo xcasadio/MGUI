@@ -17,6 +17,22 @@ public sealed class MGColorPickerPopup
     public int PopupHeight { get; set; } = 220;
     public bool CloseOnOutsideRelease { get; set; } = true;
 
+    /// <summary>False by default: the choice stays in the popup until Enter commits it, and a release outside cancels it. True:
+    /// the owner field takes the colour while it is chosen, a release outside keeps it and a cancel puts the previous one back.</summary>
+    public bool PreviewWhileEditing { get; set; }
+
+    /// <summary>The value the picker shows when the popup opens.</summary>
+    internal ColorValue StartValue { get; private set; }
+
+    /// <summary>With <see cref="PreviewWhileEditing"/>: the colour changed, the popup still open.</summary>
+    internal event EventHandler<ColorValueChangingEventArgs> Previewed;
+
+    /// <summary>With <see cref="PreviewWhileEditing"/>: the choice is about to be kept; raised before <see cref="PopupClosed"/>.</summary>
+    internal event EventHandler<ColorValueChangedEventArgs> Committing;
+
+    /// <summary>With <see cref="PreviewWhileEditing"/>: the choice is about to be dropped; raised before <see cref="PopupClosed"/>.</summary>
+    internal event EventHandler Cancelling;
+
     public event EventHandler PopupOpened;
     public event EventHandler PopupClosed;
     public event EventHandler<ColorValueChangedEventArgs> EditCommitted;
@@ -50,6 +66,13 @@ public sealed class MGColorPickerPopup
         };
         Picker.EditCommitted += OnPickerEditCommitted;
         Picker.EditCancelled += OnPickerEditCancelled;
+        Picker.ValueChanging += (_, e) =>
+        {
+            if (IsOpen && PreviewWhileEditing && !IsClosingFromPickerEvent)
+            {
+                Previewed?.Invoke(this, e);
+            }
+        };
 
         PopupWindow.SetContent(Picker);
         PopupWindow.CanChangeContent = false;
@@ -84,6 +107,8 @@ public sealed class MGColorPickerPopup
         Picker.PreviousValue = value;
         Picker.CommitMode = ColorEditCommitMode.ExplicitOkCancel;
         Picker.BeginEdit();
+        StartValue = Picker.Value;
+        FitToContent();
 
         PositionPopup(preferredTopLeftScreen);
         OwnerWindow.AddNestedWindow(PopupWindow);
@@ -206,9 +231,18 @@ public sealed class MGColorPickerPopup
         };
     }
 
+    //  PopupWidth and PopupHeight are the smallest size: a picker with more rows (alpha, intensity, text) is not cut.
+    private void FitToContent()
+    {
+        var viewport = OwnerWindow.GetDesktop().ValidScreenBounds;
+        var size = PopupWindow.ComputeContentSize(PopupWidth, PopupHeight, Math.Max(PopupWidth, viewport.Width), Math.Max(PopupHeight, viewport.Height));
+        PopupWindow.WindowWidth = size.Width;
+        PopupWindow.WindowHeight = size.Height;
+    }
+
     private void PositionPopup(Point preferredTopLeftScreen)
     {
-        var bounds = GetFittedPopupBounds(preferredTopLeftScreen, PopupWidth, PopupHeight, OwnerWindow.GetDesktop().ValidScreenBounds, PopupWindow.Scale);
+        var bounds = GetFittedPopupBounds(preferredTopLeftScreen, PopupWindow.WindowWidth, PopupWindow.WindowHeight, OwnerWindow.GetDesktop().ValidScreenBounds, PopupWindow.Scale);
         PopupWindow.Left = bounds.Left;
         PopupWindow.Top = bounds.Top;
     }
@@ -236,17 +270,39 @@ public sealed class MGColorPickerPopup
             return;
         }
 
-        var layoutSpacePosition = PopupWindow.ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position);
-        if (!PopupWindow.RenderBounds.ContainsInclusive(layoutSpacePosition))
+        if (!IsInPopup(e.Position))
         {
-            _ = CancelAndClose();
+            if (PreviewWhileEditing)
+            {
+                //  A drag that started on a slider of the picker is not a click outside.
+                if (IsInPopup(e.PressedArgs.Position))
+                {
+                    return;
+                }
+
+                _ = CommitAndClose();
+            }
+            else
+            {
+                _ = CancelAndClose();
+            }
+
             e.SetHandledBy(PopupWindow, false);
         }
     }
 
+    private bool IsInPopup(Point screenPosition)
+        => PopupWindow.RenderBounds.ContainsInclusive(
+            PopupWindow.ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, screenPosition));
+
     private void CloseAfterCommit(ColorValueChangedEventArgs e)
     {
         Value = e.NewValue;
+        if (PreviewWhileEditing)
+        {
+            Committing?.Invoke(this, e);
+        }
+
         CloseWindow();
         EditCommitted?.Invoke(this, e);
     }
@@ -254,6 +310,11 @@ public sealed class MGColorPickerPopup
     private void CloseAfterCancel()
     {
         Value = InitialValue;
+        if (PreviewWhileEditing)
+        {
+            Cancelling?.Invoke(this, EventArgs.Empty);
+        }
+
         CloseWindow();
         EditCancelled?.Invoke(this, EventArgs.Empty);
     }

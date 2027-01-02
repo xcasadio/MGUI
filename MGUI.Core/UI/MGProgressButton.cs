@@ -764,15 +764,19 @@ public class MGProgressButton : MGSingleContentHost
             ProgressBarBackground = null;
             ProgressBarForeground = GetTheme().ProgressButtonForeground.GetValue(true);
 
+            MouseHandler.LMBPressedInside += (sender, e) => _PressedAt = e.PressedAt;
             MouseHandler.ReleasedInside += (sender, e) =>
             {
-                if (e.IsLMB && WasPressedInside(e))
+                if (e.IsLMB && _PressedAt == e.PressedArgs.PressedAt)
                 {
                     PerformAction(GetSubmitAction(IsPaused, ActionWhenPaused, ActionWhenProcessing));
                 }
             };
         }
     }
+
+    /// <summary>When the button went down on this control (ADR-0079).</summary>
+    private TimeSpan? _PressedAt;
 
     public override Thickness MeasureSelfOverride(Size AvailableSize, out Thickness SharedSize)
     {

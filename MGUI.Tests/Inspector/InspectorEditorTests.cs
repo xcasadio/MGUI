@@ -211,17 +211,36 @@ public class InspectorEditorTests
         Assert.Equal("1.5", speed.Field.TextBox.Text);
     }
 
+    [Theory]
+    [InlineData("1,5,5")]
+    [InlineData("12,34.5")]
+    public void A_Vector_Axis_Refuses_The_Commas_A_Number_Field_Refuses(string text)
+    {
+        var values = new Values();
+        var harness = Create(BuildTree(values));
+        var position = (InspectorVectorEditor<Vector3>)harness.Editor("All/Position");
+        var before = values.Position;
+
+        position.AxisField(1).TextBox.SetText(text);
+        position.AxisField(1).CommitText();
+
+        Assert.Equal(before, values.Position);
+        Assert.Equal($"'{text}' is not a number.", position.InputErrorMessage);
+    }
+
     [Fact]
-    public void A_Comma_Keeps_Its_Meaning_For_Integers()
+    public void An_Integer_Field_Refuses_A_Decimal_Comma_Instead_Of_Reading_A_Bigger_Number()
     {
         var values = new Values();
         var harness = Create(BuildTree(values));
         var count = (InspectorNumberEditor<int>)harness.Editor("All/Count");
+        int before = values.Count;
 
         count.Field.TextBox.SetText("0,7");
         count.Field.CommitText();
 
-        Assert.Equal(7, values.Count);
+        Assert.Equal(before, values.Count);
+        Assert.Equal("'0,7' is not a number.", count.InputErrorMessage);
     }
 
     [Fact]

@@ -54,6 +54,7 @@ public class MGColorPaletteView : MGElement
             IsFocusable = true;
             HorizontalAlignment = HorizontalAlignment.Left;
             VerticalAlignment = VerticalAlignment.Top;
+            MouseHandler.LMBPressedInside += (sender, e) => _pressedAt = e.PressedAt;
             MouseHandler.LMBReleasedInside += OnReleasedInside;
         }
     }
@@ -193,9 +194,13 @@ public class MGColorPaletteView : MGElement
             rows * SwatchSize + Math.Max(0, rows - 1) * Spacing + BorderThickness * 2);
     }
 
+    /// <summary>When the button went down on this control.</summary>
+    private TimeSpan? _pressedAt;
+
     private void OnReleasedInside(object sender, BaseMouseReleasedEventArgs e)
     {
-        if (!WasPressedInside(e))
+        //  Only a press this control received is a click of it (ADR-0079).
+        if (_pressedAt != e.PressedArgs.PressedAt)
         {
             return;
         }

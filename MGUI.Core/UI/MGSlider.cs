@@ -668,6 +668,23 @@ public class MGSlider : MGElement
         }
     }
 
+    private IFormatProvider _ValueLabelProvider;
+    /// <summary>The culture the value label is written in; null follows the culture of the PC. Internal: set by a host editor assembly,
+    /// whose numbers are all written with a point.</summary>
+    internal IFormatProvider ValueLabelProvider
+    {
+        get => _ValueLabelProvider;
+        set
+        {
+            if (_ValueLabelProvider != value)
+            {
+                _ValueLabelProvider = value;
+                UpdateValueLabelText();
+                UpdateValueLabelTemplate();
+            }
+        }
+    }
+
     /// <summary>Reused by <see cref="UpdateValueLabelText"/> to format <see cref="Value"/> without allocating, so that a change which
     /// leaves the displayed text as it was (for example "F0" from 3.2 to 3.4) builds no string.</summary>
     private readonly char[] ValueLabelFormatBuffer = new char[64];
@@ -677,7 +694,7 @@ public class MGSlider : MGElement
         if (ShowValueLabel)
         {
             var Format = ValueLabelFormat ?? "F0";
-            if (Value.TryFormat(ValueLabelFormatBuffer, out var CharsWritten, Format))
+            if (Value.TryFormat(ValueLabelFormatBuffer, out var CharsWritten, Format, ValueLabelProvider))
             {
                 var Formatted = ValueLabelFormatBuffer.AsSpan(0, CharsWritten);
                 if (!Formatted.SequenceEqual(ValueLabelElement.Text))
@@ -708,8 +725,8 @@ public class MGSlider : MGElement
         if (ShowValueLabel)
         {
             var Format = ValueLabelFormat ?? "F0";
-            var Low = Minimum.ToString(Format);
-            var High = Maximum.ToString(Format);
+            var Low = Minimum.ToString(Format, ValueLabelProvider);
+            var High = Maximum.ToString(Format, ValueLabelProvider);
             var Longer = Low.Length > High.Length ? Low : High;
             Template = string.Create(Longer.Length, Longer, static (Characters, Source) =>
             {
@@ -817,11 +834,16 @@ public class MGSlider : MGElement
             ValueLabelFormat = "F0";
             ShowValueLabel = false;
 
+            MouseHandler.LMBPressedInside += (sender, e) =>
+            {
+                var Position = ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position);
+                _TrackPressedAt = RecentStretchedNumberLineBounds.ContainsInclusive(Position) ? e.PressedAt : null;
+            };
+
             MouseHandler.LMBReleasedInside += (sender, e) =>
             {
-                //  A press that started elsewhere (a splitter drag, another control) is not a click of this slider.
-                if (IsHoveringNumberLine && RecentStretchedNumberLineBounds.ContainsInclusive(
-                        ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.PressedArgs.Position)))
+                //  Only a press this slider received on its track is a click of it (ADR-0079).
+                if (IsHoveringNumberLine && _TrackPressedAt == e.PressedArgs.PressedAt)
                 {
                     e.SetHandledBy(this, false);
                     HandleSliderInput(ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position).ToVector2());
@@ -942,6 +964,9 @@ public class MGSlider : MGElement
             IsHoveringThumb = RecentThumbBounds.GetExpanded(5).ContainsInclusive(LayoutSpacePosition);
         }
     }
+
+    /// <summary>When the button went down on the track of this slider; null when the last press it received was beside it.</summary>
+    private TimeSpan? _TrackPressedAt;
 
     private void HandleSliderInput(Vector2 CursorPosition)
     {

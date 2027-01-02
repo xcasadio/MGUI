@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Numerics;
 using Microsoft.Xna.Framework.Input;
 using MGUI.Core.UI.Brushes.FillBrushes;
@@ -450,8 +451,7 @@ public sealed class InspectorNumberEditor<T> : InspectorValueEditor<T>
 
     private bool TryCommitText(string text)
     {
-        // NaN compares false with any bound: it would escape the range and spread through the host's data.
-        if (!T.TryParse(Normalize(text), NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var value) || T.IsNaN(value))
+        if (!TryRead(text, out var value))
         {
             SetUnreadableNumberError(text);
             return false;
@@ -459,6 +459,26 @@ public sealed class InspectorNumberEditor<T> : InspectorValueEditor<T>
 
         Commit(Clamp(value, TypedProperty?.Metadata));
         return true;
+    }
+
+    /// <summary>A comma between groups of three digits, as in "1,000,000".</summary>
+    private static readonly Regex GroupedNumber = new(@"^\s*[+-]?\d{1,3}(,\d{3})+(\.\d*)?([eE][+-]?\d+)?\s*$", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The one reading of a typed number, for this editor and for the number fields of a host (ADR-0053): invariant culture, a
+    /// decimal comma in a fractional type, and a comma that does not separate groups of three digits refuses the text. An integer type
+    /// refuses every comma, so that "1,5" is never read as 15 nor "1,500" as 1500. NaN is refused: it compares false with any bound and would spread through the host's data.
+    /// </summary>
+    internal static bool TryRead(string text, out T value)
+    {
+        var normalized = Normalize(text);
+        if (normalized.Contains(',') && (!IsFractional || !GroupedNumber.IsMatch(normalized)))
+        {
+            value = default;
+            return false;
+        }
+
+        return T.TryParse(normalized, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out value) && !T.IsNaN(value);
     }
 
     /// <summary>The text to parse: see the summary of the class. Without this, "0,25" is read as 25 (a thousands separator).</summary>
@@ -696,6 +716,16 @@ public sealed class InspectorColorEditor<T> : InspectorValueEditor<T>
     public override MGElement Element => _Field;
     public override bool IsEditing => _Field.Popup.IsOpen;
 
+    //  With a live preview the colour is already written: a pick still open when the editor leaves its property is kept, and
+    //  must not go on to write into the next one.
+    protected override void OnUnbinding()
+    {
+        if (_Field.PreviewWhileEditing && _Field.Popup.IsOpen)
+        {
+            _ = _Field.Popup.CommitAndClose();
+        }
+    }
+
     // Boxing here happens only when the value changed (the base class compares the typed values first).
     protected override void Show(T value)
     {
@@ -899,8 +929,7 @@ public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>, IInspect
     private bool TryCommitAxis(int axis, string text)
     {
         // One field per axis: a comma never separates two components here.
-        if (!float.TryParse(InspectorNumberEditor<float>.Normalize(text), NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var component)
-            || float.IsNaN(component))
+        if (!InspectorNumberEditor<float>.TryRead(text, out var component))
         {
             SetUnreadableNumberError(text);
             return false;

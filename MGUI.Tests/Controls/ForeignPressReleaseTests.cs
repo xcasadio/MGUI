@@ -1,4 +1,5 @@
 using MGUI.Core.UI;
+using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Brushes.BorderBrushes;
 using Thickness = MonoGame.Extended.Thickness;
 using System.Collections.Generic;
@@ -7,6 +8,7 @@ using MGUI.Shared.Rendering;
 using MGUI.Tests.Graph;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using System.Linq;
 using Orientation = MGUI.Core.UI.Orientation;
 
 namespace MGUI.Tests.Controls;
@@ -141,6 +143,94 @@ public class ForeignPressReleaseTests
 
         harness.Click(field.LayoutBounds.Center);
         Assert.Equal(1, opened);
+    }
+
+    [Fact]
+    public void Slider_ThatGrowsUnderThePressPointDuringTheDrag_WritesNothing()
+    {
+        var (harness, slider) = Create(window => new MGSlider(window, 0, 100, 10));
+        Point press = new(300, slider.LayoutBounds.Center.Y);
+
+        //  A splitter dragged left then brought back: the control now covers where the button went down.
+        harness.PressAndRelease(press, new Point(150, press.Y), () => { slider.PreferredWidth = 380; harness.Settle(); });
+
+        Assert.Equal(10, slider.Value);
+    }
+
+    [Fact]
+    public void ComboBox_ThatGrowsUnderThePressPointDuringTheDrag_StaysClosed()
+    {
+        var (harness, combo) = Create(window => CreateComboBox(window));
+        Point press = new(300, combo.LayoutBounds.Center.Y);
+
+        harness.PressAndRelease(press, new Point(100, press.Y), () => { combo.PreferredWidth = 380; harness.Settle(); });
+
+        Assert.False(combo.IsDropdownOpen);
+    }
+
+    [Fact]
+    public void Slider_PressedOnThePartHiddenByAScroll_WritesNothing()
+    {
+        Harness harness = new();
+        MGStackPanel page = new(harness.Window, Orientation.Vertical);
+        page.TryAddChild(new MGTextBlock(harness.Window, "Header") { PreferredHeight = 60 });
+        MGSlider slider = new(harness.Window, 0, 100, 10, false, null, null, Orientation.Vertical) { PreferredHeight = 400, PreferredWidth = 40 };
+        MGScrollViewer viewer = new(harness.Window) { PreferredHeight = 150 };
+        viewer.SetContent(slider);
+        page.TryAddChild(viewer);
+        harness.Window.SetContent(page);
+        harness.Settle();
+        viewer.VerticalOffset = 100;
+        harness.Settle();
+        int visibleTop = viewer.LayoutBounds.Top;
+
+        //  Above the scroll viewer, where the slider is scrolled out of view.
+        harness.PressAndRelease(new Point(20, visibleTop - 30), new Point(20, visibleTop + 60));
+
+        Assert.Equal(10, slider.Value);
+    }
+
+    [Fact]
+    public void ListBox_ControlAndShiftClicks_KeepExtendingTheSelection()
+    {
+        var (harness, list) = Create(window => CreateListBox(window));
+        list.SelectionMode = ListBoxSelectionMode.Multiple;
+        harness.Click(CenterOf(list.ListBoxItems[0].ContentPresenter));
+
+        harness.Keys(Microsoft.Xna.Framework.Input.Keys.LeftControl);
+        harness.Click(CenterOf(list.ListBoxItems[2].ContentPresenter));
+        Assert.Equal(new[] { "a", "c" }, list.SelectedItems.Select(x => x.Data).OrderBy(x => x));
+
+        harness.Keys();
+        harness.Click(CenterOf(list.ListBoxItems[0].ContentPresenter));
+        harness.Keys(Microsoft.Xna.Framework.Input.Keys.LeftShift);
+        harness.Click(CenterOf(list.ListBoxItems[2].ContentPresenter));
+        Assert.Equal(new[] { "a", "b", "c" }, list.SelectedItems.Select(x => x.Data).OrderBy(x => x));
+    }
+
+    [Fact]
+    public void ComboBox_ReleaseOnAnItemOfAPressOnTheHeaderOfAScrolledList_SelectsNothing()
+    {
+        var (harness, combo) = Create(window =>
+        {
+            MGComboBox<string> box = new(window) { PreferredWidth = 160, MaxDropdownHeight = 120 };
+            box.SetItemsSource(Enumerable.Range(0, 30).Select(x => $"i{x}").ToList());
+            box.DropdownHeader = new MGTextBlock(window, "Header") { PreferredHeight = 30 };
+            return box;
+        });
+        harness.Click(combo.LayoutBounds.Center);
+        harness.Settle();
+        MGScrollViewer viewer = combo.DropdownStackPanel.Parent as MGScrollViewer;
+        Assert.NotNull(viewer);
+        viewer.VerticalOffset = 100;
+        harness.Settle();
+        string before = combo.SelectedItem;
+        Point header = CenterOf(combo.DropdownHeader);
+        Point item = viewer.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, viewer.LayoutBounds.Center);
+
+        harness.PressAndRelease(header, item);
+
+        Assert.Equal(before, combo.SelectedItem);
     }
 
     private static readonly ColorValue Red = new(1f, 0f, 0f, 1f);
@@ -278,11 +368,12 @@ public class ForeignPressReleaseTests
         return (harness, control);
     }
 
-    private sealed class Harness
+    internal sealed class Harness
     {
         private readonly GraphTestRuntime _runtime = new(new Rectangle(0, 0, 640, 360));
         private int _elapsedMs;
         private Point _mouse = new(-50, -50);
+        private KeyboardState _keyboard;
         private ButtonState _leftButton = ButtonState.Released;
 
         public MGDesktop Desktop { get; }
@@ -305,12 +396,15 @@ public class ForeignPressReleaseTests
 
         public void Click(Point position) => PressAndRelease(position, position);
 
-        public void PressAndRelease(Point press, Point release)
+        public void Keys(params Microsoft.Xna.Framework.Input.Keys[] keys) => _keyboard = new KeyboardState(keys);
+
+        public void PressAndRelease(Point press, Point release, Action whilePressed = null)
         {
             Mouse(press, ButtonState.Released);
             Mouse(press, ButtonState.Pressed);
             //  A first small move starts the drag while the mouse is still over what was pressed.
             Mouse(new Point(press.X + Math.Clamp(release.X - press.X, -6, 6), press.Y + Math.Clamp(release.Y - press.Y, -6, 6)), ButtonState.Pressed);
+            whilePressed?.Invoke();
             Mouse(release, ButtonState.Pressed);
             Mouse(release, ButtonState.Released);
         }
@@ -328,7 +422,7 @@ public class ForeignPressReleaseTests
             _elapsedMs += 16;
             _runtime.ApplyFrame(new UpdateBaseArgs(TimeSpan.FromMilliseconds(_elapsedMs), TimeSpan.FromMilliseconds(16),
                 new MouseState(_mouse.X, _mouse.Y, 0, _leftButton, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released),
-                default));
+                _keyboard));
             Desktop.Update();
         }
     }

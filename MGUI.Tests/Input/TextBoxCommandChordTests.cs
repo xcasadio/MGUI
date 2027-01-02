@@ -65,6 +65,24 @@ public class TextBoxCommandChordTests
         Assert.Equal(character.ToString(), h.TextBox.Text);
     }
 
+    [Theory]
+    [InlineData("b", "n", "nx")]
+    [InlineData("b", "b", "bx")]
+    public void TypingOverASelection_LeavesTheCaretAfterTheTypedText(string first, string second, string expected)
+    {
+        Harness h = Harness.Focused();
+        h.Type(first[0]);
+        h.KeyFrame(Keys.LeftControl);
+        h.KeyFrame(Keys.LeftControl, Keys.A);
+        h.KeyFrame();
+
+        h.Type(second[0]);
+        Assert.Equal(0, h.TextBox.CurrentSelection?.Length ?? 0);
+        h.Type('x');
+
+        Assert.Equal(expected, h.TextBox.Text);
+    }
+
     [Fact]
     public void ControlAlone_KeepsTheShortcut()
     {
@@ -172,6 +190,14 @@ public class TextBoxCommandChordTests
             h.Frame(MouseAt(bounds.Center.X, bounds.Center.Y, ButtonState.Released), new KeyboardState());
             Assert.Same(textBox, desktop.FocusedKeyboardHandler);
             return h;
+        }
+
+        public void Type(char character)
+        {
+            Keys key = (Keys)char.ToUpperInvariant(character);
+            Runtime.Input.Keyboard.QueueTextInput(character, key);
+            KeyFrame(key);
+            KeyFrame();
         }
 
         public void KeyFrame(params Keys[] pressedKeys)
