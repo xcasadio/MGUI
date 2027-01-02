@@ -131,16 +131,26 @@ public partial class MGColorField
             return false;
         }
 
-        var current = Value;
+        if (!IsChannel(value.R) || !IsChannel(value.G) || !IsChannel(value.B) || !IsChannel(value.A))
+        {
+            return false;
+        }
+
+        //  Among different colors, the one still held is the last one shown: nothing of it is taken.
+        var current = IsMixed ? null : Value;
         if (code[0] != '#')
         {
-            //  A function or vector form says every channel. It is refused when it goes above 1 in a field of colors that do not.
+            //  A function or vector form says the alpha only with four arguments. It is refused when it goes above 1 in a field
+            //  of colors that do not.
             if (value.IsHdr && !IsHdr && current is not { IsHdr: true })
             {
                 return false;
             }
 
-            value = new ColorValue(value.R, value.G, value.B, ShowAlpha ? value.A : current?.A ?? 1f, current?.ColorSpace ?? value.ColorSpace);
+            var formSaysAlpha = code.StartsWith("rgba", StringComparison.OrdinalIgnoreCase)
+                || code.StartsWith("Vector4", StringComparison.OrdinalIgnoreCase);
+            value = new ColorValue(value.R, value.G, value.B, ShowAlpha && formSaysAlpha ? value.A : current?.A ?? 1f,
+                current?.ColorSpace ?? value.ColorSpace);
             return true;
         }
 
@@ -150,6 +160,8 @@ public partial class MGColorField
         value = new ColorValue(value.R * intensity, value.G * intensity, value.B * intensity, alpha, current?.ColorSpace ?? value.ColorSpace);
         return true;
     }
+
+    private static bool IsChannel(float channel) => float.IsFinite(channel) && channel >= 0f;
 
     private static UIValueResolutionSource LocalLayoutValue
         => UIValueResolutionSource.LocalValue(UIInvalidationKind.Measure | UIInvalidationKind.Arrange);

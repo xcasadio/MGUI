@@ -31,6 +31,23 @@ public class ColorPickerResizeTests
     }
 
     [Fact]
+    public void ByDefault_TheWindowKeepsItsSizeLimits()
+    {
+        var harness = new Harness();
+        var field = new MGColorField(harness.Window);
+        harness.Window.SetContent(field);
+        harness.Settle();
+        var window = field.Popup.PopupWindow;
+        var before = (window.MinWidth, window.MinHeight, window.MaxWidth, window.MaxHeight);
+
+        field.OpenPopup();
+        harness.Settle();
+
+        Assert.NotNull(before.MinWidth);
+        Assert.Equal(before, (window.MinWidth, window.MinHeight, window.MaxWidth, window.MaxHeight));
+    }
+
+    [Fact]
     public void TheSquare_GrowsWithTheWindow()
     {
         var (harness, field) = Open(resizable: true);

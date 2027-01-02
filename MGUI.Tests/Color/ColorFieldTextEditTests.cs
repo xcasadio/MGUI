@@ -47,7 +47,10 @@ public class ColorFieldTextEditTests
     [InlineData(" #FF8C28FF ", 255, 140, 40, 255)]
     [InlineData("F80", 255, 136, 0, 128)]
     [InlineData("#F80C", 255, 136, 0, 204)]
-    [InlineData("rgb(255, 140, 40)", 255, 140, 40, 255)]
+    [InlineData("rgb(255, 140, 40)", 255, 140, 40, 128)]
+    [InlineData("rgba(255, 140, 40, 64)", 255, 140, 40, 64)]
+    [InlineData("Vector3(0, 1, 0)", 0, 255, 0, 128)]
+    [InlineData("Vector4(0, 1, 0, 1)", 0, 255, 0, 255)]
     public void Enter_AppliesTheTypedCode_Once(string text, int r, int g, int b, int a)
     {
         var (harness, field) = Create(HalfRed);
@@ -69,6 +72,10 @@ public class ColorFieldTextEditTests
     [InlineData("orange")]
     [InlineData("#GG0000")]
     [InlineData("Vector3(2, 0, 0)")]
+    [InlineData("Vector3(NaN, 0, 0)")]
+    [InlineData("Vector3(-1, 0, 0)")]
+    [InlineData("Vector4(0, 0, 0, -0.5)")]
+    [InlineData("rgb(-1, 0, 0)")]
     public void ARefusedCode_StaysInTheBoxInRed_AndChangesNothing(string text)
     {
         var (harness, field) = Create(HalfRed);
@@ -118,6 +125,32 @@ public class ColorFieldTextEditTests
         Assert.Equal(0f, value.R, 3);
         Assert.Equal(4f * 128f / 255f, value.G, 3);
         Assert.Equal(4f, value.B, 3);
+    }
+
+    [Fact]
+    public void AnInfiniteChannel_IsRefused_InAColorAboveOne()
+    {
+        var start = new ColorValue(4f, 2f, 0f, 1f);
+        var (harness, field) = Create(start);
+        Type(harness, field, "Vector3(Infinity, 0, 0)");
+
+        Tap(harness, Keys.Enter);
+
+        Assert.True(field.HasTextError);
+        Assert.Equal(start, field.Value);
+    }
+
+    [Fact]
+    public void AmongDifferentColors_ACodeTakesNothingOfTheLastColorShown()
+    {
+        var (harness, field) = Create(new ColorValue(4f, 0f, 0f, 0.5f));
+        field.IsMixed = true;
+        harness.Settle();
+        Type(harness, field, "#00FF00");
+
+        Tap(harness, Keys.Enter);
+
+        Assert.Equal(new ColorValue(0f, 1f, 0f, 1f), field.Value);
     }
 
     [Fact]

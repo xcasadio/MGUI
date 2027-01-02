@@ -130,10 +130,15 @@ public sealed class MGColorPickerPopup
         InitialValue = value;
         Value = value;
         PopupOpening?.Invoke(this, EventArgs.Empty);
-        PopupWindow.MinWidth = null;
-        PopupWindow.SetMinHeight(null, LocalLayoutValue);
-        PopupWindow.MaxWidth = null;
-        PopupWindow.MaxHeight = null;
+        //  A popup that does not resize keeps the size limits of its window.
+        if (CanResizePicker)
+        {
+            PopupWindow.MinWidth = null;
+            PopupWindow.SetMinHeight(null, LocalLayoutValue);
+            PopupWindow.MaxWidth = null;
+            PopupWindow.MaxHeight = null;
+        }
+
         PopupWindow.WindowWidth = PopupWidth;
         PopupWindow.WindowHeight = PopupHeight;
         Picker.Value = value;
