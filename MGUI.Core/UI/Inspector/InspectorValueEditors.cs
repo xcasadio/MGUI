@@ -273,14 +273,20 @@ internal sealed class InspectorTextField
 
     private void ShowWholeValue()
     {
-        var caret = _TextBox.Caret;
-        var wasAtEnd = caret.HasPosition && caret.Position.Value.IndexInOriginalText >= (_TextBox.Text?.Length ?? 0);
+        var wasAtEnd = IsCaretAtEnd(_TextBox);
         Display(_FullText());
         if (wasAtEnd)
         {
-            caret.MoveToOriginalCharacterIndexOrEnd(_ShownText.Length, true);
+            MoveCaretToEnd(_TextBox);
         }
     }
+
+    /// <summary>For a field whose shown text is replaced when it takes the focus: the caret a click put at the end stays at the end.</summary>
+    internal static bool IsCaretAtEnd(MGTextBox textBox)
+        => textBox.Caret.HasPosition && textBox.Caret.Position.Value.IndexInOriginalText >= (textBox.Text?.Length ?? 0);
+
+    internal static void MoveCaretToEnd(MGTextBox textBox)
+        => textBox.Caret.MoveToOriginalCharacterIndexOrEnd(textBox.Text?.Length ?? 0, true);
 
     private void Display(string text)
     {
