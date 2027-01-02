@@ -266,8 +266,22 @@ public class MGGraphView : MGSingleContentHost
         SynchronizeDocument();
     }
 
+    // The size the visible elements were chosen for: a resize brings others into view without any pan or edit.
+    private Point _synchronizedViewportSize;
+
+    public override void UpdateSelf(ElementUpdateArgs UA)
+    {
+        base.UpdateSelf(UA);
+
+        if (EnableViewportCulling && GetCullingLayoutBounds().Size != _synchronizedViewportSize)
+        {
+            SynchronizeDocument();
+        }
+    }
+
     public void SynchronizeDocument()
     {
+        _synchronizedViewportSize = GetCullingLayoutBounds().Size;
         EdgeGeometryCache.RetainEdges(Document?.Edges);
         _Synchronizer?.Synchronize();
     }

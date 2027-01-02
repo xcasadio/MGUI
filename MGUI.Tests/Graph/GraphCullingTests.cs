@@ -87,6 +87,28 @@ public class GraphCullingTests
     }
 
     [Fact]
+    public void GraphCulling_ANodeThatAResizeBringsIntoView_IsCreatedWithoutAPan()
+    {
+        GraphTestRuntime runtime = new(new Rectangle(0, 0, 1600, 900));
+        MGDesktop desktop = new(runtime);
+        MGWindow window = new(desktop, 0, 0, 640, 360) { WindowStyle = WindowStyle.None };
+        MGGraphView view = new(window);
+        window.SetContent(view);
+        desktop.Windows.Add(window);
+        GraphNodeModel node = view.Document.AddNode(Guid.NewGuid(), "Value", "Far", new Vector2(1000, 40));
+        view.SynchronizeDocument();
+        desktop.Update();
+        desktop.Update();
+        Assert.False(view.TryGetNodeControl(node.Id, out _));
+
+        window.WindowWidth = 1400;
+        desktop.Update();
+        desktop.Update();
+
+        Assert.True(view.TryGetNodeControl(node.Id, out _));
+    }
+
+    [Fact]
     public void GraphCulling_GraphViewDoesNotCreateOffscreenNodesUntilTheyEnterViewport()
     {
         MGGraphView graphView = CreateGraphView();
