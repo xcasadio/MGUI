@@ -32,7 +32,7 @@ La normalisation et le clamp vivent a cette couche, de sorte que la geometrie et
 `MGBoxGeometryBuilder.Build(shape, cornerSegmentCount, scale)` convertit une `MGBoxShape` normalisee en `MGBoxGeometry` :
 
 - contour externe (`OuterContour`), contour interne (`InnerContour`), vertices partages (`Vertices`), indices de fill (`FillIndices`), indices d'anneau de bordure (`BorderRingIndices`), et flag `UsesRectangleFastPath` ;
-- le cache est centralise dans le builder, cle uniquement par forme normalisee + parametres de tessellation (`cornerSegmentCount`, `scale`) — jamais par etat d'animation ou etat visuel (`ClearCache()` et `CachedGeometryCount` existent pour les tests) ;
+- le cache est centralise dans le builder, cle uniquement par forme normalisee + parametres de tessellation (`cornerSegmentCount`, `scale`) — jamais par etat d'animation ou etat visuel (`ClearCache()` et `CachedGeometryCount` existent pour les tests) ; la cle porte la position, donc le cache est vide quand il atteint 4096 geometries, et un element a coins arrondis garde lui-meme la forme interieure et la decoupe de son dernier dessin (`RoundedBoxMemo`, ADR-0076) ;
 - le branchement fast-path rectangle vs chemin arrondi est decide ici et dans les primitives, jamais dans les controles ou les brushes.
 
 Le builder ne possede jamais : couleurs, textures, gradients, etat d'animation, overlays d'etat visuel. `MGBoxShapeRegionHelper.CreateSubShape` (interne) derive des sous-formes regionales d'une forme hote.

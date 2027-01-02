@@ -142,6 +142,10 @@ public class MGRectangle : MGElement
         return new(Width, Height, 0, 0);
     }
 
+    //  The border brush of the stroke colour last drawn.
+    private MGUniformBorderBrush _strokeBrush;
+    private Color _strokeBrushColor;
+
     public override void DrawSelf(ElementDrawArgs DA, Rectangle LayoutBounds)
     {
         var ActualBounds = ApplyAlignment(LayoutBounds, HorizontalAlignment, VerticalAlignment, new Size(Width, Height));
@@ -156,7 +160,13 @@ public class MGRectangle : MGElement
         Fill?.Draw(DA, this, shape, geometry);
         if (StrokeThickness > 0)
         {
-            new MGUniformBorderBrush(Stroke.AsFillBrush()).Draw(DA, this, shape, geometry);
+            if (_strokeBrush == null || _strokeBrushColor != Stroke)
+            {
+                _strokeBrushColor = Stroke;
+                _strokeBrush = new MGUniformBorderBrush(Stroke.AsFillBrush());
+            }
+
+            _strokeBrush.Draw(DA, this, shape, geometry);
         }
     }
 }

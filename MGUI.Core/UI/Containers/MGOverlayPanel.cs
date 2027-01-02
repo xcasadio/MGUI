@@ -40,6 +40,11 @@ public class MGOverlayPanel : MGMultiContentHost
     private readonly List<OverlayPanelChild> PanelChildren = new();
     private IEnumerable<OverlayPanelChild> SortedChildren => PanelChildren.OrderBy(x => x.HasZIndex).ThenBy(x => x.ZIndex ?? int.MinValue);
 
+    //  The children in drawing order, sorted again only when they change: sorting at every draw allocates. A new array each
+    //  time, so a walk of the previous one goes on when a child is added or removed during it.
+    private MGElement[] _itemsInOrder;
+    private MGElement[] ItemsInOrder => _itemsInOrder ??= SortedChildren.Select(x => x.Item).ToArray();
+
     /// <param name="Offset">An offset to apply to this element's bounds. Use zero to have the element fill the entire panel's bounds (minus the panel's padding)</param>
     /// <param name="ZIndex">Determines the order that children are rendered in. Higher value is rendered last, appearing overtop of everything else.<para/>
     /// Children with <paramref name="ZIndex"/>=null will be rendered first.<para/>
@@ -57,6 +62,7 @@ public class MGOverlayPanel : MGMultiContentHost
         {
             _Children.Add(Item);
             PanelChildren.Add(new OverlayPanelChild(Item, Offset, ZIndex));
+            _itemsInOrder = null;
             return true;
         }
         else
@@ -78,6 +84,7 @@ public class MGOverlayPanel : MGMultiContentHost
         {
             var ToRemove = PanelChildren.First(x => x.Item == Item);
             PanelChildren.Remove(ToRemove);
+            _itemsInOrder = null;
             return true;
         }
         else
@@ -106,6 +113,7 @@ public class MGOverlayPanel : MGMultiContentHost
         var ToRemove = PanelChildren.First(x => x.Item == Old);
         PanelChildren.Remove(ToRemove);
         PanelChildren.Add(new OverlayPanelChild(New, Offset, ZIndex));
+        _itemsInOrder = null;
         return true;
     }
 
@@ -118,7 +126,16 @@ public class MGOverlayPanel : MGMultiContentHost
         }
     }
 
-    public override IEnumerable<MGElement> GetChildren() => SortedChildren.Select(x => x.Item);
+    public override IEnumerable<MGElement> GetChildren() => ItemsInOrder;
+
+    protected override void DrawContents(ElementDrawArgs DA)
+    {
+        MGElement[] items = ItemsInOrder;
+        for (int i = 0; i < items.Length; i++)
+        {
+            items[i].Draw(DA);
+        }
+    }
 
     internal static Rectangle CreateAnchoredBounds(Rectangle availableBounds, Size desiredSize, ResponsiveAnchor anchor)
     {
