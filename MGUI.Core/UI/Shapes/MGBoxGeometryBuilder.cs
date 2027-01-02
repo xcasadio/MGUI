@@ -13,9 +13,22 @@ public static class MGBoxGeometryBuilder
     /// entries without end.</summary>
     internal const int MaxCachedGeometries = 4096;
 
+    //  The number of geometries in the cache, kept beside it: ConcurrentDictionary.Count takes every lock of the dictionary, which is
+    //  too slow to ask at each new shape (a view that zooms builds new shapes at every frame). Writes go under CacheLock, so the
+    //  count stays exact and the limit holds with several threads; a lookup takes no lock.
+    private static readonly object CacheLock = new();
+    private static int _cachedCount;
+
     public static int CachedGeometryCount => Cache.Count;
 
-    public static void ClearCache() => Cache.Clear();
+    public static void ClearCache()
+    {
+        lock (CacheLock)
+        {
+            Cache.Clear();
+            _cachedCount = 0;
+        }
+    }
 
     public static MGBoxGeometry Build(MGBoxShape shape, int cornerSegmentCount = 8, float scale = 1.0f)
     {
@@ -29,12 +42,20 @@ public static class MGBoxGeometryBuilder
         }
 
         var geometry = BuildUncached(normalized, actualCornerSegmentCount);
-        if (Cache.Count >= MaxCachedGeometries)
+        lock (CacheLock)
         {
-            Cache.Clear();
+            if (_cachedCount >= MaxCachedGeometries)
+            {
+                Cache.Clear();
+                _cachedCount = 0;
+            }
+
+            if (Cache.TryAdd(key, geometry))
+            {
+                _cachedCount++;
+            }
         }
 
-        Cache[key] = geometry;
         return geometry;
     }
 
