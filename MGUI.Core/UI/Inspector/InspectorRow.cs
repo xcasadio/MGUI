@@ -327,6 +327,21 @@ internal sealed class InspectorRow
             UIValueResolutionSource.LocalValue(LayoutInvalidation));
     }
 
+    /// <summary>The label column that holds the whole name beside the value; false for a row without a name or without a value
+    /// column.</summary>
+    internal bool TryGetNameColumnWidth(out int width)
+    {
+        width = 0;
+        if (!_HasLabel || Splitter == null)
+        {
+            return false;
+        }
+
+        width = _LabelArea.Margin.Left + MGInspector.ArrowSlotWidth + _Label.HorizontalPadding
+            + (int)Math.Ceiling(_Label.MeasureText(Node.DisplayName, _Label.IsBold, false).X);
+        return true;
+    }
+
     /// <summary>Cuts a name that does not fit with an ellipsis, and then shows the whole name in the tooltip (ADR-0074).
     /// Allocates only when the text shown changes.</summary>
     private void FitLabel()
@@ -427,7 +442,7 @@ internal sealed class InspectorRow
 
     /// <summary>Whether the value column left of the reset button is too narrow for the editor. It depends on widths only, and counts the
     /// vertical scroll bar whether it is shown or not, so the height of the rows cannot flip the decision back (ADR-0074).</summary>
-    private bool NeedsTwoLevels(int labelColumnWidth)
+    internal bool NeedsTwoLevels(int labelColumnWidth)
     {
         var width = _Owner.LayoutBounds.Width;
         if (width <= 0 || Editor is not IInspectorStackableValueEditor editor)
@@ -665,6 +680,12 @@ internal sealed class InspectorSplitterHandle : MGElement, IActiveMouseDragCaptu
         PreferredWidth = MGInspector.SplitterWidth;
         HorizontalAlignment = HorizontalAlignment.Left;
         VerticalAlignment = VerticalAlignment.Stretch;
+
+        MouseHandler.LMBDoubleClickedInside += (_, e) =>
+        {
+            _Owner.FitLabelColumnToNames();
+            e.SetHandledBy(this, false);
+        };
 
         MouseHandler.DragStart += (_, e) =>
         {
