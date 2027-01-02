@@ -277,6 +277,11 @@ public class MGColorField : MGElement
                 _ = Model.TrySetValue(e.NewValue);
             }
         };
+        Popup.PopupOpened += (_, _) =>
+        {
+            _valueBeforePick = Value;
+            _mixedBeforePick = IsMixed;
+        };
         Popup.Previewed += (_, e) => _ = Model.TrySetValue(e.PreviewValue);
         Popup.Committing += (_, e) =>
         {
@@ -381,8 +386,6 @@ public class MGColorField : MGElement
             return false;
         }
 
-        _valueBeforePick = Value;
-        _mixedBeforePick = IsMixed;
         var startValue = Value ?? DefaultValue ?? new ColorValue(0f, 0f, 0f, ShowAlpha ? 0f : 1f);
         Popup.Picker.ShowAlpha = ShowAlpha;
         Popup.Picker.ShowEyeDropper = ShowEyeDropper;
