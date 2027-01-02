@@ -21,7 +21,14 @@ internal static class InspectorNumberFormat
         }
 
         var magnitude = Math.Abs(double.CreateSaturating(value));
-        var format = magnitude >= WholePartLimit && magnitude < ScientificLimit ? "0.#" : "G6";
-        return value.ToString(format, CultureInfo.InvariantCulture);
+        if (magnitude < WholePartLimit || magnitude >= ScientificLimit)
+        {
+            return value.ToString("G6", CultureInfo.InvariantCulture);
+        }
+
+        //  A float or a Half formats 7 digits at most here, losing units above ten million: its value as a double keeps them all.
+        return typeof(T) == typeof(float) || typeof(T) == typeof(Half)
+            ? double.CreateSaturating(value).ToString("0.#", CultureInfo.InvariantCulture)
+            : value.ToString("0.#", CultureInfo.InvariantCulture);
     }
 }

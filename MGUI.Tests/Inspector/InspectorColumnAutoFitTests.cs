@@ -42,7 +42,8 @@ public class InspectorColumnAutoFitTests
             Frame();
         }
 
-        public void DoubleClick(MGElement element)
+        /// <summary>A double click whose second press moves by <paramref name="moved"/> pixels before the release.</summary>
+        public void DoubleClick(MGElement element, int moved = 0)
         {
             _Mouse = element.Parent.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.UnscaledScreen, element.LayoutBounds).Center;
             Frame();
@@ -50,6 +51,12 @@ public class InspectorColumnAutoFitTests
             {
                 _LeftButton = ButtonState.Pressed;
                 Frame();
+                if (click == 1 && moved != 0)
+                {
+                    _Mouse.X += moved;
+                    Frame();
+                }
+
                 _LeftButton = ButtonState.Released;
                 Frame();
             }
@@ -118,6 +125,22 @@ public class InspectorColumnAutoFitTests
 
         Assert.Equal(harness.ColumnFor(row, LongName), harness.Inspector.LabelColumnWidth);
         Assert.Equal(LongName, row.Label.Text);
+        Assert.Equal(1, harness.Changes);
+        Assert.False(row.Splitter.IsDragging);
+    }
+
+    [Fact]
+    public void A_Double_Click_That_Moves_By_A_Pixel_Still_Fits_The_Column()
+    {
+        var harness = Create(Tree(LongName));
+        harness.Inspector.LabelColumnWidth = 130;
+        harness.Settle();
+        var row = harness.Row("Shadows/Distance");
+        harness.Changes = 0;
+
+        harness.DoubleClick(row.Splitter, 1);
+
+        Assert.Equal(harness.ColumnFor(row, LongName), harness.Inspector.LabelColumnWidth);
         Assert.Equal(1, harness.Changes);
         Assert.False(row.Splitter.IsDragging);
     }

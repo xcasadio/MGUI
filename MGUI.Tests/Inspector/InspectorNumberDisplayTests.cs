@@ -113,6 +113,9 @@ public class InspectorNumberDisplayTests
     [InlineData(0.00001234f, "1.234E-05")]
     [InlineData(1234567f, "1234567")]
     [InlineData(100000.5f, "100000.5")]
+    [InlineData(12345678f, "12345678")]
+    [InlineData(16777213f, "16777213")]
+    [InlineData(-123456789f, "-123456792")]
     [InlineData(0f, "0")]
     [InlineData(float.PositiveInfinity, "Infinity")]
     public void A_Number_Is_Rounded_At_Rest_And_Never_Shows_As_Zero(float value, string expected)
@@ -238,6 +241,74 @@ public class InspectorNumberDisplayTests
         harness.Click(new Point(bounds.Right - 6, bounds.Center.Y));
 
         Assert.Equal(harness.YawText.Length, textBox.Caret.Position.Value.IndexInOriginalText);
+    }
+
+    [Fact]
+    public void A_French_Culture_Changes_Neither_The_Text_Nor_The_Value()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+            var harness = Create();
+            Assert.Equal("-6.12372", harness.Axis(0));
+
+            harness.Focus(harness.PositionEditor.AxisField(0).TextBox);
+            Assert.Equal("-6.1237245", harness.Axis(0));
+            harness.Focus(harness.YawEditor.Field.TextBox);
+
+            Assert.Equal(0, harness.Writes);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Fact]
+    public void Not_A_Number_Is_Shown_As_Such_And_Never_Written()
+    {
+        var harness = Create();
+        harness.Yaw = float.NaN;
+        harness.Inspector.RefreshValues();
+
+        harness.Focus(harness.YawEditor.Field.TextBox);
+        Assert.Equal("NaN", harness.YawText);
+        harness.Focus(harness.PositionEditor.AxisField(0).TextBox);
+
+        Assert.Equal("NaN", harness.YawText);
+        Assert.Equal(0, harness.Writes);
+    }
+
+    [Fact]
+    public void Undo_Never_Brings_Back_A_Rounded_Text()
+    {
+        var harness = Create();
+        var textBox = harness.YawEditor.Field.TextBox;
+        for (var pass = 0; pass < 2; pass++)
+        {
+            harness.Focus(textBox);
+            Assert.False(textBox.TryUndo());
+            Assert.Equal("45.000004", textBox.Text);
+            harness.Focus(harness.PositionEditor.AxisField(0).TextBox);
+        }
+
+        Assert.Equal(0, harness.Writes);
+    }
+
+    [Fact]
+    public void A_Read_Only_Field_Shows_The_Whole_Value_And_Writes_Nothing()
+    {
+        var harness = Create(camera => camera.Property("Fixed", new InspectorProperty<float>(() => 45.000004f)));
+        var editor = (InspectorNumberEditor<float>)harness.Row("Camera/Fixed").Editor;
+        Assert.True(editor.Field.TextBox.IsReadonly);
+        Assert.Equal("45", editor.Field.TextBox.Text);
+
+        harness.Focus(editor.Field.TextBox);
+        Assert.Equal("45.000004", editor.Field.TextBox.Text);
+        harness.Focus(harness.YawEditor.Field.TextBox);
+
+        Assert.Equal("45", editor.Field.TextBox.Text);
     }
 
     [Fact]
