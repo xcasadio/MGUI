@@ -1,4 +1,6 @@
 using MGUI.Core.UI;
+using MGUI.Core.UI.Brushes.BorderBrushes;
+using Thickness = MonoGame.Extended.Thickness;
 using System.Collections.Generic;
 using MGUI.Shared.Helpers;
 using MGUI.Shared.Rendering;
@@ -158,6 +160,98 @@ public class ForeignPressReleaseTests
 
     private static Point CenterOf(MGElement element)
         => element.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, element.LayoutBounds.Center);
+
+    [Fact]
+    public void ColorPaletteView_ReleaseOfAForeignPress_SelectsNothing()
+    {
+        var (harness, view) = Create(window => CreatePaletteView(window));
+
+        harness.PressAndRelease(Elsewhere, SwatchOf(view, 1));
+
+        Assert.Null(view.SelectedSwatch);
+    }
+
+    [Fact]
+    public void ColorPaletteView_ClickSelects_AndAPressReleasedOnAnotherSwatchSelectsThatOne()
+    {
+        var (harness, view) = Create(window => CreatePaletteView(window));
+
+        harness.Click(SwatchOf(view, 1));
+        Assert.Same(view.Palette.Swatches[1], view.SelectedSwatch);
+
+        harness.PressAndRelease(SwatchOf(view, 0), SwatchOf(view, 2));
+        Assert.Same(view.Palette.Swatches[2], view.SelectedSwatch);
+    }
+
+    [Fact]
+    public void ProgressButton_ReleaseOfAForeignPress_DoesNothing()
+    {
+        var (harness, button) = Create(window => CreateProgressButton(window));
+
+        harness.PressAndRelease(Elsewhere, button.LayoutBounds.Center);
+
+        Assert.True(button.IsPaused);
+    }
+
+    [Fact]
+    public void ProgressButton_ClickResumes()
+    {
+        var (harness, button) = Create(window => CreateProgressButton(window));
+
+        harness.Click(button.LayoutBounds.Center);
+
+        Assert.False(button.IsPaused);
+    }
+
+    [Fact]
+    public void ListBox_ReleaseOfAForeignPress_SelectsNothing()
+    {
+        var (harness, list) = Create(window => CreateListBox(window));
+
+        harness.PressAndRelease(Elsewhere, CenterOf(list.ListBoxItems[1].ContentPresenter));
+
+        Assert.Empty(list.SelectedItems ?? new List<MGListBoxItem<string>>().AsReadOnly());
+    }
+
+    [Fact]
+    public void ListBox_ClickSelects_AndAPressReleasedOnAnotherItemSelectsThatOne()
+    {
+        var (harness, list) = Create(window => CreateListBox(window));
+
+        harness.Click(CenterOf(list.ListBoxItems[1].ContentPresenter));
+        Assert.Equal("b", Assert.Single(list.SelectedItems).Data);
+
+        harness.PressAndRelease(CenterOf(list.ListBoxItems[0].ContentPresenter), CenterOf(list.ListBoxItems[2].ContentPresenter));
+        Assert.Equal("c", Assert.Single(list.SelectedItems).Data);
+    }
+
+    private static MGColorPaletteView CreatePaletteView(MGWindow window)
+    {
+        MGColorPalette palette = new("Test");
+        palette.AddSwatch("Red", Red);
+        palette.AddSwatch("Blue", Blue);
+        palette.AddSwatch("Red again", Red);
+        return new(window, palette);
+    }
+
+    private static Point SwatchOf(MGColorPaletteView view, int index)
+        => MGColorPaletteView.GetSwatchBounds(view.LayoutBounds, index, view.Columns, view.SwatchSize, view.Spacing, view.BorderThickness).Center;
+
+    private static MGProgressButton CreateProgressButton(MGWindow window)
+        => new(window, new Thickness(1), MGUniformBorderBrush.Black)
+        {
+            PreferredWidth = 120,
+            PreferredHeight = 30,
+            IsPaused = true,
+            ActionWhenPaused = ProgressButtonActionType.Resume,
+        };
+
+    private static MGListBox<string> CreateListBox(MGWindow window)
+    {
+        MGListBox<string> list = new(window) { PreferredWidth = 160, PreferredHeight = 150 };
+        list.SetItemsSource(new List<string> { "a", "b", "c" });
+        return list;
+    }
 
     private static Point PointOfTrack(MGSlider slider, float ratio)
     {

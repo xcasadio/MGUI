@@ -766,7 +766,7 @@ public class MGProgressButton : MGSingleContentHost
 
             MouseHandler.ReleasedInside += (sender, e) =>
             {
-                if (e.IsLMB)
+                if (e.IsLMB && WasPressedInside(e))
                 {
                     PerformAction(GetSubmitAction(IsPaused, ActionWhenPaused, ActionWhenProcessing));
                 }
