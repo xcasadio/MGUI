@@ -668,6 +668,23 @@ public class MGSlider : MGElement
         }
     }
 
+    private IFormatProvider _ValueLabelProvider;
+    /// <summary>The culture the value label is written in; null follows the culture of the PC. Internal: set by a host editor assembly,
+    /// whose numbers are all written with a point.</summary>
+    internal IFormatProvider ValueLabelProvider
+    {
+        get => _ValueLabelProvider;
+        set
+        {
+            if (_ValueLabelProvider != value)
+            {
+                _ValueLabelProvider = value;
+                UpdateValueLabelText();
+                UpdateValueLabelTemplate();
+            }
+        }
+    }
+
     /// <summary>Reused by <see cref="UpdateValueLabelText"/> to format <see cref="Value"/> without allocating, so that a change which
     /// leaves the displayed text as it was (for example "F0" from 3.2 to 3.4) builds no string.</summary>
     private readonly char[] ValueLabelFormatBuffer = new char[64];
@@ -677,7 +694,7 @@ public class MGSlider : MGElement
         if (ShowValueLabel)
         {
             var Format = ValueLabelFormat ?? "F0";
-            if (Value.TryFormat(ValueLabelFormatBuffer, out var CharsWritten, Format))
+            if (Value.TryFormat(ValueLabelFormatBuffer, out var CharsWritten, Format, ValueLabelProvider))
             {
                 var Formatted = ValueLabelFormatBuffer.AsSpan(0, CharsWritten);
                 if (!Formatted.SequenceEqual(ValueLabelElement.Text))
@@ -708,8 +725,8 @@ public class MGSlider : MGElement
         if (ShowValueLabel)
         {
             var Format = ValueLabelFormat ?? "F0";
-            var Low = Minimum.ToString(Format);
-            var High = Maximum.ToString(Format);
+            var Low = Minimum.ToString(Format, ValueLabelProvider);
+            var High = Maximum.ToString(Format, ValueLabelProvider);
             var Longer = Low.Length > High.Length ? Low : High;
             Template = string.Create(Longer.Length, Longer, static (Characters, Source) =>
             {
