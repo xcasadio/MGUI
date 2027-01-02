@@ -87,5 +87,7 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0072 | A nested drop target keeps the drop | Accepted | 2027-01-01 |
 | ADR-0073 | A host can use the renderer only to draw | Accepted | 2027-01-01 |
 | ADR-0074 | An Inspector vector row takes two levels when narrow | Accepted | 2027-01-01 |
+| ADR-0075 | The Inspector rounds numbers at rest and fits its label column on a double click | Accepted | 2027-01-02 |
 | ADR-0076 | An element keeps its rounded geometry, and the shared geometry cache is bounded | Accepted | 2027-01-02 |
+| ADR-0077 | A slider value label has its own room beside the track | Accepted | 2027-01-02 |
 | ADR-0078 | A graph host supplies its type rule and its history | Accepted | 2027-01-02 |

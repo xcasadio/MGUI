@@ -145,16 +145,16 @@ public class DesktopFrameLayoutTextTests
     public void TheLayoutOfTheFullFixtureInADockHost_AfterEachOfFiftyTexts() => FrozenJournal.Assert("FullInDockHost layout journal", 1630, "845AF18D5646C839", LayoutJournal(Fixture.FullInDockHost));
 
     [Fact]
-    public void TheDrawJournalOfTheFullFixture_AfterEachOfFiftyTexts() => FrozenJournal.Assert("Full text draw journal", 3421, "CBD830BC2DE6173D", DrawJournal(Fixture.Full));
+    public void TheDrawJournalOfTheFullFixture_AfterEachOfFiftyTexts() => FrozenJournal.Assert("Full text draw journal", 3421, "022B4BA17B65CFA3", DrawJournal(Fixture.Full));
 
     [Fact]
-    public void TheDrawJournalOfTheFullFixtureInAGrid_AfterEachOfFiftyTexts() => FrozenJournal.Assert("FullInGrid text draw journal", 3568, "0791109678B802E1", DrawJournal(Fixture.FullInGrid));
+    public void TheDrawJournalOfTheFullFixtureInAGrid_AfterEachOfFiftyTexts() => FrozenJournal.Assert("FullInGrid text draw journal", 3568, "18C9076F63C19201", DrawJournal(Fixture.FullInGrid));
 
     [Fact]
-    public void TheDrawJournalOfTheFullFixtureInADockPanel_AfterEachOfFiftyTexts() => FrozenJournal.Assert("FullInDockPanel text draw journal", 3521, "F1AA7094430063C7", DrawJournal(Fixture.FullInDockPanel));
+    public void TheDrawJournalOfTheFullFixtureInADockPanel_AfterEachOfFiftyTexts() => FrozenJournal.Assert("FullInDockPanel text draw journal", 3521, "2FAEEE5AE54A5648", DrawJournal(Fixture.FullInDockPanel));
 
     [Fact]
-    public void TheDrawJournalOfTheFullFixtureInADockHost_AfterEachOfFiftyTexts() => FrozenJournal.Assert("FullInDockHost text draw journal", 5771, "619CAF35A17399FD", DrawJournal(Fixture.FullInDockHost));
+    public void TheDrawJournalOfTheFullFixtureInADockHost_AfterEachOfFiftyTexts() => FrozenJournal.Assert("FullInDockHost text draw journal", 5771, "5B4EE1D5EFDE205F", DrawJournal(Fixture.FullInDockHost));
 
     [Fact]
     public void ThePlainTextOfTheFixtureIsTheTextThatWasSet()

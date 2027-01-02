@@ -88,7 +88,7 @@ public class DesktopFrameCharacterisationTests
         List<string> journal = WindowDrawJournal(DesktopFrameAllocationMeasurements.Fixture.Full,
             Outside, Outside, new Point(150, 100), new Point(150, 100), Outside);
 
-        FrozenJournal.Assert("Full draw journal", 340, "C33570F304CF3B13", journal);
+        FrozenJournal.Assert("Full draw journal", 340, "61BCD18543DF43B1", journal);
     }
 
     //  ---- Draw: the journal of the containers of the slider (T1.5), idle and while the slider is dragged ------------------------------
@@ -124,31 +124,31 @@ public class DesktopFrameCharacterisationTests
 
     [Fact]
     public void TheDrawJournalOfTheFullFixture_WhileTheSliderIsDragged()
-        => FrozenJournal.Assert("Full drag journal", 800, "28216027FE3E2430", DragJournal(DesktopFrameAllocationMeasurements.Fixture.Full));
+        => FrozenJournal.Assert("Full drag journal", 800, "EEC7C7BC9C6FBBE1", DragJournal(DesktopFrameAllocationMeasurements.Fixture.Full));
 
     [Fact]
     public void TheDrawJournalOfTheFullFixtureInAGrid_Idle()
-        => FrozenJournal.Assert("FullInGrid idle journal", 350, "9B362C0EA9AA6648", IdleJournal(DesktopFrameAllocationMeasurements.Fixture.FullInGrid));
+        => FrozenJournal.Assert("FullInGrid idle journal", 350, "5B8A994FFC65FE67", IdleJournal(DesktopFrameAllocationMeasurements.Fixture.FullInGrid));
 
     [Fact]
     public void TheDrawJournalOfTheFullFixtureInAGrid_WhileTheSliderIsDragged()
-        => FrozenJournal.Assert("FullInGrid drag journal", 820, "23E93872079BE9FB", DragJournal(DesktopFrameAllocationMeasurements.Fixture.FullInGrid));
+        => FrozenJournal.Assert("FullInGrid drag journal", 820, "52DEA0F32B8712EA", DragJournal(DesktopFrameAllocationMeasurements.Fixture.FullInGrid));
 
     [Fact]
     public void TheDrawJournalOfTheFullFixtureInADockPanel_Idle()
-        => FrozenJournal.Assert("FullInDockPanel idle journal", 350, "7DFE601A92B64C8A", IdleJournal(DesktopFrameAllocationMeasurements.Fixture.FullInDockPanel));
+        => FrozenJournal.Assert("FullInDockPanel idle journal", 350, "BF570C93D42730FB", IdleJournal(DesktopFrameAllocationMeasurements.Fixture.FullInDockPanel));
 
     [Fact]
     public void TheDrawJournalOfTheFullFixtureInADockPanel_WhileTheSliderIsDragged()
-        => FrozenJournal.Assert("FullInDockPanel drag journal", 820, "52A2244390EF6E04", DragJournal(DesktopFrameAllocationMeasurements.Fixture.FullInDockPanel));
+        => FrozenJournal.Assert("FullInDockPanel drag journal", 820, "E96403D61F95492B", DragJournal(DesktopFrameAllocationMeasurements.Fixture.FullInDockPanel));
 
     [Fact]
     public void TheDrawJournalOfTheFullFixtureInADockHost_Idle()
-        => FrozenJournal.Assert("FullInDockHost idle journal", 575, "9D2F0166D829607D", IdleJournal(DesktopFrameAllocationMeasurements.Fixture.FullInDockHost));
+        => FrozenJournal.Assert("FullInDockHost idle journal", 575, "95AA908422939A2F", IdleJournal(DesktopFrameAllocationMeasurements.Fixture.FullInDockHost));
 
     [Fact]
     public void TheDrawJournalOfTheFullFixtureInADockHost_WhileTheSliderIsDragged()
-        => FrozenJournal.Assert("FullInDockHost drag journal", 1270, "086B76BB5245F345", DragJournal(DesktopFrameAllocationMeasurements.Fixture.FullInDockHost));
+        => FrozenJournal.Assert("FullInDockHost drag journal", 1270, "F4BF39E5403F198A", DragJournal(DesktopFrameAllocationMeasurements.Fixture.FullInDockHost));
 
     //  ---- Update: a window, its events and the mouse -----------------------------------------------------------------------------------
 

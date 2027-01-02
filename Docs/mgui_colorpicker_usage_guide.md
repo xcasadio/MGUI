@@ -5,7 +5,7 @@ This guide covers the implemented color editor API: compact fields, the visual p
 ## Core Types
 
 - `ColorValue`: float RGBA value with `ColorSpaceMode.Srgb` or `ColorSpaceMode.Linear` and HDR metadata.
-- `MGColorField`: compact field intended for forms and PropertyGrid editors.
+- `MGColorField`: compact field intended for forms and PropertyGrid editors. It takes the colours of the text inputs of the theme; `BackgroundColor` and the `TextStrip*Color` properties override them when set.
 - `MGColorPicker`: visual HSV picker with alpha, text input strip, HDR intensity, Kelvin, previews, and keyboard navigation.
 - `MGColorPickerPopup`: popup host used by `MGColorField`.
 - `MGColorPaletteView`: modern swatch palette view backed by `MGColorPalette` and `MGColorSwatch`.

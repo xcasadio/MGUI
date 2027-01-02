@@ -69,6 +69,8 @@ public class MGSlider : MGElement
                 MaximumChanged = true;
             }
 
+            UpdateValueLabelTemplate();
+
             if (this.Minimum <= this.Maximum)
             {
                 _ = SetValue(Value);
@@ -130,9 +132,16 @@ public class MGSlider : MGElement
 
     /// <summary>Returns a valid value for <see cref="Value"/>.<para/>
     /// The given <paramref name="DesiredValue"/> will be clamped to the range [<see cref="Minimum"/>, <see cref="Maximum"/>],<br/>
-    /// and set to a valid multiple of <see cref="DiscreteValueInterval"/> if <see cref="UseDiscreteValues"/>==true</summary>
+    /// and set to a valid multiple of <see cref="DiscreteValueInterval"/> if <see cref="UseDiscreteValues"/>==true<para/>
+    /// While the range is inverted (<see cref="Minimum"/> greater than <see cref="Maximum"/>, possible when the two are set one after the
+    /// other), no value is valid: the current <see cref="Value"/> is returned, so that it is kept until the range is valid again.</summary>
     public float GetActualValue(float DesiredValue)
     {
+        if (Minimum > Maximum)
+        {
+            return Value;
+        }
+
         var Result = Math.Clamp(DesiredValue, Minimum, Maximum);
 
         if (UseDiscreteValues && DiscreteValueInterval.HasValue)
@@ -319,7 +328,7 @@ public class MGSlider : MGElement
     }
 
     private const int MaxTickCount = 100;
-    public bool CanDrawTickMarks => TickFrequency.HasValue && TickFrequency.Value > 0 && Interval / TickFrequency.Value <= MaxTickCount;
+    public bool CanDrawTickMarks => TickFrequency.HasValue && TickFrequency.Value > 0 && Interval >= 0 && Interval / TickFrequency.Value <= MaxTickCount;
 
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     private int? _TickWidth;
@@ -619,7 +628,7 @@ public class MGSlider : MGElement
 
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     private bool _ShowValueLabel;
-    /// <summary>If true, the current value will be displayed as a text overlay centered on this slider.<para/>
+    /// <summary>If true, the current value is displayed as text beside the track: on the right of a horizontal slider, under a vertical one.<para/>
     /// Default value: false<para/>
     /// See also: <see cref="ValueLabelFormat"/></summary>
     public bool ShowValueLabel
@@ -632,6 +641,7 @@ public class MGSlider : MGElement
                 _ShowValueLabel = value;
                 ValueLabelElement.Visibility = ShowValueLabel ? Visibility.Visible : Visibility.Collapsed;
                 UpdateValueLabelText();
+                UpdateValueLabelTemplate();
                 NotifyPropertyChanged(nameof(ShowValueLabel));
             }
         }
@@ -652,6 +662,7 @@ public class MGSlider : MGElement
             {
                 _ValueLabelFormat = value;
                 UpdateValueLabelText();
+                UpdateValueLabelTemplate();
                 NotifyPropertyChanged(nameof(ValueLabelFormat));
             }
         }
@@ -680,6 +691,64 @@ public class MGSlider : MGElement
             }
         }
     }
+    /// <summary>The text the room of the value label is measured with: the longer of the two bounds, every digit replaced by an 8, so that
+    /// the track keeps its length while the value changes.</summary>
+    private string _ValueLabelTemplate = string.Empty;
+    /// <summary>The room taken from the track for the value label, on the right of a horizontal slider or under a vertical one.</summary>
+    private int _ValueLabelExtent;
+
+    private void UpdateValueLabelTemplate()
+    {
+        if (ValueLabelElement == null)
+        {
+            return;
+        }
+
+        var Template = string.Empty;
+        if (ShowValueLabel)
+        {
+            var Format = ValueLabelFormat ?? "F0";
+            var Low = Minimum.ToString(Format);
+            var High = Maximum.ToString(Format);
+            var Longer = Low.Length > High.Length ? Low : High;
+            Template = string.Create(Longer.Length, Longer, static (Characters, Source) =>
+            {
+                for (var i = 0; i < Characters.Length; i++)
+                {
+                    Characters[i] = char.IsAsciiDigit(Source[i]) ? '8' : Source[i];
+                }
+            });
+        }
+
+        if (Template != _ValueLabelTemplate)
+        {
+            _ValueLabelTemplate = Template;
+            LayoutChanged(this, true);
+        }
+    }
+
+    /// <summary>The size of the room of the value label, empty when no value is shown.</summary>
+    private Size MeasureValueLabelRoom()
+    {
+        if (!ShowValueLabel)
+        {
+            return new Size(0, 0);
+        }
+
+        var Text = ValueLabelElement.MeasureText(_ValueLabelTemplate, ValueLabelElement.IsBold, ValueLabelElement.IsItalic);
+        var LabelPadding = ValueLabelElement.Padding;
+        return new Size((int)Math.Ceiling(Text.X) + LabelPadding.Width, (int)Math.Ceiling(Text.Y) + LabelPadding.Height);
+    }
+
+    /// <summary>The width a horizontal slider needs for a track of <paramref name="TrackWidth"/> pixels: the track, the thumb, the room of
+    /// the value label and the margin and padding. For a host that chooses a layout from widths (an Inspector row).</summary>
+    internal int GetWidthForTrack(int TrackWidth)
+        => TrackWidth + ActualThumbWidth + MeasureValueLabelRoom().Width + HorizontalMarginAndPadding;
+
+    private Rectangle WithoutValueLabelRoom(Rectangle Bounds)
+        => Orientation == Orientation.Horizontal
+            ? new(Bounds.Left, Bounds.Top, Math.Max(0, Bounds.Width - _ValueLabelExtent), Bounds.Height)
+            : new(Bounds.Left, Bounds.Top, Bounds.Width, Math.Max(0, Bounds.Height - _ValueLabelExtent));
     #endregion Show Value Label
 
     public MGSlider(MGWindow Window, float Minimum, float Maximum, float Value)
@@ -736,10 +805,12 @@ public class MGSlider : MGElement
 
             AcceptsMouseScrollWheel = false;
 
-            ValueLabelElement = new(Window, "", Color.White, Theme.FontSettings.SmallFontSize);
+            ValueLabelElement = new(Window, "", null, Theme.FontSettings.SmallFontSize);
             ValueLabelComponent = new(ValueLabelElement, ComponentUpdatePriority.AfterContents, ComponentDrawPriority.BeforeContents,
                 true, true, false, false, false, false, false,
-                (AvailableBounds, ComponentSize) => ApplyAlignment(AvailableBounds, HorizontalAlignment.Center, VerticalAlignment.Center, ComponentSize.Size));
+                (AvailableBounds, ComponentSize) => Orientation == Orientation.Vertical
+                    ? ApplyAlignment(AvailableBounds, HorizontalAlignment.Center, VerticalAlignment.Bottom, ComponentSize.Size)
+                    : ApplyAlignment(AvailableBounds, HorizontalAlignment.Right, VerticalAlignment.Center, ComponentSize.Size));
             ValueLabelElement.SetPadding(new(2, 1), UIValueResolutionSource.LocalValue(UIInvalidationKind.Measure | UIInvalidationKind.Arrange));
             AddComponent(ValueLabelComponent);
 
@@ -748,7 +819,9 @@ public class MGSlider : MGElement
 
             MouseHandler.LMBReleasedInside += (sender, e) =>
             {
-                if (IsHoveringNumberLine)
+                //  A press that started elsewhere (a splitter drag, another control) is not a click of this slider.
+                if (IsHoveringNumberLine && RecentStretchedNumberLineBounds.ContainsInclusive(
+                        ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.PressedArgs.Position)))
                 {
                     e.SetHandledBy(this, false);
                     HandleSliderInput(ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position).ToVector2());
@@ -873,6 +946,12 @@ public class MGSlider : MGElement
     private void HandleSliderInput(Vector2 CursorPosition)
     {
         var NumberLineBounds = ComputeNumberLineBounds(LayoutBounds);
+        //  The room of the value label and the thumb can leave no track: a position on it then stands for no value.
+        if (Orientation == Orientation.Horizontal ? NumberLineBounds.Width <= 0 : NumberLineBounds.Height <= 0)
+        {
+            return;
+        }
+
         if (Orientation == Orientation.Horizontal)
         {
             var Percent = (CursorPosition.X - NumberLineBounds.Left) / NumberLineBounds.Width;
@@ -920,6 +999,19 @@ public class MGSlider : MGElement
             throw new NotImplementedException($"Unrecognized {nameof(Orientation)}: {Orientation}");
         }
 
+        var LabelSize = MeasureValueLabelRoom();
+        _ValueLabelExtent = Orientation == Orientation.Horizontal ? LabelSize.Width : LabelSize.Height;
+        if (Orientation == Orientation.Horizontal)
+        {
+            Width += LabelSize.Width;
+            Height = Math.Max(Height, LabelSize.Height);
+        }
+        else
+        {
+            Height += LabelSize.Height;
+            Width = Math.Max(Width, LabelSize.Width);
+        }
+
         return new(Width, Height, 0, 0);
     }
 
@@ -927,6 +1019,7 @@ public class MGSlider : MGElement
     {
         //  Apply padding
         LayoutBounds = new(LayoutBounds.Left + Padding.Left, LayoutBounds.Top + Padding.Top, LayoutBounds.Width - Padding.Width, LayoutBounds.Height - Padding.Height);
+        LayoutBounds = WithoutValueLabelRoom(LayoutBounds);
 
         if (Orientation == Orientation.Horizontal)
         {
@@ -995,6 +1088,7 @@ public class MGSlider : MGElement
 
         var NumberLineBounds = ComputeNumberLineBounds(LayoutBounds);
         RecentNumberLineBounds = NumberLineBounds;
+        LayoutBounds = WithoutValueLabelRoom(LayoutBounds);
 
         var DrawTicks = CanDrawTickMarks && this.DrawTicks;
         if (Orientation == Orientation.Horizontal)
@@ -1034,7 +1128,7 @@ public class MGSlider : MGElement
 
             //  Compute thumb position
             float ThumbXPosition;
-            if (Minimum.IsAlmostEqual(Maximum))
+            if (Minimum > Maximum || Minimum.IsAlmostEqual(Maximum))
             {
                 ThumbXPosition = NumberLineBounds.Center.X;
             }
@@ -1112,7 +1206,7 @@ public class MGSlider : MGElement
 
             //  Compute thumb position
             float ThumbYPosition;
-            if (Minimum.IsAlmostEqual(Maximum))
+            if (Minimum > Maximum || Minimum.IsAlmostEqual(Maximum))
             {
                 ThumbYPosition = NumberLineBounds.Center.Y;
             }

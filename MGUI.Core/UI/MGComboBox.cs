@@ -734,7 +734,8 @@ public class MGComboBox<TItemType> : MGSingleContentHost, INavigationTargetVisib
 
         Dropdown.WindowMouseHandler.LMBReleasedInside += (sender, e) =>
         {
-            if (HoveredItem != null)
+            //  The press must be on the items too, not on the scroll bar or outside the dropdown.
+            if (HoveredItem != null && DropdownStackPanel.WasPressedInside(e))
             {
                 e.SetHandledBy(Dropdown, false);
                 SelectedTemplatedItem = HoveredItem;
@@ -854,8 +855,11 @@ public class MGComboBox<TItemType> : MGSingleContentHost, INavigationTargetVisib
 
             MouseHandler.LMBReleasedInside += (sender, e) =>
             {
-                IsDropdownOpen = !IsDropdownOpen;
-                e.SetHandledBy(this, false);
+                if (WasPressedInside(e))
+                {
+                    IsDropdownOpen = !IsDropdownOpen;
+                    e.SetHandledBy(this, false);
+                }
             };
 
             DropdownItemControlTemplateName = MGControlTemplateCatalog.ComboBoxDropdownItemTemplateName;

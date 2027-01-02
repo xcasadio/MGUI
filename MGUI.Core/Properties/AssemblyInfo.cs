@@ -6,3 +6,4 @@ using System.Runtime.CompilerServices;
 // placeholder-group restore behaviour (floating, auto-hide, close/reopen).
 [assembly: InternalsVisibleTo("MGUI.Tests")]
 [assembly: InternalsVisibleTo("CasaEngine.Tests")]
+[assembly: InternalsVisibleTo("CasaEngine.Editor")]
