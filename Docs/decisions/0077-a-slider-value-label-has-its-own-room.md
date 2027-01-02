@@ -20,4 +20,5 @@ minimum and maximum, every digit counted as an 8, so the track keeps its length 
 - No public API change. A slider without a value label is drawn as before.
 - The value is written in the text colour of the theme, not a fixed white.
 - When the room of the label leaves no track, a click or a drag changes nothing; the keyboard still does.
+- A minimum greater than the maximum (the two set one after the other) is a transient state: the value is kept, no tick is drawn, the thumb stands in the middle and input writes nothing.
 - A value whose text is wider than both bounds (possible with an `R` or `G` format) overlaps the end of the track.

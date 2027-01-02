@@ -132,9 +132,16 @@ public class MGSlider : MGElement
 
     /// <summary>Returns a valid value for <see cref="Value"/>.<para/>
     /// The given <paramref name="DesiredValue"/> will be clamped to the range [<see cref="Minimum"/>, <see cref="Maximum"/>],<br/>
-    /// and set to a valid multiple of <see cref="DiscreteValueInterval"/> if <see cref="UseDiscreteValues"/>==true</summary>
+    /// and set to a valid multiple of <see cref="DiscreteValueInterval"/> if <see cref="UseDiscreteValues"/>==true<para/>
+    /// While the range is inverted (<see cref="Minimum"/> greater than <see cref="Maximum"/>, possible when the two are set one after the
+    /// other), no value is valid: the current <see cref="Value"/> is returned, so that it is kept until the range is valid again.</summary>
     public float GetActualValue(float DesiredValue)
     {
+        if (Minimum > Maximum)
+        {
+            return Value;
+        }
+
         var Result = Math.Clamp(DesiredValue, Minimum, Maximum);
 
         if (UseDiscreteValues && DiscreteValueInterval.HasValue)
@@ -321,7 +328,7 @@ public class MGSlider : MGElement
     }
 
     private const int MaxTickCount = 100;
-    public bool CanDrawTickMarks => TickFrequency.HasValue && TickFrequency.Value > 0 && Interval / TickFrequency.Value <= MaxTickCount;
+    public bool CanDrawTickMarks => TickFrequency.HasValue && TickFrequency.Value > 0 && Interval >= 0 && Interval / TickFrequency.Value <= MaxTickCount;
 
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     private int? _TickWidth;
@@ -1119,7 +1126,7 @@ public class MGSlider : MGElement
 
             //  Compute thumb position
             float ThumbXPosition;
-            if (Minimum.IsAlmostEqual(Maximum))
+            if (Minimum > Maximum || Minimum.IsAlmostEqual(Maximum))
             {
                 ThumbXPosition = NumberLineBounds.Center.X;
             }
@@ -1197,7 +1204,7 @@ public class MGSlider : MGElement
 
             //  Compute thumb position
             float ThumbYPosition;
-            if (Minimum.IsAlmostEqual(Maximum))
+            if (Minimum > Maximum || Minimum.IsAlmostEqual(Maximum))
             {
                 ThumbYPosition = NumberLineBounds.Center.Y;
             }
