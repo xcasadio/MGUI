@@ -819,7 +819,9 @@ public class MGSlider : MGElement
 
             MouseHandler.LMBReleasedInside += (sender, e) =>
             {
-                if (IsHoveringNumberLine)
+                //  A press that started elsewhere (a splitter drag, another control) is not a click of this slider.
+                if (IsHoveringNumberLine && RecentStretchedNumberLineBounds.ContainsInclusive(
+                        ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.PressedArgs.Position)))
                 {
                     e.SetHandledBy(this, false);
                     HandleSliderInput(ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position).ToVector2());
