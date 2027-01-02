@@ -16,3 +16,4 @@ In the number fields of a fractional type (`float`, `double`, `decimal`, `Half`)
 
 - `1,234` typed in a fractional field is now 1.234, not 1234. `1,234.5` and `1,234,567` keep their thousands separators.
 - `MGNumericUpDown` and the color field have their own parsing and are not concerned.
+- Since 2027-01-02 (ADR-0079), a comma that does not separate groups of three digits refuses the text: an integer field no longer reads `1,5` as 15. The reading is `InspectorNumberEditor<T>.TryRead`, which a host editor assembly reuses for its own number fields.

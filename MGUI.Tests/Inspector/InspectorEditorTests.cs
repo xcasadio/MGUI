@@ -212,16 +212,18 @@ public class InspectorEditorTests
     }
 
     [Fact]
-    public void A_Comma_Keeps_Its_Meaning_For_Integers()
+    public void An_Integer_Field_Refuses_A_Decimal_Comma_Instead_Of_Reading_A_Bigger_Number()
     {
         var values = new Values();
         var harness = Create(BuildTree(values));
         var count = (InspectorNumberEditor<int>)harness.Editor("All/Count");
+        int before = values.Count;
 
         count.Field.TextBox.SetText("0,7");
         count.Field.CommitText();
 
-        Assert.Equal(7, values.Count);
+        Assert.Equal(before, values.Count);
+        Assert.Equal("'0,7' is not a number.", count.InputErrorMessage);
     }
 
     [Fact]
