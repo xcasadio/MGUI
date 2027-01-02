@@ -465,14 +465,14 @@ public sealed class InspectorNumberEditor<T> : InspectorValueEditor<T>
     private static readonly Regex GroupedNumber = new(@"^\s*[+-]?\d{1,3}(,\d{3})+(\.\d*)?([eE][+-]?\d+)?\s*$", RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// The one reading of a typed number, for this editor and for the number fields of a host (ADR-0053, ADR-0079): invariant culture, a
-    /// decimal comma in a fractional type, and a comma that does not separate groups of three digits refuses the text, so that "1,5" is
-    /// never read as 15 in an integer field. NaN is refused: it compares false with any bound and would spread through the host's data.
+    /// The one reading of a typed number, for this editor and for the number fields of a host (ADR-0053): invariant culture, a
+    /// decimal comma in a fractional type, and a comma that does not separate groups of three digits refuses the text. An integer type
+    /// refuses every comma, so that "1,5" is never read as 15 nor "1,500" as 1500. NaN is refused: it compares false with any bound and would spread through the host's data.
     /// </summary>
     internal static bool TryRead(string text, out T value)
     {
         var normalized = Normalize(text);
-        if (normalized.Contains(',') && !GroupedNumber.IsMatch(normalized))
+        if (normalized.Contains(',') && (!IsFractional || !GroupedNumber.IsMatch(normalized)))
         {
             value = default;
             return false;
@@ -919,8 +919,7 @@ public sealed class InspectorVectorEditor<T> : InspectorValueEditor<T>, IInspect
     private bool TryCommitAxis(int axis, string text)
     {
         // One field per axis: a comma never separates two components here.
-        if (!float.TryParse(InspectorNumberEditor<float>.Normalize(text), NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var component)
-            || float.IsNaN(component))
+        if (!InspectorNumberEditor<float>.TryRead(text, out var component))
         {
             SetUnreadableNumberError(text);
             return false;

@@ -2,7 +2,7 @@ using MGUI.Core.UI.Inspector;
 
 namespace MGUI.Tests.Inspector;
 
-/// <summary>The one reading of a typed number (ADR-0053, ADR-0079).</summary>
+/// <summary>The one reading of a typed number (ADR-0053).</summary>
 public class InspectorNumberReadingTests
 {
     [Theory]
@@ -30,8 +30,6 @@ public class InspectorNumberReadingTests
     [Theory]
     [InlineData("15", 15)]
     [InlineData("-7", -7)]
-    [InlineData("1,000", 1000)]
-    [InlineData("12,345,678", 12345678)]
     public void An_Integer_Is_Read(string text, int expected)
     {
         Assert.True(InspectorNumberEditor<int>.TryRead(text, out int value));
@@ -41,9 +39,12 @@ public class InspectorNumberReadingTests
     [Theory]
     [InlineData("1,5")]
     [InlineData("1,50")]
+    [InlineData("1,500")]
+    [InlineData("1,000")]
+    [InlineData("12,345,678")]
     [InlineData("0,5")]
     [InlineData(",5")]
     [InlineData("1.5")]
-    public void An_Integer_Field_Never_Reads_A_Decimal_Comma_As_A_Bigger_Number(string text)
+    public void An_Integer_Field_Refuses_Every_Comma(string text)
         => Assert.False(InspectorNumberEditor<int>.TryRead(text, out _));
 }
