@@ -2701,6 +2701,7 @@ public class MGGraphNode : MGSingleContentHost
             if (_HasError != value)
             {
                 _HasError = value;
+                ApplySelectionVisual();
                 NotifyPropertyChanged(nameof(HasError));
             }
         }
@@ -2826,7 +2827,7 @@ public class MGGraphNode : MGSingleContentHost
             return UIInvalidationKind.Draw | UIThemeValueInvalidation.LayoutAffecting;
         }
 
-        return IsSelected
+        return IsSelected || HasError
             ? UIThemeValueInvalidation.ForChange("Graph.NodeSelectedBorderThickness", PreviousTheme.Graph.NodeSelectedBorderThickness, CurrentTheme.Graph.NodeSelectedBorderThickness)
             : UIThemeValueInvalidation.ForChange("Graph.NodeBorderThickness", PreviousTheme.Graph.NodeBorderThickness, CurrentTheme.Graph.NodeBorderThickness);
     }
@@ -2849,8 +2850,10 @@ public class MGGraphNode : MGSingleContentHost
         // ADR-0005: internal selection state, VisualState(70) -- correctly outranks the template catalogue's
         // GraphNode.BorderBrush/BorderThickness (Template(60), migrated in S3), so the selection highlight
         // wins over the template default while a plain application LocalValue(90) still wins over selection.
-        OuterBorder.SetBorderBrush((IsSelected ? theme.Graph.NodeSelectedBorderBrush : theme.Graph.NodeBorderBrush)?.Copy(), UIValueResolutionSource.VisualState(UIInvalidationKind.Draw));
-        OuterBorder.SetBorderThickness(IsSelected ? theme.Graph.NodeSelectedBorderThickness : theme.Graph.NodeBorderThickness, UIValueResolutionSource.VisualState(UIInvalidationKind.Measure | UIInvalidationKind.Arrange));
+        // A node in error keeps its error border while selected: the error must stay visible.
+        var brush = HasError ? theme.Graph.NodeErrorBorderBrush : IsSelected ? theme.Graph.NodeSelectedBorderBrush : theme.Graph.NodeBorderBrush;
+        OuterBorder.SetBorderBrush(brush?.Copy(), UIValueResolutionSource.VisualState(UIInvalidationKind.Draw));
+        OuterBorder.SetBorderThickness(IsSelected || HasError ? theme.Graph.NodeSelectedBorderThickness : theme.Graph.NodeBorderThickness, UIValueResolutionSource.VisualState(UIInvalidationKind.Measure | UIInvalidationKind.Arrange));
     }
 
     private void UpdateCollapsedVisualState()

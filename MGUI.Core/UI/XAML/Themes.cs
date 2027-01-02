@@ -281,6 +281,7 @@ public class ThemeGraphSettingsDefinition : XAMLBindableBase
     public BorderBrush NodeBorderBrush { get; set; }
     public Thickness? NodeBorderThickness { get; set; }
     public BorderBrush NodeSelectedBorderBrush { get; set; }
+    public BorderBrush NodeErrorBorderBrush { get; set; }
     public Thickness? NodeSelectedBorderThickness { get; set; }
     public ThemeVisualStateFillBrushDefinition NodeHeaderBackground { get; set; }
     public ThemeVisualStateColorBrushDefinition NodeHeaderForeground { get; set; }

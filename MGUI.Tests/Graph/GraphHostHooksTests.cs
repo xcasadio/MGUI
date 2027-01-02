@@ -1,4 +1,6 @@
 using MGUI.Core.UI;
+using MGUI.Core.UI.Brushes.BorderBrushes;
+using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Graph;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -57,6 +59,31 @@ public class GraphHostHooksTests
         Assert.True(new GraphDocumentValidator().Validate(view.Document).IsValid);
         Assert.NotNull(view.CreateNodeFromDefinition(takesColor, new Vector2(300, 300), number.Id));
         Assert.Equal(2, view.Document.Edges.Count);
+    }
+
+    [Fact]
+    public void ANodeMarkedInError_DrawsTheErrorBorder_SelectedOrNot_UntilTheMarkIsRemoved()
+    {
+        MGGraphView view = CreateGraphView();
+        GraphNodeModel model = view.Document.AddNode(Guid.NewGuid(), "Value", "Value", Vector2.Zero);
+        view.SynchronizeDocument();
+        Assert.True(view.TryGetNodeControl(model.Id, out MGGraphNode node));
+        var plain = node.OuterBorder.BorderThickness;
+
+        model.EditorMetadata["HasError"] = "true";
+        view.Document.NotifyGraphChanged();
+
+        Color Drawn() => ((MGSolidFillBrush)((MGUniformBorderBrush)node.OuterBorder.BorderBrush).Brush).Color;
+        Color error = new(225, 75, 65);
+        Assert.Equal(error, Drawn());
+        Assert.NotEqual(plain, node.OuterBorder.BorderThickness);
+        view.SelectNode(model.Id);
+        Assert.Equal(error, Drawn());
+
+        model.EditorMetadata.Remove("HasError");
+        view.Document.NotifyGraphChanged();
+
+        Assert.NotEqual(error, Drawn());
     }
 
     [Fact]
