@@ -338,7 +338,9 @@ internal sealed class InspectorRow
 
         var name = Node.DisplayName;
         var available = LabelWidthAvailable();
-        if (available < 0 || _Label.MeasureText(name, _Label.IsBold, false).X <= available)
+        //  The text has less than the element: its own padding.
+        var textRoom = available - _Label.HorizontalPadding;
+        if (available < 0 || _Label.MeasureText(name, _Label.IsBold, false).X <= textRoom)
         {
             _Label.Text = name;
             _Label.ToolTip = _DescriptionToolTip;
@@ -353,7 +355,7 @@ internal sealed class InspectorRow
         while (low < high)
         {
             var middle = (low + high + 1) / 2;
-            if (_Label.MeasureText(CutName(name, middle, text), _Label.IsBold, false).X <= available)
+            if (_Label.MeasureText(CutName(name, middle, text), _Label.IsBold, false).X <= textRoom)
             {
                 low = middle;
             }
@@ -387,7 +389,7 @@ internal sealed class InspectorRow
         var width = Math.Max(0, _Owner.EffectiveLabelColumnWidth - _LabelArea.Margin.Left - MGInspector.ArrowSlotWidth);
         if (IsStacked && available >= 0)
         {
-            var nameWidth = (int)Math.Ceiling(_Label.MeasureText(_Label.Text, _Label.IsBold, false).X);
+            var nameWidth = (int)Math.Ceiling(_Label.MeasureText(_Label.Text, _Label.IsBold, false).X) + _Label.HorizontalPadding;
             width = Math.Min(Math.Max(width, nameWidth), available);
         }
 
@@ -408,7 +410,7 @@ internal sealed class InspectorRow
         return buffer[..(start.Length + 1)];
     }
 
-    /// <summary>The width left to the name, or -1 while it is not known.</summary>
+    /// <summary>The width left to the label element, or -1 while it is not known.</summary>
     private int LabelWidthAvailable()
     {
         var indent = _LabelArea.Margin.Left;
