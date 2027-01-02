@@ -1550,24 +1550,42 @@ public class MGGraphView : MGSingleContentHost
             node.Position = ViewportTransform.SnapPoint(node.Position);
         }
 
-        if (!Commands.Execute(Document, new CreateNodeCommand(node)))
+        IGraphCommand command = new CreateNodeCommand(node);
+        if (connectFromPortId.HasValue)
+        {
+            var draggedPort = Document.TryGetPort(connectFromPortId.Value);
+            if (draggedPort != null && NodePalette?.TryFindCompatiblePort(node, draggedPort, out GraphPortModel compatiblePort, Document) == true)
+            {
+                // One gesture, one entry of the history.
+                command = new GraphBatchCommand(command.Name,
+                    new[] { command, new ConnectCreatedNodeCommand(ConnectionController, connectFromPortId.Value, compatiblePort.Id) });
+            }
+        }
+
+        if (!Commands.Execute(Document, command))
         {
             return null;
         }
 
         ClearSelection();
         SelectNode(node.Id);
+        return node;
+    }
 
-        if (connectFromPortId.HasValue)
+    // The wire can only be judged once its node is in the document, so it is made when the command first runs.
+    private sealed class ConnectCreatedNodeCommand(GraphConnectionController controller, Guid fromPortId, Guid toPortId) : IGraphCommand
+    {
+        private IGraphCommand _connection;
+
+        public string Name => "Connect Ports";
+
+        public bool Execute(GraphDocument document)
         {
-            var draggedPort = Document.TryGetPort(connectFromPortId.Value);
-            if (draggedPort != null && NodePalette?.TryFindCompatiblePort(node, draggedPort, out GraphPortModel compatiblePort, Document) == true)
-            {
-                ConnectionController.TryCreateConnection(connectFromPortId.Value, compatiblePort.Id);
-            }
+            _connection ??= controller.CreateConnectionCommand(fromPortId, toPortId);
+            return _connection != null && _connection.Execute(document);
         }
 
-        return node;
+        public bool Undo(GraphDocument document) => _connection != null && _connection.Undo(document);
     }
 
     private static Vector2 GetNodePositionForPortAnchor(GraphNodeModel node, GraphPortModel port, Vector2 anchorWorldPosition)

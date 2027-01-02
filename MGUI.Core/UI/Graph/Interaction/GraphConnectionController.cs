@@ -109,10 +109,17 @@ public sealed class GraphConnectionController
 
     public bool TryCreateConnection(Guid firstPortId, Guid secondPortId)
     {
+        var command = CreateConnectionCommand(firstPortId, secondPortId);
+        return command != null && GraphView.Commands.Execute(GraphView.Document, command);
+    }
+
+    // The change a connection makes, or null when it is refused.
+    internal IGraphCommand CreateConnectionCommand(Guid firstPortId, Guid secondPortId)
+    {
         if (!TryNormalizeConnection(firstPortId, secondPortId, out var edge, out var diagnostic))
         {
             LastDiagnostic = diagnostic;
-            return false;
+            return null;
         }
 
         var replaced = FindReplacedEdge(edge);
@@ -121,13 +128,12 @@ public sealed class GraphConnectionController
         LastDiagnostic = validation.Message;
         if (!validation.IsValid)
         {
-            return false;
+            return null;
         }
 
-        IGraphCommand command = replaced == null
+        return replaced == null
             ? new ConnectPortsCommand(edge)
             : new GraphBatchCommand("Replace Connection", new IGraphCommand[] { new DisconnectPortsCommand(replaced.Id), new ConnectPortsCommand(edge) });
-        return GraphView.Commands.Execute(GraphView.Document, command);
     }
 
     private GraphConnectionValidationResult Validate(GraphEdgeModel edge, GraphEdgeModel replaced)

@@ -57,7 +57,17 @@ public class GraphHostHooksTests
         Assert.Single(view.NodePalette.GetDefinitions(number, view.Document));
         Assert.True(view.ConnectionController.TryCreateConnection(number.Id, color.Id));
         Assert.True(new GraphDocumentValidator().Validate(view.Document).IsValid);
+        int entries = view.Commands.UndoCount;
         Assert.NotNull(view.CreateNodeFromDefinition(takesColor, new Vector2(300, 300), number.Id));
+        Assert.Equal(2, view.Document.Edges.Count);
+
+        // The node and its wire are one gesture.
+        Assert.Equal(entries + 1, view.Commands.UndoCount);
+        int nodes = view.Document.Nodes.Count;
+        Assert.True(view.Commands.Undo(view.Document));
+        Assert.Single(view.Document.Edges);
+        Assert.Equal(nodes - 1, view.Document.Nodes.Count);
+        Assert.True(view.Commands.Redo(view.Document));
         Assert.Equal(2, view.Document.Edges.Count);
     }
 
