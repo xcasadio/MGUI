@@ -9,6 +9,10 @@ public static class MGBoxGeometryBuilder
 
     private static readonly ConcurrentDictionary<CacheKey, MGBoxGeometry> Cache = new();
 
+    /// <summary>The cache is emptied when it holds this many geometries: its key holds the position, so a view that moves adds
+    /// entries without end.</summary>
+    internal const int MaxCachedGeometries = 4096;
+
     public static int CachedGeometryCount => Cache.Count;
 
     public static void ClearCache() => Cache.Clear();
@@ -25,6 +29,11 @@ public static class MGBoxGeometryBuilder
         }
 
         var geometry = BuildUncached(normalized, actualCornerSegmentCount);
+        if (Cache.Count >= MaxCachedGeometries)
+        {
+            Cache.Clear();
+        }
+
         Cache[key] = geometry;
         return geometry;
     }

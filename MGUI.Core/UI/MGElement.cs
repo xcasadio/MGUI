@@ -5438,8 +5438,11 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
             return ElementClipRequest.Rectangle(clipBounds);
         }
 
-        return ElementClipRequest.FromDefinition(CreateRoundedClipDefinition(clipBounds, backgroundShape.InnerCornerRadius, backgroundGeometry.ToClipGeometry(DA.Offset),
-            debugName, allowRectangleFallback: true));
+        ClipDefinition clip = _roundedBoxMemo.FindClip(backgroundGeometry, clipBounds, DA.Offset, debugName)
+            ?? _roundedBoxMemo.StoreClip(CreateRoundedClipDefinition(clipBounds, backgroundShape.InnerCornerRadius,
+                    backgroundGeometry.ToClipGeometry(DA.Offset), debugName, allowRectangleFallback: true),
+                backgroundGeometry, clipBounds, DA.Offset, debugName);
+        return ElementClipRequest.FromDefinition(clip);
     }
 
     //  The rectangle definition CreateBorderBackedContentsClipDefinition made last: a ClipDefinition is immutable, so it stands in for a new one while the bounds
@@ -5634,26 +5637,41 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
         if (HasBorder && !GetBorder().CornerRadius.IsZero)
         {
             var boxShape = new MGBoxShape(layoutBounds, GetBorder().BorderThickness, GetBorder().CornerRadius).Normalize();
-            if (BackgroundRenderPadding.IsEmpty())
+            _roundedBoxMemo ??= new RoundedBoxMemo();
+            if (!_roundedBoxMemo.TryGet(boxShape, BackgroundRenderPadding, overlapUnderBorder, out backgroundShape, out backgroundGeometry))
             {
-                var boxGeometry = MGBoxGeometryBuilder.Build(boxShape);
-                if (boxGeometry.HasInnerContour)
-                {
-                    backgroundGeometry = MGBoxGeometryBuilder.BuildInteriorFillGeometry(boxGeometry, overlapUnderBorder ? 1.0f : 0.0f);
-                    backgroundShape = backgroundGeometry.Shape;
-                    return true;
-                }
+                BuildRoundedBackground(boxShape, overlapUnderBorder, out backgroundShape, out backgroundGeometry);
+                _roundedBoxMemo.Store(overlapUnderBorder, backgroundShape, backgroundGeometry);
             }
 
-            var backgroundBounds = boxShape.InnerBounds.GetCompressed(BackgroundRenderPadding);
-            backgroundShape = new MGBoxShape(backgroundBounds, new Thickness(0), boxShape.InnerCornerRadius).Normalize();
-            backgroundGeometry = MGBoxGeometryBuilder.Build(backgroundShape);
             return true;
         }
 
         backgroundShape = default;
         backgroundGeometry = default;
         return false;
+    }
+
+    //  Made for the first draw of an element that has rounded corners.
+    private RoundedBoxMemo _roundedBoxMemo;
+
+    private void BuildRoundedBackground(MGBoxShape boxShape, bool overlapUnderBorder, out MGBoxShape backgroundShape,
+        out MGBoxGeometry backgroundGeometry)
+    {
+        if (BackgroundRenderPadding.IsEmpty())
+        {
+            var boxGeometry = MGBoxGeometryBuilder.Build(boxShape);
+            if (boxGeometry.HasInnerContour)
+            {
+                backgroundGeometry = MGBoxGeometryBuilder.BuildInteriorFillGeometry(boxGeometry, overlapUnderBorder ? 1.0f : 0.0f);
+                backgroundShape = backgroundGeometry.Shape;
+                return;
+            }
+        }
+
+        var backgroundBounds = boxShape.InnerBounds.GetCompressed(BackgroundRenderPadding);
+        backgroundShape = new MGBoxShape(backgroundBounds, new Thickness(0), boxShape.InnerCornerRadius).Normalize();
+        backgroundGeometry = MGBoxGeometryBuilder.Build(backgroundShape);
     }
 
     /// <summary>Resolves the <see cref="IFillBrush"/> that <see cref="DrawBackground(ElementDrawArgs, Rectangle)"/> draws as the underlay of
@@ -5687,6 +5705,11 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
 
     protected virtual void DrawOverlayBrush(ElementDrawArgs DA, Rectangle layoutBounds)
     {
+        if (OverlayBrush == null)
+        {
+            return;
+        }
+
         if (TryGetRoundedBackgroundShapeAndGeometry(layoutBounds, out var backgroundShape, out var backgroundGeometry, true))
         {
             OverlayBrush?.Draw(DA, this, backgroundShape, backgroundGeometry);
@@ -5702,11 +5725,10 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
         {
             if (!GetBorder().CornerRadius.IsZero)
             {
-                var boxShape = new MGBoxShape(layoutBounds, GetBorder().BorderThickness, GetBorder().CornerRadius).Normalize();
-                var geometry = MGBoxGeometryBuilder.Build(boxShape);
                 if (DrawBackgroundBorderOverlayEnabled)
                 {
-                    BackgroundBrush.DrawBorderOverlay(DA, DA.VisualState.Secondary, this, boxShape, geometry);
+                    var boxShape = new MGBoxShape(layoutBounds, GetBorder().BorderThickness, GetBorder().CornerRadius).Normalize();
+                    BackgroundBrush.DrawBorderOverlay(DA, DA.VisualState.Secondary, this, boxShape, MGBoxGeometryBuilder.Build(boxShape));
                 }
             }
             else
