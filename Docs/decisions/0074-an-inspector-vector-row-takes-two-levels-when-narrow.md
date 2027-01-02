@@ -23,4 +23,4 @@ A vector editor of `MGInspector` puts two to four number fields in the value col
 - On a row on two levels the splitter cannot be seen before the pointer is over it.
 - The label takes a minimum width, not a preferred one: a theme may size a text block from its content, which ignores the preferred width.
 - Colour and single-value rows keep their layout.
-- Custom value editors are not stacked: only the built-in vector editor asks for a minimum width.
+- A value editor is stacked only when it asks for a minimum width: the built-in vector editor and, since 2027-01-02, the slider editor of the CasaEngine editor (`EditorSliderValueEditor`), which asks for the room of the value label (ADR-0077), the thumb and a track of 60 pixels. The interface stays internal; the editor assembly sees it.

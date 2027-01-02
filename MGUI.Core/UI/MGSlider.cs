@@ -720,6 +720,24 @@ public class MGSlider : MGElement
         }
     }
 
+    /// <summary>The size of the room of the value label, empty when no value is shown.</summary>
+    private Size MeasureValueLabelRoom()
+    {
+        if (!ShowValueLabel)
+        {
+            return new Size(0, 0);
+        }
+
+        var Text = ValueLabelElement.MeasureText(_ValueLabelTemplate, ValueLabelElement.IsBold, ValueLabelElement.IsItalic);
+        var LabelPadding = ValueLabelElement.Padding;
+        return new Size((int)Math.Ceiling(Text.X) + LabelPadding.Width, (int)Math.Ceiling(Text.Y) + LabelPadding.Height);
+    }
+
+    /// <summary>The width a horizontal slider needs for a track of <paramref name="TrackWidth"/> pixels: the track, the thumb, the room of
+    /// the value label and the margin and padding. For a host that chooses a layout from widths (an Inspector row).</summary>
+    internal int GetWidthForTrack(int TrackWidth)
+        => TrackWidth + ActualThumbWidth + MeasureValueLabelRoom().Width + HorizontalMarginAndPadding;
+
     private Rectangle WithoutValueLabelRoom(Rectangle Bounds)
         => Orientation == Orientation.Horizontal
             ? new(Bounds.Left, Bounds.Top, Math.Max(0, Bounds.Width - _ValueLabelExtent), Bounds.Height)
@@ -972,23 +990,17 @@ public class MGSlider : MGElement
             throw new NotImplementedException($"Unrecognized {nameof(Orientation)}: {Orientation}");
         }
 
-        _ValueLabelExtent = 0;
-        if (ShowValueLabel)
+        var LabelSize = MeasureValueLabelRoom();
+        _ValueLabelExtent = Orientation == Orientation.Horizontal ? LabelSize.Width : LabelSize.Height;
+        if (Orientation == Orientation.Horizontal)
         {
-            var Text = ValueLabelElement.MeasureText(_ValueLabelTemplate, ValueLabelElement.IsBold, ValueLabelElement.IsItalic);
-            var LabelPadding = ValueLabelElement.Padding;
-            if (Orientation == Orientation.Horizontal)
-            {
-                _ValueLabelExtent = (int)Math.Ceiling(Text.X) + LabelPadding.Width;
-                Width += _ValueLabelExtent;
-                Height = Math.Max(Height, (int)Math.Ceiling(Text.Y) + LabelPadding.Height);
-            }
-            else
-            {
-                _ValueLabelExtent = (int)Math.Ceiling(Text.Y) + LabelPadding.Height;
-                Height += _ValueLabelExtent;
-                Width = Math.Max(Width, (int)Math.Ceiling(Text.X) + LabelPadding.Width);
-            }
+            Width += LabelSize.Width;
+            Height = Math.Max(Height, LabelSize.Height);
+        }
+        else
+        {
+            Height += LabelSize.Height;
+            Width = Math.Max(Width, LabelSize.Width);
         }
 
         return new(Width, Height, 0, 0);
