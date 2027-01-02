@@ -375,6 +375,11 @@ public class MGColorField : MGElement
 
     private void OnReleasedInside(object sender, BaseMouseReleasedEventArgs e)
     {
+        if (!WasPressedInside(e))
+        {
+            return;
+        }
+
         e.SetHandledBy(this, false);
         var layoutPoint = ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position);
         var bounds = ApplyAlignment(LayoutBounds, HorizontalAlignment, VerticalAlignment, new Size(FieldWidth, FieldHeight));

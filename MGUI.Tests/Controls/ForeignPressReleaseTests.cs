@@ -1,4 +1,5 @@
 using MGUI.Core.UI;
+using System.Collections.Generic;
 using MGUI.Shared.Helpers;
 using MGUI.Shared.Rendering;
 using MGUI.Tests.Graph;
@@ -61,6 +62,102 @@ public class ForeignPressReleaseTests
 
         Assert.Equal(100, slider.Value);
     }
+
+    [Fact]
+    public void ComboBox_ReleaseOfAForeignPress_DoesNotOpenIt()
+    {
+        var (harness, combo) = Create(window => CreateComboBox(window));
+
+        harness.PressAndRelease(Elsewhere, combo.LayoutBounds.Center);
+
+        Assert.False(combo.IsDropdownOpen);
+    }
+
+    [Fact]
+    public void ComboBox_ClickOpensIt_AndAClickOnAnItemSelectsIt()
+    {
+        var (harness, combo) = Create(window => CreateComboBox(window));
+        harness.Click(combo.LayoutBounds.Center);
+        Assert.True(combo.IsDropdownOpen);
+        harness.Settle();
+
+        harness.Click(CenterOf(combo.DropdownStackPanel.Children[2]));
+
+        Assert.Equal("c", combo.SelectedItem);
+        Assert.False(combo.IsDropdownOpen);
+    }
+
+    [Fact]
+    public void ComboBox_ReleaseOfAForeignPressOverAnOpenItem_SelectsNothing()
+    {
+        var (harness, combo) = Create(window => CreateComboBox(window));
+        harness.Click(combo.LayoutBounds.Center);
+        harness.Settle();
+        string before = combo.SelectedItem;
+
+        harness.PressAndRelease(Elsewhere, CenterOf(combo.DropdownStackPanel.Children[2]));
+
+        Assert.Equal(before, combo.SelectedItem);
+    }
+
+    [Fact]
+    public void ComboBox_PressOnAnItemReleasedOnAnother_SelectsTheReleasedOne()
+    {
+        var (harness, combo) = Create(window => CreateComboBox(window));
+        harness.Click(combo.LayoutBounds.Center);
+        harness.Settle();
+
+        harness.PressAndRelease(CenterOf(combo.DropdownStackPanel.Children[1]), CenterOf(combo.DropdownStackPanel.Children[2]));
+
+        Assert.Equal("c", combo.SelectedItem);
+    }
+
+    [Fact]
+    public void ColorField_ReleaseOfAForeignPressOverItsResetButton_KeepsTheColor()
+    {
+        var (harness, field) = Create(window => CreateColorField(window));
+        int opened = 0;
+        field.PopupOpened += (_, _) => opened++;
+
+        harness.PressAndRelease(Elsewhere, ResetButtonOf(field));
+        harness.PressAndRelease(Elsewhere, field.LayoutBounds.Center);
+
+        Assert.Equal(Red, field.Value);
+        Assert.Equal(0, opened);
+    }
+
+    [Fact]
+    public void ColorField_ClickOnItsResetButtonResets_AndAClickOnTheFieldOpensThePopup()
+    {
+        var (harness, field) = Create(window => CreateColorField(window));
+        int opened = 0;
+        field.PopupOpened += (_, _) => opened++;
+
+        harness.Click(ResetButtonOf(field));
+        Assert.Equal(Blue, field.Value);
+        Assert.Equal(0, opened);
+
+        harness.Click(field.LayoutBounds.Center);
+        Assert.Equal(1, opened);
+    }
+
+    private static readonly ColorValue Red = new(1f, 0f, 0f, 1f);
+    private static readonly ColorValue Blue = new(0f, 0f, 1f, 1f);
+
+    private static MGComboBox<string> CreateComboBox(MGWindow window)
+    {
+        MGComboBox<string> combo = new(window) { PreferredWidth = 160 };
+        combo.SetItemsSource(new List<string> { "a", "b", "c" });
+        return combo;
+    }
+
+    private static MGColorField CreateColorField(MGWindow window) => new(window) { DefaultValue = Blue, Value = Red };
+
+    private static Point ResetButtonOf(MGColorField field)
+        => new(field.LayoutBounds.Right - field.InnerPadding - field.ResetButtonWidth / 2, field.LayoutBounds.Center.Y);
+
+    private static Point CenterOf(MGElement element)
+        => element.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, element.LayoutBounds.Center);
 
     private static Point PointOfTrack(MGSlider slider, float ratio)
     {
