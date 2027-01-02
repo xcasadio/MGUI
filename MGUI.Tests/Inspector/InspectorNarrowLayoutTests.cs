@@ -288,6 +288,26 @@ public class InspectorNarrowLayoutTests
     }
 
     [Fact]
+    public void A_Cut_Name_Does_Not_Push_The_Splitter_Off_The_Column()
+    {
+        var harness = Create(WideWidth, BuildLongNameTree(null));
+        var row = harness.Row("Shadows/Distance");
+        row.Label.AutoWidthFromContent = true;
+
+        //  One pixel at a time: the cut name fills its room to less than a pixel at some of these widths.
+        for (var column = 150; column <= 200; column++)
+        {
+            harness.Inspector.LabelColumnWidth = column;
+            harness.Frame();
+            harness.Frame();
+            Assert.EndsWith("\u2026", row.Label.Text);
+            Assert.True(row.ValueHost.LayoutBounds.Left - MGInspector.SplitterWidth == row.Splitter.LayoutBounds.Left,
+                $"column {column}: splitter at {row.Splitter.LayoutBounds.Left}, values at {row.ValueHost.LayoutBounds.Left}");
+            Assert.Equal(MGInspector.SplitterWidth, row.Splitter.LayoutBounds.Width);
+        }
+    }
+
+    [Fact]
     public void The_Column_Is_Dragged_From_A_Stacked_Row_When_Every_Row_Is_Stacked()
     {
         InspectorBuilder builder = new();
@@ -452,7 +472,7 @@ public class InspectorNarrowLayoutTests
         }
 
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.True(allocated < 100 * 64, allocated.ToString());
+        Assert.Equal(0, allocated);
     }
 
     private const string LongName = "Maximum visible distance of the shadows cast by this object";

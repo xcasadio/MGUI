@@ -327,6 +327,21 @@ internal sealed class InspectorRow
             UIValueResolutionSource.LocalValue(LayoutInvalidation));
     }
 
+    /// <summary>The label column that holds the whole name beside the value; false for a row without a name or without a value
+    /// column.</summary>
+    internal bool TryGetNameColumnWidth(out int width)
+    {
+        width = 0;
+        if (!_HasLabel || Splitter == null)
+        {
+            return false;
+        }
+
+        width = _LabelArea.Margin.Left + MGInspector.ArrowSlotWidth + _Label.HorizontalPadding
+            + (int)Math.Ceiling(_Label.MeasureText(Node.DisplayName, _Label.IsBold, false).X);
+        return true;
+    }
+
     /// <summary>Cuts a name that does not fit with an ellipsis, and then shows the whole name in the tooltip (ADR-0074).
     /// Allocates only when the text shown changes.</summary>
     private void FitLabel()
@@ -338,7 +353,9 @@ internal sealed class InspectorRow
 
         var name = Node.DisplayName;
         var available = LabelWidthAvailable();
-        if (available < 0 || _Label.MeasureText(name, _Label.IsBold, false).X <= available)
+        //  The text has less than the element: its own padding.
+        var textRoom = available - _Label.HorizontalPadding;
+        if (available < 0 || _Label.MeasureText(name, _Label.IsBold, false).X <= textRoom)
         {
             _Label.Text = name;
             _Label.ToolTip = _DescriptionToolTip;
@@ -353,7 +370,7 @@ internal sealed class InspectorRow
         while (low < high)
         {
             var middle = (low + high + 1) / 2;
-            if (_Label.MeasureText(CutName(name, middle, text), _Label.IsBold, false).X <= available)
+            if (_Label.MeasureText(CutName(name, middle, text), _Label.IsBold, false).X <= textRoom)
             {
                 low = middle;
             }
@@ -387,7 +404,7 @@ internal sealed class InspectorRow
         var width = Math.Max(0, _Owner.EffectiveLabelColumnWidth - _LabelArea.Margin.Left - MGInspector.ArrowSlotWidth);
         if (IsStacked && available >= 0)
         {
-            var nameWidth = (int)Math.Ceiling(_Label.MeasureText(_Label.Text, _Label.IsBold, false).X);
+            var nameWidth = (int)Math.Ceiling(_Label.MeasureText(_Label.Text, _Label.IsBold, false).X) + _Label.HorizontalPadding;
             width = Math.Min(Math.Max(width, nameWidth), available);
         }
 
@@ -408,7 +425,7 @@ internal sealed class InspectorRow
         return buffer[..(start.Length + 1)];
     }
 
-    /// <summary>The width left to the name, or -1 while it is not known.</summary>
+    /// <summary>The width left to the label element, or -1 while it is not known.</summary>
     private int LabelWidthAvailable()
     {
         var indent = _LabelArea.Margin.Left;
@@ -425,7 +442,7 @@ internal sealed class InspectorRow
 
     /// <summary>Whether the value column left of the reset button is too narrow for the editor. It depends on widths only, and counts the
     /// vertical scroll bar whether it is shown or not, so the height of the rows cannot flip the decision back (ADR-0074).</summary>
-    private bool NeedsTwoLevels(int labelColumnWidth)
+    internal bool NeedsTwoLevels(int labelColumnWidth)
     {
         var width = _Owner.LayoutBounds.Width;
         if (width <= 0 || Editor is not IInspectorStackableValueEditor editor)
@@ -663,6 +680,12 @@ internal sealed class InspectorSplitterHandle : MGElement, IActiveMouseDragCaptu
         PreferredWidth = MGInspector.SplitterWidth;
         HorizontalAlignment = HorizontalAlignment.Left;
         VerticalAlignment = VerticalAlignment.Stretch;
+
+        MouseHandler.LMBDoubleClickedInside += (_, e) =>
+        {
+            _Owner.FitLabelColumnToNames();
+            e.SetHandledBy(this, false);
+        };
 
         MouseHandler.DragStart += (_, e) =>
         {
