@@ -1,22 +1,26 @@
 namespace MGUI.Core.UI.Graph;
 
+/// <summary>
+/// The undo history of a <see cref="MGGraphView"/>. A host with its own history derives from it, overrides the members
+/// and gives it to <see cref="MGGraphView.Commands"/>.
+/// </summary>
 public class GraphCommandStack
 {
     private readonly List<IGraphCommand> UndoStack = new();
     private readonly List<IGraphCommand> RedoStack = new();
 
     public int Capacity { get; }
-    public bool CanUndo => UndoStack.Count > 0;
-    public bool CanRedo => RedoStack.Count > 0;
-    public int UndoCount => UndoStack.Count;
-    public int RedoCount => RedoStack.Count;
+    public virtual bool CanUndo => UndoStack.Count > 0;
+    public virtual bool CanRedo => RedoStack.Count > 0;
+    public virtual int UndoCount => UndoStack.Count;
+    public virtual int RedoCount => RedoStack.Count;
 
     public GraphCommandStack(int capacity = 100)
     {
         Capacity = Math.Max(1, capacity);
     }
 
-    public bool Execute(GraphDocument document, IGraphCommand command)
+    public virtual bool Execute(GraphDocument document, IGraphCommand command)
     {
         if (document == null || command == null || !command.Execute(document))
         {
@@ -33,7 +37,7 @@ public class GraphCommandStack
         return true;
     }
 
-    public bool Undo(GraphDocument document)
+    public virtual bool Undo(GraphDocument document)
     {
         if (document == null || UndoStack.Count == 0)
         {
@@ -52,7 +56,7 @@ public class GraphCommandStack
         return true;
     }
 
-    public bool Redo(GraphDocument document)
+    public virtual bool Redo(GraphDocument document)
     {
         if (document == null || RedoStack.Count == 0)
         {
@@ -71,7 +75,7 @@ public class GraphCommandStack
         return true;
     }
 
-    public void Clear()
+    public virtual void Clear()
     {
         UndoStack.Clear();
         RedoStack.Clear();

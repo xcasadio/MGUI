@@ -59,17 +59,19 @@ public sealed class GraphNodePalette
         Definitions = definitions == null ? Array.Empty<GraphNodeDefinition>() : definitions.Where(definition => definition != null).ToList();
     }
 
-    public IEnumerable<GraphNodeDefinition> GetDefinitions(GraphPortModel draggedPort = null)
+    /// <param name="document">Its <see cref="GraphDocument.Compatibility"/> decides what fits; without it, the built-in rule.</param>
+    public IEnumerable<GraphNodeDefinition> GetDefinitions(GraphPortModel draggedPort = null, GraphDocument document = null)
     {
         if (draggedPort == null)
         {
             return Definitions;
         }
 
-        return Definitions.Where(definition => TryFindCompatiblePort(definition, draggedPort, out _));
+        return Definitions.Where(definition => TryFindCompatiblePort(definition, draggedPort, out _, document));
     }
 
-    public bool TryFindCompatiblePort(GraphNodeDefinition definition, GraphPortModel draggedPort, out GraphPortDefinition compatiblePort)
+    public bool TryFindCompatiblePort(GraphNodeDefinition definition, GraphPortModel draggedPort, out GraphPortDefinition compatiblePort,
+        GraphDocument document = null)
     {
         compatiblePort = null;
         if (definition == null || draggedPort == null)
@@ -80,7 +82,7 @@ public sealed class GraphNodePalette
         for (var portIndex = 0; portIndex < definition.Ports.Count; portIndex++)
         {
             var candidate = definition.Ports[portIndex];
-            if (AreCompatible(draggedPort, candidate))
+            if (AreCompatible(document, draggedPort, candidate))
             {
                 compatiblePort = candidate;
                 return true;
@@ -90,7 +92,8 @@ public sealed class GraphNodePalette
         return false;
     }
 
-    public bool TryFindCompatiblePort(GraphNodeModel node, GraphPortModel draggedPort, out GraphPortModel compatiblePort)
+    public bool TryFindCompatiblePort(GraphNodeModel node, GraphPortModel draggedPort, out GraphPortModel compatiblePort,
+        GraphDocument document = null)
     {
         compatiblePort = null;
         if (node == null || draggedPort == null)
@@ -101,7 +104,7 @@ public sealed class GraphNodePalette
         for (var portIndex = 0; portIndex < node.Ports.Count; portIndex++)
         {
             var candidate = node.Ports[portIndex];
-            if (AreCompatible(draggedPort, candidate))
+            if (AreCompatible(document, draggedPort, candidate))
             {
                 compatiblePort = candidate;
                 return true;
@@ -111,22 +114,24 @@ public sealed class GraphNodePalette
         return false;
     }
 
-    private bool AreCompatible(GraphPortModel draggedPort, GraphPortDefinition candidate)
+    private bool AreCompatible(GraphDocument document, GraphPortModel draggedPort, GraphPortDefinition candidate)
     {
         GraphPortModel candidateModel = new(Guid.Empty, Guid.NewGuid(), candidate.Name, candidate.Direction, candidate.ValueType, candidate.Cardinality, candidate.IsRequired);
-        return AreCompatible(draggedPort, candidateModel);
+        return AreCompatible(document, draggedPort, candidateModel);
     }
 
-    private bool AreCompatible(GraphPortModel draggedPort, GraphPortModel candidate)
+    private bool AreCompatible(GraphDocument document, GraphPortModel draggedPort, GraphPortModel candidate)
     {
+        var compatibility = document?.Compatibility ?? CompatibilityService;
+
         if (draggedPort.Direction == GraphPortDirection.Output && candidate.Direction == GraphPortDirection.Input)
         {
-            return CompatibilityService.AreTypesCompatible(draggedPort, candidate);
+            return compatibility.AreTypesCompatible(document, draggedPort, candidate);
         }
 
         if (draggedPort.Direction == GraphPortDirection.Input && candidate.Direction == GraphPortDirection.Output)
         {
-            return CompatibilityService.AreTypesCompatible(candidate, draggedPort);
+            return compatibility.AreTypesCompatible(document, candidate, draggedPort);
         }
 
         return false;

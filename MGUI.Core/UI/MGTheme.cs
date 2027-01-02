@@ -316,6 +316,9 @@ public class MGThemeGraphSettings
     private IBorderBrush _NodeSelectedBorderBrush = new MGSolidFillBrush(new Color(94, 170, 255)).AsUniformBorderBrush();
     public IBorderBrush NodeSelectedBorderBrush { get => _NodeSelectedBorderBrush; set { MGTheme.FreezeThemeValue(value); _NodeSelectedBorderBrush = value; } }
     public Thickness NodeSelectedBorderThickness { get; set; } = new(2);
+    private IBorderBrush _NodeErrorBorderBrush = new MGSolidFillBrush(new Color(225, 75, 65)).AsUniformBorderBrush();
+    /// <summary>The border of a node marked in error, drawn with <see cref="NodeSelectedBorderThickness"/>.</summary>
+    public IBorderBrush NodeErrorBorderBrush { get => _NodeErrorBorderBrush; set { MGTheme.FreezeThemeValue(value); _NodeErrorBorderBrush = value; } }
     private VisualStateFillBrush _NodeHeaderBackground = new(new MGSolidFillBrush(new Color(36, 46, 60)));
     public VisualStateFillBrush NodeHeaderBackground { get => _NodeHeaderBackground; set { MGTheme.FreezeThemeValue(value); _NodeHeaderBackground = value; } }
     public VisualStateColorBrush NodeHeaderForeground { get; set; } = new(Color.White);
@@ -1108,6 +1111,7 @@ public class MGTheme
         Graph.NodeBorderBrush = ShareOrCopy(Source.Graph.NodeBorderBrush);
         Graph.NodeBorderThickness = Source.Graph.NodeBorderThickness;
         Graph.NodeSelectedBorderBrush = ShareOrCopy(Source.Graph.NodeSelectedBorderBrush);
+        Graph.NodeErrorBorderBrush = ShareOrCopy(Source.Graph.NodeErrorBorderBrush);
         Graph.NodeSelectedBorderThickness = Source.Graph.NodeSelectedBorderThickness;
         Graph.NodeHeaderBackground = Source.Graph.NodeHeaderBackground?.Copy();
         Graph.NodeHeaderForeground = Source.Graph.NodeHeaderForeground?.Copy();

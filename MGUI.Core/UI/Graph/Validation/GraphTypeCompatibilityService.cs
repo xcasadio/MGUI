@@ -55,7 +55,7 @@ public class GraphTypeCompatibilityService
             return GraphConnectionValidationResult.Invalid(TargetMustBeInput, "Target port must be an input port.");
         }
 
-        if (!AreTypesCompatible(sourcePort, targetPort))
+        if (!AreTypesCompatible(document, sourcePort, targetPort))
         {
             return GraphConnectionValidationResult.Invalid(IncompatibleTypes, $"Cannot connect '{sourcePort.ValueType}' to '{targetPort.ValueType}'.");
         }
@@ -87,6 +87,14 @@ public class GraphTypeCompatibilityService
 
         return GraphConnectionValidationResult.Valid;
     }
+
+    /// <summary>
+    /// The rule a host overrides when the types of its ports depend on more than the two ports, then gives to
+    /// <see cref="GraphDocument.Compatibility"/>. The node palette also asks it about nodes not yet in
+    /// <paramref name="document"/>, so the node of a port may be missing from it.
+    /// </summary>
+    public virtual bool AreTypesCompatible(GraphDocument document, GraphPortModel sourcePort, GraphPortModel targetPort)
+        => AreTypesCompatible(sourcePort, targetPort);
 
     public bool AreTypesCompatible(GraphPortModel sourcePort, GraphPortModel targetPort)
     {

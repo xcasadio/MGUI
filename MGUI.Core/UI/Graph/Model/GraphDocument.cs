@@ -5,7 +5,8 @@ namespace MGUI.Core.UI.Graph;
 public class GraphDocument
 {
     public const int CurrentVersion = 1;
-    private static readonly GraphTypeCompatibilityService CompatibilityService = new();
+    private static readonly GraphTypeCompatibilityService DefaultCompatibility = new();
+    private GraphTypeCompatibilityService _compatibility = DefaultCompatibility;
 
     public int Version { get; set; } = CurrentVersion;
     public List<GraphNodeModel> Nodes { get; set; } = new();
@@ -13,6 +14,13 @@ public class GraphDocument
     public List<GraphCommentModel> Comments { get; set; } = new();
     public Dictionary<string, string> EditorMetadata { get; set; } = new(StringComparer.Ordinal);
     public bool DisallowCycles { get; set; }
+
+    /// <summary>The rule of the connections of this document. It is not serialized; null restores the built-in one.</summary>
+    public GraphTypeCompatibilityService Compatibility
+    {
+        get => _compatibility;
+        set => _compatibility = value ?? DefaultCompatibility;
+    }
 
     public event EventHandler GraphChanged;
 
@@ -182,7 +190,7 @@ public class GraphDocument
             throw new InvalidOperationException($"Graph already contains edge '{edgeId}'.");
         }
 
-        var validation = CompatibilityService.ValidateConnection(this, sourceNodeId, sourcePortId, targetNodeId, targetPortId);
+        var validation = Compatibility.ValidateConnection(this, sourceNodeId, sourcePortId, targetNodeId, targetPortId);
         if (!validation.IsValid)
         {
             throw new InvalidOperationException(validation.Message);
@@ -212,7 +220,7 @@ public class GraphDocument
 
         if (validate)
         {
-            var validation = CompatibilityService.ValidateConnection(this, edge.SourceNodeId, edge.SourcePortId, edge.TargetNodeId, edge.TargetPortId);
+            var validation = Compatibility.ValidateConnection(this, edge.SourceNodeId, edge.SourcePortId, edge.TargetNodeId, edge.TargetPortId);
             if (!validation.IsValid)
             {
                 throw new InvalidOperationException(validation.Message);

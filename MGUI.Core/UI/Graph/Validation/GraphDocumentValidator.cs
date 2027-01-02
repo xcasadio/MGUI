@@ -5,13 +5,13 @@ public class GraphDocumentValidator : IGraphValidator
     private readonly GraphTypeCompatibilityService _compatibilityService;
 
     public GraphDocumentValidator()
-        : this(new GraphTypeCompatibilityService())
+        : this(null)
     {
     }
 
     public GraphDocumentValidator(GraphTypeCompatibilityService compatibilityService)
     {
-        _compatibilityService = compatibilityService ?? new GraphTypeCompatibilityService();
+        _compatibilityService = compatibilityService;
     }
 
     public GraphValidationResult Validate(GraphDocument document)
@@ -30,10 +30,11 @@ public class GraphDocumentValidator : IGraphValidator
 
     private void ValidateEdges(GraphDocument document, GraphValidationResult result)
     {
+        var compatibility = _compatibilityService ?? document.Compatibility;
         for (var i = 0; i < document.Edges.Count; i++)
         {
             var edge = document.Edges[i];
-            var connection = _compatibilityService.ValidateConnection(
+            var connection = compatibility.ValidateConnection(
                 document,
                 edge.SourceNodeId,
                 edge.SourcePortId,

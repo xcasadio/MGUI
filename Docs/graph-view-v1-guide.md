@@ -121,6 +121,16 @@ Use `GraphCommandStack` for undoable mutations:
 
 `MGGraphView.Commands` is the local stack used by keyboard shortcuts and UI interactions.
 
+A single input accepts one wire. With `ReplaceSingleInputConnections` set to true, dropping a wire on an input that has one replaces it in one undoable step; by default the drop is refused.
+
+A host with its own undo history derives from `GraphCommandStack`, overrides its members and assigns the instance to `MGGraphView.Commands`. Every gesture, `Ctrl+Z` and `Ctrl+Y` then go through it. `SetNodePropertyCommand` sets or removes one node property as an undoable step.
+
+A node whose `EditorMetadata` holds `MGGraphView.PermanentNodeMetadataKey` set to `true` is neither deleted by `DeleteSelection` nor copied.
+
+## Host Type Rules
+
+When the types of the ports depend on more than the two ports, derive from `GraphTypeCompatibilityService`, override `AreTypesCompatible(document, source, target)` and assign the instance to `GraphDocument.Compatibility`. Connections, the drag feedback, the filtered palette and `GraphDocumentValidator` (built without a service) use it. The palette also asks about nodes that are not in the document yet. The rule is not serialized.
+
 ## Clipboard
 
 Copy and paste are built in:
@@ -245,7 +255,6 @@ The V1 graph intentionally does not include:
 - Reroute nodes.
 - Group boxes that move contained nodes (comment drag does not move covered nodes).
 - Advanced edge routing or edge labels.
-- Automatic replacement of existing single-cardinality connections.
 - PropertyGrid integration for node properties.
 - Drag/drop assets from an external editor.
 

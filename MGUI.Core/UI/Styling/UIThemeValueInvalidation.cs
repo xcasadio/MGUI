@@ -238,6 +238,7 @@ public static class UIThemeValueInvalidation
             ["Graph.NodeBorderBrush"] = RenderOnly,
             ["Graph.NodeBorderThickness"] = LayoutAffecting,
             ["Graph.NodeSelectedBorderBrush"] = RenderOnly,
+            ["Graph.NodeErrorBorderBrush"] = RenderOnly,
             ["Graph.NodeSelectedBorderThickness"] = LayoutAffecting,
             ["Graph.NodeHeaderBackground"] = RenderOnly,
             ["Graph.NodeHeaderForeground"] = RenderOnly,

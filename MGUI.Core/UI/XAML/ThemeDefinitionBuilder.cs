@@ -499,6 +499,7 @@ public static class ThemeDefinitionBuilder
         if (Definition.NodeBorderBrush != null) Target.NodeBorderBrush = ToBorderBrush(Definition.NodeBorderBrush);
         if (Definition.NodeBorderThickness.HasValue) Target.NodeBorderThickness = Definition.NodeBorderThickness.Value.ToThickness();
         if (Definition.NodeSelectedBorderBrush != null) Target.NodeSelectedBorderBrush = ToBorderBrush(Definition.NodeSelectedBorderBrush);
+        if (Definition.NodeErrorBorderBrush != null) Target.NodeErrorBorderBrush = ToBorderBrush(Definition.NodeErrorBorderBrush);
         if (Definition.NodeSelectedBorderThickness.HasValue) Target.NodeSelectedBorderThickness = Definition.NodeSelectedBorderThickness.Value.ToThickness();
         if (Definition.NodeHeaderBackground != null) Target.NodeHeaderBackground = ApplyVisualStateFillBrush(Definition.NodeHeaderBackground, Target.NodeHeaderBackground);
         if (Definition.NodeHeaderForeground != null) Target.NodeHeaderForeground = ApplyVisualStateColorBrush(Definition.NodeHeaderForeground, Target.NodeHeaderForeground);
