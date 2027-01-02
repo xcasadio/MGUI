@@ -21,6 +21,56 @@ public class BoxGeometryBuilderTests
         MGBoxGeometryBuilder.ClearCache();
     }
 
+    private static MGBoxShape DistinctShape(int index) => new(new Rectangle(index, 0, 20, 20), new Thickness(1), new MGCornerRadius(4));
+
+    [Fact]
+    public void TheCache_IsEmptiedWhenItIsFull_AndCountsFromZeroAgain()
+    {
+        for (int i = 0; i < MGBoxGeometryBuilder.MaxCachedGeometries; i++)
+        {
+            MGBoxGeometryBuilder.Build(DistinctShape(i), 1);
+        }
+
+        Assert.Equal(MGBoxGeometryBuilder.MaxCachedGeometries, MGBoxGeometryBuilder.CachedGeometryCount);
+
+        MGBoxGeometryBuilder.Build(DistinctShape(-1), 1);
+
+        Assert.Equal(1, MGBoxGeometryBuilder.CachedGeometryCount);
+
+        MGBoxGeometryBuilder.ClearCache();
+        for (int i = 0; i < MGBoxGeometryBuilder.MaxCachedGeometries; i++)
+        {
+            MGBoxGeometryBuilder.Build(DistinctShape(i), 1);
+        }
+
+        Assert.Equal(MGBoxGeometryBuilder.MaxCachedGeometries, MGBoxGeometryBuilder.CachedGeometryCount);
+    }
+
+    [Fact]
+    public void TheCache_NeverHoldsMoreThanItsLimit_WhenSeveralThreadsBuild()
+    {
+        int largest = 0;
+        for (int round = 0; round < 20; round++)
+        {
+            MGBoxGeometryBuilder.ClearCache();
+            Parallel.For(0, MGBoxGeometryBuilder.MaxCachedGeometries * 3, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i =>
+            {
+                MGBoxGeometryBuilder.Build(DistinctShape(i), 1);
+                if (i % 16 == 0)
+                {
+                    int count = MGBoxGeometryBuilder.CachedGeometryCount;
+                    int seen;
+                    while (count > (seen = Volatile.Read(ref largest)) && Interlocked.CompareExchange(ref largest, count, seen) != seen)
+                    {
+                    }
+                }
+            });
+            largest = Math.Max(largest, MGBoxGeometryBuilder.CachedGeometryCount);
+        }
+
+        Assert.InRange(largest, 1, MGBoxGeometryBuilder.MaxCachedGeometries);
+    }
+
     [Fact]
     public void RectangleShape_UsesFastPathAndFourOuterPoints()
     {

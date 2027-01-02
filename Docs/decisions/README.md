@@ -93,4 +93,5 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0078 | A graph host supplies its type rule and its history | Accepted | 2027-01-02 |
 | ADR-0079 | A control acts only on the release of a press it received | Accepted | 2027-01-02 |
 | ADR-0080 | A color field can preview the colour while it is chosen | Accepted | 2027-01-02 |
+| ADR-0081 | A graph node is clipped to a rectangle and rounds its own parts | Rejected | 2027-01-02 |
 | ADR-0082 | A color picker popup can be resized, and a color code can be typed in the field | Accepted | 2027-01-02 |
