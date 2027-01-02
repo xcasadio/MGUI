@@ -90,3 +90,4 @@ This folder records the architecture decisions of this repository: architecture,
 | ADR-0075 | The Inspector rounds numbers at rest and fits its label column on a double click | Accepted | 2027-01-02 |
 | ADR-0076 | An element keeps its rounded geometry, and the shared geometry cache is bounded | Accepted | 2027-01-02 |
 | ADR-0077 | A slider value label has its own room beside the track | Accepted | 2027-01-02 |
+| ADR-0079 | A control acts only on the release of a press it received | Accepted | 2027-01-02 |

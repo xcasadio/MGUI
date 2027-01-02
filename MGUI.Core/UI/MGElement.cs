@@ -2756,11 +2756,6 @@ public abstract class MGElement : XAMLBindableBase, IMouseHandlerHost, IKeyboard
     protected internal virtual bool ContainsUnscaledInputPoint(Vector2 unscaledScreenPosition)
         => ActualLayoutBounds.ContainsInclusive(unscaledScreenPosition);
 
-    /// <summary>True when the press of the button that is now released started inside the layout bounds of this element. A release handler
-    /// checks it so that a drag started somewhere else does not act on the element it ends over.</summary>
-    internal bool WasPressedInside(BaseMouseReleasedEventArgs e)
-        => LayoutBounds.ContainsInclusive(ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.PressedArgs.Position));
-
     protected IMouseViewport AsIViewport() => this;
     protected IMouseHandlerHost AsIMouseHandlerHost() => this;
     bool IMouseViewport.IsInside(Vector2 Position)

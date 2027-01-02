@@ -273,6 +273,7 @@ public class MGColorField : MGElement
             Popup.EditCommitted += (sender, e) => _ = Model.TrySetValue(e.NewValue);
             Popup.PopupOpened += (sender, e) => PopupOpened?.Invoke(this, e);
             Popup.PopupClosed += (sender, e) => PopupClosed?.Invoke(this, e);
+            MouseHandler.LMBPressedInside += (sender, e) => _pressedAt = e.PressedAt;
             MouseHandler.LMBReleasedInside += OnReleasedInside;
         }
 
@@ -373,9 +374,13 @@ public class MGColorField : MGElement
 
     private bool CanOpenPopup => !IsReadOnly && DerivedIsEnabled && !Popup.IsOpen;
 
+    /// <summary>When the button went down on this control.</summary>
+    private TimeSpan? _pressedAt;
+
     private void OnReleasedInside(object sender, BaseMouseReleasedEventArgs e)
     {
-        if (!WasPressedInside(e))
+        //  Only a press this control received is a click of it (ADR-0079).
+        if (_pressedAt != e.PressedArgs.PressedAt)
         {
             return;
         }

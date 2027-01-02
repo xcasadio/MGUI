@@ -834,11 +834,16 @@ public class MGSlider : MGElement
             ValueLabelFormat = "F0";
             ShowValueLabel = false;
 
+            MouseHandler.LMBPressedInside += (sender, e) =>
+            {
+                var Position = ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position);
+                _TrackPressedAt = RecentStretchedNumberLineBounds.ContainsInclusive(Position) ? e.PressedAt : null;
+            };
+
             MouseHandler.LMBReleasedInside += (sender, e) =>
             {
-                //  A press that started elsewhere (a splitter drag, another control) is not a click of this slider.
-                if (IsHoveringNumberLine && RecentStretchedNumberLineBounds.ContainsInclusive(
-                        ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.PressedArgs.Position)))
+                //  Only a press this slider received on its track is a click of it (ADR-0079).
+                if (IsHoveringNumberLine && _TrackPressedAt == e.PressedArgs.PressedAt)
                 {
                     e.SetHandledBy(this, false);
                     HandleSliderInput(ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position).ToVector2());
@@ -959,6 +964,9 @@ public class MGSlider : MGElement
             IsHoveringThumb = RecentThumbBounds.GetExpanded(5).ContainsInclusive(LayoutSpacePosition);
         }
     }
+
+    /// <summary>When the button went down on the track of this slider; null when the last press it received was beside it.</summary>
+    private TimeSpan? _TrackPressedAt;
 
     private void HandleSliderInput(Vector2 CursorPosition)
     {

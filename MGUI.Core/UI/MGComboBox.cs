@@ -732,10 +732,11 @@ public class MGComboBox<TItemType> : MGSingleContentHost, INavigationTargetVisib
             };
         }
 
+        DropdownStackPanel.MouseHandler.LMBPressedInside += (sender, e) => _ItemsPressedAt = e.PressedAt;
         Dropdown.WindowMouseHandler.LMBReleasedInside += (sender, e) =>
         {
-            //  The press must be on the items too, not on the scroll bar or outside the dropdown.
-            if (HoveredItem != null && DropdownStackPanel.WasPressedInside(e))
+            //  The items must have received the press too, not the scroll bar, the header or something outside the dropdown (ADR-0079).
+            if (HoveredItem != null && _ItemsPressedAt == e.PressedArgs.PressedAt)
             {
                 e.SetHandledBy(Dropdown, false);
                 SelectedTemplatedItem = HoveredItem;
@@ -831,6 +832,9 @@ public class MGComboBox<TItemType> : MGSingleContentHost, INavigationTargetVisib
     }
     #endregion Dropdown
 
+    /// <summary>When the button went down on this combo box, and on the items of its dropdown.</summary>
+    private TimeSpan? _PressedAt, _ItemsPressedAt;
+
     public MGComboBox(MGWindow Window)
         : this(Window, new(1), MGUniformBorderBrush.Black) { }
 
@@ -853,9 +857,10 @@ public class MGComboBox<TItemType> : MGSingleContentHost, INavigationTargetVisib
             DropdownItemTemplate = item => MGControlTemplateCatalog.CreateDefaultComboBoxDropdownItem(this, item);
             SelectedItemTemplate = item => MGControlTemplateCatalog.CreateDefaultComboBoxSelectedItemContent(Window, item);
 
+            MouseHandler.LMBPressedInside += (sender, e) => _PressedAt = e.PressedAt;
             MouseHandler.LMBReleasedInside += (sender, e) =>
             {
-                if (WasPressedInside(e))
+                if (_PressedAt == e.PressedArgs.PressedAt)
                 {
                     IsDropdownOpen = !IsDropdownOpen;
                     e.SetHandledBy(this, false);
