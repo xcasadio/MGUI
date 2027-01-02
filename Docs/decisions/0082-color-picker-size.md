@@ -1,4 +1,4 @@
-# ADR-0082: A color picker popup can be resized, and its picker grows with it
+# ADR-0082: A color picker popup can be resized, and a color code can be typed in the field
 
 - **Status**: Accepted
 - **Date**: 2027-01-02
@@ -15,6 +15,8 @@ All additions are off by default.
 - `MGColorPicker.FillsAvailableSpace`: the picker takes the room it is given; `SaturationValueSize` is the smallest side of the square. The square is two gradient quadrilaterals, the hue slider six, the alpha slider one. The same headless frame makes 217 draw calls at 160 and at 320 pixels, and allocates nothing.
 - `MGColorPickerPopup.CanResizePicker`, `PreferredSize`, `PopupOpening` and `ResizeRoom`: the window is no smaller than its content, stays on the screen, opens at the preferred size, and leaves the asked width free on its right so that its corner can be dragged outwards.
 - A drag of the resize grip is never a click outside, also when the window has shrunk from under its press.
+
+- `MGColorField.IsTextEditable`: a click on the text of the field edits it in a text box (the swatch still opens the picker). Enter or leaving the box applies, Escape drops. Accepted: 3, 4, 6 or 8 hexadecimal digits with or without `#`, and the function and vector forms of `ColorParser`. A code without an alpha keeps the alpha; a hexadecimal code typed on a color above 1 keeps its intensity (the code is multiplied by the largest channel). A refused code stays in the box, outlined in red, and changes nothing. One applied code is one `ValueChanged`.
 
 MGUI keeps no size: the host reads the window and gives it back in `PopupOpening`.
 

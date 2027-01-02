@@ -8,7 +8,7 @@ using System.Diagnostics;
 
 namespace MGUI.Core.UI;
 
-public class MGColorField : MGElement
+public partial class MGColorField : MGElement
 {
     public MGColorFieldModel Model { get; }
     public MGColorPickerPopup Popup { get; }
@@ -350,12 +350,29 @@ public class MGColorField : MGElement
             return Popup.TryHandleNavigationAction(action);
         }
 
+        if (IsEditingText)
+        {
+            //  The key of the text box, which the desktop also offers to the field as a navigation.
+            return action switch
+            {
+                UINavigationAction.Submit => CommitTextEdit() || true,
+                UINavigationAction.Cancel => CancelTextEditAction(),
+                _ => base.TryHandleNavigationAction(action),
+            };
+        }
+
         return action switch
         {
             UINavigationAction.Submit when CanOpenPopup => OpenPopup(),
             UINavigationAction.Cancel when Popup.IsOpen => Popup.CancelAndClose(),
             _ => base.TryHandleNavigationAction(action),
         };
+    }
+
+    private bool CancelTextEditAction()
+    {
+        CancelTextEdit();
+        return true;
     }
 
     public string GetDisplayText()
@@ -384,6 +401,11 @@ public class MGColorField : MGElement
         if (!CanOpenPopup)
         {
             return false;
+        }
+
+        if (IsEditingText && !CommitTextEdit())
+        {
+            CancelTextEdit();
         }
 
         var startValue = Value ?? DefaultValue ?? new ColorValue(0f, 0f, 0f, ShowAlpha ? 0f : 1f);
@@ -445,6 +467,12 @@ public class MGColorField : MGElement
         if (DefaultValue.HasValue && GetResetBounds(bounds).Contains(layoutPoint))
         {
             _ = ResetToDefault();
+            return;
+        }
+
+        if (IsTextEditable && ShowFieldTextInput && GetTextBounds(bounds).Contains(layoutPoint))
+        {
+            _ = BeginTextEdit();
             return;
         }
 

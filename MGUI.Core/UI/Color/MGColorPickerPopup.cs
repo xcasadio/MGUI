@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using MGUI.Shared.Helpers;
+using MGUI.Core.UI.Styling;
 
 namespace MGUI.Core.UI;
 
@@ -130,7 +131,7 @@ public sealed class MGColorPickerPopup
         Value = value;
         PopupOpening?.Invoke(this, EventArgs.Empty);
         PopupWindow.MinWidth = null;
-        PopupWindow.MinHeight = null;
+        PopupWindow.SetMinHeight(null, LocalLayoutValue);
         PopupWindow.MaxWidth = null;
         PopupWindow.MaxHeight = null;
         PopupWindow.WindowWidth = PopupWidth;
@@ -280,6 +281,9 @@ public sealed class MGColorPickerPopup
         PopupWindow.WindowHeight = size.Height;
     }
 
+    private static UIValueResolutionSource LocalLayoutValue
+        => UIValueResolutionSource.LocalValue(UIInvalidationKind.Measure | UIInvalidationKind.Arrange);
+
     //  The fitted size is the smallest one; the window then stays on the screen from where it opens.
     private void ResizeAndPositionPopup(Point preferredTopLeftScreen)
     {
@@ -287,7 +291,7 @@ public sealed class MGColorPickerPopup
         var scale = PopupWindow.Scale > 0f ? PopupWindow.Scale : 1f;
         var smallest = new Point(PopupWindow.WindowWidth, PopupWindow.WindowHeight);
         PopupWindow.MinWidth = smallest.X;
-        PopupWindow.MinHeight = smallest.Y;
+        PopupWindow.SetMinHeight(smallest.Y, LocalLayoutValue);
         var wanted = PreferredSize ?? smallest;
         PopupWindow.WindowWidth = Math.Clamp(wanted.X, smallest.X, Math.Max(smallest.X, (int)(viewport.Width / scale)));
         PopupWindow.WindowHeight = Math.Clamp(wanted.Y, smallest.Y, Math.Max(smallest.Y, (int)(viewport.Height / scale)));

@@ -714,12 +714,17 @@ public sealed class InspectorColorEditor<T> : InspectorValueEditor<T>
     }
 
     public override MGElement Element => _Field;
-    public override bool IsEditing => _Field.Popup.IsOpen;
+    public override bool IsEditing => _Field.Popup.IsOpen || _Field.IsEditingText;
 
     //  With a live preview the colour is already written: a pick still open when the editor leaves its property is kept, and
     //  must not go on to write into the next one.
     protected override void OnUnbinding()
     {
+        if (_Field.IsEditingText && !_Field.CommitTextEdit())
+        {
+            _Field.CancelTextEdit();
+        }
+
         if (_Field.PreviewWhileEditing && _Field.Popup.IsOpen)
         {
             _ = _Field.Popup.CommitAndClose();
