@@ -119,6 +119,10 @@ Prefer setting `DisplayFormat` explicitly when exchanging text with external too
 - `OnMouseRelease`: drag previews update continuously, then commit on release.
 - `ExplicitOkCancel`: popup or picker edit stays pending until OK/Enter commits or Cancel/Escape restores.
 
+The popup of an `MGColorField` uses `ExplicitOkCancel`. The picker draws no OK nor Cancel button: Enter commits and Escape cancels. By default the field takes the colour on Enter only, and a click outside cancels. Set `MGColorField.PreviewWhileEditing` (ADR-0080) to have `Value` follow the picker while the popup is open, a click outside keep the colour, and Escape put the previous one back (an unset or mixed field stays so). A host that keeps an undo history groups the changes made between `PopupOpened` and `PopupClosed`: the value is already final when `PopupClosed` is raised.
+
+The popup is `PopupWidth` by `PopupHeight` at least, grows to show every row of the picker, and stays inside the screen.
+
 Undo/redo is intentionally host-driven. Inject `IColorEditTransaction` through `ColorPickerOptions.EditTransaction` when an editor wants color edits to participate in its command stack.
 
 ## sRGB, Linear, and HDR

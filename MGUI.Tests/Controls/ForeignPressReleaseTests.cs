@@ -368,7 +368,7 @@ public class ForeignPressReleaseTests
         return (harness, control);
     }
 
-    private sealed class Harness
+    internal sealed class Harness
     {
         private readonly GraphTestRuntime _runtime = new(new Rectangle(0, 0, 640, 360));
         private int _elapsedMs;

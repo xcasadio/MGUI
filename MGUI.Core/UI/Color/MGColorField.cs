@@ -270,7 +270,27 @@ public class MGColorField : MGElement
                 NotifyPropertyChanged(nameof(Value));
                 ValueChanged?.Invoke(this, e);
             };
-            Popup.EditCommitted += (sender, e) => _ = Model.TrySetValue(e.NewValue);
+            Popup.EditCommitted += (sender, e) =>
+        {
+            if (!Popup.PreviewWhileEditing)
+            {
+                _ = Model.TrySetValue(e.NewValue);
+            }
+        };
+        Popup.Previewed += (_, e) => _ = Model.TrySetValue(e.PreviewValue);
+        Popup.Committing += (_, e) =>
+        {
+            //  A choice that ends on the colour it started from is no change: an unset or mixed field stays so.
+            if (e.NewValue == Popup.StartValue)
+            {
+                RestoreValueBeforePick();
+            }
+            else
+            {
+                _ = Model.TrySetValue(e.NewValue);
+            }
+        };
+        Popup.Cancelling += (_, _) => RestoreValueBeforePick();
             Popup.PopupOpened += (sender, e) => PopupOpened?.Invoke(this, e);
             Popup.PopupClosed += (sender, e) => PopupClosed?.Invoke(this, e);
             MouseHandler.LMBPressedInside += (sender, e) => _pressedAt = e.PressedAt;
@@ -361,6 +381,8 @@ public class MGColorField : MGElement
             return false;
         }
 
+        _valueBeforePick = Value;
+        _mixedBeforePick = IsMixed;
         var startValue = Value ?? DefaultValue ?? new ColorValue(0f, 0f, 0f, ShowAlpha ? 0f : 1f);
         Popup.Picker.ShowAlpha = ShowAlpha;
         Popup.Picker.ShowEyeDropper = ShowEyeDropper;
@@ -373,6 +395,29 @@ public class MGColorField : MGElement
     }
 
     private bool CanOpenPopup => !IsReadOnly && DerivedIsEnabled && !Popup.IsOpen;
+
+    /// <summary>False by default (see <see cref="MGColorPickerPopup.PreviewWhileEditing"/>). True: <see cref="Value"/> follows the
+    /// picker while it is open, a click outside keeps the colour and Escape puts the previous one back.</summary>
+    public bool PreviewWhileEditing
+    {
+        get => Popup.PreviewWhileEditing;
+        set => Popup.PreviewWhileEditing = value;
+    }
+
+    private ColorValue? _valueBeforePick;
+    private bool _mixedBeforePick;
+
+    private void RestoreValueBeforePick()
+    {
+        if (_mixedBeforePick)
+        {
+            SetMixedValue(_valueBeforePick);
+        }
+        else if (Value != _valueBeforePick && !Model.TrySetValue(_valueBeforePick))
+        {
+            Model.SetValueFromSource(_valueBeforePick);
+        }
+    }
 
     /// <summary>When the button went down on this control.</summary>
     private TimeSpan? _pressedAt;
