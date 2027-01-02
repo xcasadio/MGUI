@@ -343,6 +343,27 @@ public class MGColorPicker : MGElement
 
     public bool IsEyeDropperAvailable => ShowEyeDropper && ColorPickService.IsSupported;
 
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
+    private bool _fillsAvailableSpace;
+    /// <summary>False by default: the square has <see cref="SaturationValueSize"/>. True: the picker takes the room it is given, the
+    /// square and the sliders grow with it (<see cref="SaturationValueSize"/> is then their smallest size), and the square and the hue
+    /// and alpha sliders are drawn as gradients, in a number of draws that does not grow with their size.</summary>
+    public bool FillsAvailableSpace
+    {
+        get => _fillsAvailableSpace;
+        set
+        {
+            if (_fillsAvailableSpace != value)
+            {
+                _fillsAvailableSpace = value;
+                HorizontalAlignment = value ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+                VerticalAlignment = value ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+                LayoutChanged(this, true);
+                NotifyPropertyChanged(nameof(FillsAvailableSpace));
+            }
+        }
+    }
+
     public int ControlSpacing { get; set; } = 8;
     public int TextInputHeight { get; set; } = 22;
     public int BorderThickness { get; set; } = 1;
@@ -646,29 +667,55 @@ public class MGColorPicker : MGElement
             SaturationValueSize + (ShowAlpha ? spacing + SliderThickness : 0) + (ShowIntensity ? spacing + SliderThickness : 0) + (ShowTemperature ? spacing + SliderThickness : 0) + (ShowTextInput ? spacing + TextInputHeight : 0));
     }
 
+    /// <summary>The size of the saturation and value square in <paramref name="bounds"/>, the room of the whole picker.</summary>
+    private Point GetSquareSize(Rectangle bounds)
+    {
+        if (!FillsAvailableSpace)
+        {
+            return new(SaturationValueSize, SaturationValueSize);
+        }
+
+        var spacing = Math.Max(0, ControlSpacing);
+        var others = GetDesiredSize();
+        return new(
+            SaturationValueSize + Math.Max(0, bounds.Width - others.Width),
+            SaturationValueSize + Math.Max(0, bounds.Height - others.Height));
+    }
+
     private Rectangle GetSaturationValueBounds(Rectangle bounds)
-        => new(bounds.X, bounds.Y, SaturationValueSize, SaturationValueSize);
+    {
+        var square = GetSquareSize(bounds);
+        return new(bounds.X, bounds.Y, square.X, square.Y);
+    }
 
     private Rectangle GetHueSliderBounds(Rectangle bounds)
-        => new(bounds.X + SaturationValueSize + Math.Max(0, ControlSpacing), bounds.Y, SliderThickness, SaturationValueSize);
+    {
+        var square = GetSquareSize(bounds);
+        return new(bounds.X + square.X + Math.Max(0, ControlSpacing), bounds.Y, SliderThickness, square.Y);
+    }
 
     private Rectangle GetAlphaSliderBounds(Rectangle bounds)
-        => new(bounds.X, bounds.Y + SaturationValueSize + Math.Max(0, ControlSpacing), SaturationValueSize, SliderThickness);
+    {
+        var square = GetSquareSize(bounds);
+        return new(bounds.X, bounds.Y + square.Y + Math.Max(0, ControlSpacing), square.X, SliderThickness);
+    }
 
     private Rectangle GetIntensitySliderBounds(Rectangle bounds)
     {
-        var y = bounds.Y + SaturationValueSize + Math.Max(0, ControlSpacing);
+        var square = GetSquareSize(bounds);
+        var y = bounds.Y + square.Y + Math.Max(0, ControlSpacing);
         if (ShowAlpha)
         {
             y += SliderThickness + Math.Max(0, ControlSpacing);
         }
 
-        return new(bounds.X, y, SaturationValueSize, SliderThickness);
+        return new(bounds.X, y, square.X, SliderThickness);
     }
 
     private Rectangle GetTemperatureSliderBounds(Rectangle bounds)
     {
-        var y = bounds.Y + SaturationValueSize + Math.Max(0, ControlSpacing);
+        var square = GetSquareSize(bounds);
+        var y = bounds.Y + square.Y + Math.Max(0, ControlSpacing);
         if (ShowAlpha)
         {
             y += SliderThickness + Math.Max(0, ControlSpacing);
@@ -679,18 +726,18 @@ public class MGColorPicker : MGElement
             y += SliderThickness + Math.Max(0, ControlSpacing);
         }
 
-        return new(bounds.X, y, SaturationValueSize, SliderThickness);
+        return new(bounds.X, y, square.X, SliderThickness);
     }
 
     private Rectangle GetPreviewBounds(Rectangle bounds)
-        => new(bounds.X + SaturationValueSize + Math.Max(0, ControlSpacing) + SliderThickness + Math.Max(0, ControlSpacing), bounds.Y, PreviewWidth, PreviewHeight);
+        => new(bounds.X + GetSquareSize(bounds).X + Math.Max(0, ControlSpacing) + SliderThickness + Math.Max(0, ControlSpacing), bounds.Y, PreviewWidth, PreviewHeight);
 
     private Rectangle GetEyeDropperButtonBounds(Rectangle bounds)
         => new(GetPreviewBounds(bounds).X, GetPreviewBounds(bounds).Bottom + Math.Max(0, ControlSpacing), PreviewWidth, SliderThickness);
 
     private Rectangle GetTextInputBounds(Rectangle bounds)
     {
-        var y = bounds.Y + SaturationValueSize + (ShowAlpha ? Math.Max(0, ControlSpacing) + SliderThickness : 0) + (ShowIntensity ? Math.Max(0, ControlSpacing) + SliderThickness : 0) + (ShowTemperature ? Math.Max(0, ControlSpacing) + SliderThickness : 0) + Math.Max(0, ControlSpacing);
+        var y = bounds.Y + GetSquareSize(bounds).Y + (ShowAlpha ? Math.Max(0, ControlSpacing) + SliderThickness : 0) + (ShowIntensity ? Math.Max(0, ControlSpacing) + SliderThickness : 0) + (ShowTemperature ? Math.Max(0, ControlSpacing) + SliderThickness : 0) + Math.Max(0, ControlSpacing);
         return new(bounds.X, y, bounds.Width, TextInputHeight);
     }
 
@@ -979,6 +1026,14 @@ public class MGColorPicker : MGElement
     private void DrawSaturationValueSquare(ElementDrawArgs DA, Rectangle bounds)
     {
         var content = MGColorPreview.GetContentBounds(bounds, BorderThickness);
+        if (FillsAvailableSpace)
+        {
+            DrawSaturationValueGradients(DA, content);
+            DrawSaturationValueThumb(DA, content);
+            DrawRectangleBorder(DA, bounds, BorderColor);
+            return;
+        }
+
         var step = Math.Max(1, Math.Min(4, content.Width));
         for (var y = content.Top; y < content.Bottom; y += step)
         {
@@ -997,9 +1052,44 @@ public class MGColorPicker : MGElement
         DrawRectangleBorder(DA, bounds, BorderColor);
     }
 
+    //  The color of the square is value * lerp(white, hue, saturation): a horizontal gradient under a black one that fades from top
+    //  to bottom. Each is linear along one axis, so the two triangles of a quadrilateral draw it exactly.
+    private void DrawSaturationValueGradients(ElementDrawArgs DA, Rectangle content)
+    {
+        var hue = GetSaturationValueColor(Model.HsvValue.H, 1f, 1f, Value.ColorSpace).ToXnaColor() * DA.Opacity;
+        var white = Color.White * DA.Opacity;
+        FillGradient(DA, content, white, hue, hue, white);
+        var black = Color.Black * DA.Opacity;
+        FillGradient(DA, content, Color.Transparent, Color.Transparent, black, black);
+    }
+
+    private static void FillGradient(ElementDrawArgs DA, Rectangle bounds, Color topLeft, Color topRight, Color bottomRight, Color bottomLeft)
+        => DA.DT.FillQuadrilateralLinearClamp(DA.Offset.ToVector2(),
+            new Vector2(bounds.Left, bounds.Top), topLeft,
+            new Vector2(bounds.Right, bounds.Top), topRight,
+            new Vector2(bounds.Right, bounds.Bottom), bottomRight,
+            new Vector2(bounds.Left, bounds.Bottom), bottomLeft);
+
     private void DrawHueSlider(ElementDrawArgs DA, Rectangle bounds)
     {
         var content = MGColorPreview.GetContentBounds(bounds, BorderThickness);
+        if (FillsAvailableSpace)
+        {
+            //  The hue ramp is linear between two of its six primary and secondary colors.
+            for (var segment = 0; segment < 6; segment++)
+            {
+                var top = content.Top + content.Height * segment / 6;
+                var bottom = content.Top + content.Height * (segment + 1) / 6;
+                var from = MGColorSlider.GetGradientColor(ColorSliderChannel.Hue, segment / 6f, Value).ToXnaColor() * DA.Opacity;
+                var to = MGColorSlider.GetGradientColor(ColorSliderChannel.Hue, (segment + 1) / 6f, Value).ToXnaColor() * DA.Opacity;
+                FillGradient(DA, new Rectangle(content.Left, top, content.Width, bottom - top), from, from, to, to);
+            }
+
+            DrawVerticalSliderThumb(DA, content, MGColorSlider.GetPercentFromValue(Model.HsvValue.H, 0f, 360f));
+            DrawRectangleBorder(DA, bounds, BorderColor);
+            return;
+        }
+
         var cache = GetHueSliderCache(content.Height);
         for (var y = content.Top; y < content.Bottom; y++)
         {
@@ -1015,6 +1105,15 @@ public class MGColorPicker : MGElement
         var content = MGColorPreview.GetContentBounds(bounds, BorderThickness);
         DrawCheckerboard(DA, content);
         var opaqueBase = Value.WithAlpha(1f);
+        if (FillsAvailableSpace)
+        {
+            var opaque = opaqueBase.ToXnaColor() * DA.Opacity;
+            FillGradient(DA, content, Color.Transparent, opaque, opaque, Color.Transparent);
+            DrawHorizontalSliderThumb(DA, content, Value.A);
+            DrawRectangleBorder(DA, bounds, BorderColor);
+            return;
+        }
+
         for (var x = content.Left; x < content.Right; x++)
         {
             var percent = content.Width <= 1 ? 0f : (x - content.Left) / (float)(content.Width - 1);

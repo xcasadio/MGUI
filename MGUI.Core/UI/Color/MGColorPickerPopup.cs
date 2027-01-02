@@ -21,6 +21,29 @@ public sealed class MGColorPickerPopup
     /// the owner field takes the colour while it is chosen, a release outside keeps it and a cancel puts the previous one back.</summary>
     public bool PreviewWhileEditing { get; set; }
 
+    /// <summary>False by default: the picker keeps its size, whatever the size of the window. True: the square and the sliders grow
+    /// with the window (<see cref="MGColorPicker.FillsAvailableSpace"/>), which can be made from the size of its content up to the
+    /// edge of the screen.</summary>
+    public bool CanResizePicker
+    {
+        get => Picker.FillsAvailableSpace;
+        set => Picker.FillsAvailableSpace = value;
+    }
+
+    /// <summary>With <see cref="CanResizePicker"/>: the size the window takes when it opens, brought between its smallest and largest
+    /// sizes. Null: the smallest one.</summary>
+    public Point? PreferredSize { get; set; }
+
+    /// <summary>With <see cref="CanResizePicker"/>: the width left free between the window and the right edge of the screen when it
+    /// opens, so that its corner can be dragged outwards next to that edge. Zero by default.</summary>
+    public int ResizeRoom { get; set; }
+
+    /// <summary>Raised before the popup opens, so that an owner can set <see cref="PreferredSize"/>.</summary>
+    public event EventHandler PopupOpening;
+
+    /// <summary>When the press that started to resize the window went down.</summary>
+    private TimeSpan? _resizePressedAt;
+
     /// <summary>The value the picker shows when the popup opens.</summary>
     internal ColorValue StartValue { get; private set; }
 
@@ -77,6 +100,10 @@ public sealed class MGColorPickerPopup
         PopupWindow.SetContent(Picker);
         PopupWindow.CanChangeContent = false;
         PopupWindow.WindowMouseHandler.ReleasedOutside += OnPopupReleasedOutside;
+        if (PopupWindow.ResizeGripComponent != null)
+        {
+            PopupWindow.ResizeGripComponent.Element.MouseHandler.DragStart += (_, e) => _resizePressedAt = e.StartedAt;
+        }
         Value = popupOptions.InitialValue;
         InitialValue = popupOptions.InitialValue;
     }
@@ -101,6 +128,11 @@ public sealed class MGColorPickerPopup
 
         InitialValue = value;
         Value = value;
+        PopupOpening?.Invoke(this, EventArgs.Empty);
+        PopupWindow.MinWidth = null;
+        PopupWindow.MinHeight = null;
+        PopupWindow.MaxWidth = null;
+        PopupWindow.MaxHeight = null;
         PopupWindow.WindowWidth = PopupWidth;
         PopupWindow.WindowHeight = PopupHeight;
         Picker.Value = value;
@@ -110,7 +142,15 @@ public sealed class MGColorPickerPopup
         StartValue = Picker.Value;
         FitToContent();
 
-        PositionPopup(preferredTopLeftScreen);
+        if (CanResizePicker)
+        {
+            ResizeAndPositionPopup(preferredTopLeftScreen);
+        }
+        else
+        {
+            PositionPopup(preferredTopLeftScreen);
+        }
+
         OwnerWindow.AddNestedWindow(PopupWindow);
         OwnerWindow.GetDesktop().PushFocusScope(PopupWindow, OwnerWindow.GetDesktop().FocusedKeyboardHandler);
         Picker.Focus(KeyboardFocusSource.Programmatic);
@@ -240,6 +280,24 @@ public sealed class MGColorPickerPopup
         PopupWindow.WindowHeight = size.Height;
     }
 
+    //  The fitted size is the smallest one; the window then stays on the screen from where it opens.
+    private void ResizeAndPositionPopup(Point preferredTopLeftScreen)
+    {
+        var viewport = OwnerWindow.GetDesktop().ValidScreenBounds;
+        var scale = PopupWindow.Scale > 0f ? PopupWindow.Scale : 1f;
+        var smallest = new Point(PopupWindow.WindowWidth, PopupWindow.WindowHeight);
+        PopupWindow.MinWidth = smallest.X;
+        PopupWindow.MinHeight = smallest.Y;
+        var wanted = PreferredSize ?? smallest;
+        PopupWindow.WindowWidth = Math.Clamp(wanted.X, smallest.X, Math.Max(smallest.X, (int)(viewport.Width / scale)));
+        PopupWindow.WindowHeight = Math.Clamp(wanted.Y, smallest.Y, Math.Max(smallest.Y, (int)(viewport.Height / scale)));
+        PositionPopup(preferredTopLeftScreen);
+        var rightmost = viewport.Right - (int)Math.Ceiling((PopupWindow.WindowWidth + ResizeRoom) * scale);
+        PopupWindow.Left = Math.Max(viewport.Left, Math.Min(PopupWindow.Left, rightmost));
+        PopupWindow.MaxWidth = Math.Max(PopupWindow.WindowWidth, (int)((viewport.Right - PopupWindow.Left) / scale));
+        PopupWindow.MaxHeight = Math.Max(PopupWindow.WindowHeight, (int)((viewport.Bottom - PopupWindow.Top) / scale));
+    }
+
     private void PositionPopup(Point preferredTopLeftScreen)
     {
         var bounds = GetFittedPopupBounds(preferredTopLeftScreen, PopupWindow.WindowWidth, PopupWindow.WindowHeight, OwnerWindow.GetDesktop().ValidScreenBounds, PopupWindow.Scale);
@@ -266,6 +324,12 @@ public sealed class MGColorPickerPopup
     private void OnPopupReleasedOutside(object sender, MGUI.Shared.Input.Mouse.BaseMouseReleasedEventArgs e)
     {
         if (!IsOpen || !CloseOnOutsideRelease)
+        {
+            return;
+        }
+
+        //  A drag of the resize grip is no click outside, even when the window has shrunk from under its press.
+        if (_resizePressedAt == e.PressedArgs.PressedAt)
         {
             return;
         }
