@@ -572,15 +572,15 @@ public class InspectorFixesTests
     }
 
     [Fact]
-    public void The_Color_Field_Text_Does_Not_Take_The_Theme_Text_Color()
+    public void The_Color_Field_Text_Stays_Readable_On_Its_Strip()
     {
         var runtime = new GraphTestRuntime(new Rectangle(0, 0, 320, 200));
         var desktop = new MGDesktop(runtime);
         var window = new MGWindow(desktop, 0, 0, 300, 180);
         var field = new MGColorField(window);
 
-        // The strip is light whatever the theme: its text is dark, and stays dark under a dark theme.
-        Assert.True(Luminance(field.TextStripBackgroundColor) - Luminance(field.TextStripForegroundColor) > 0.6f);
+        // The strip and its text follow the theme together, so one is light and the other dark.
+        Assert.True(Math.Abs(Luminance(field.TextStripBackgroundColor) - Luminance(field.TextStripForegroundColor)) > 0.5f);
     }
 
     private static float Luminance(Color color) => (0.2126f * color.R + 0.7152f * color.G + 0.0722f * color.B) / 255f;

@@ -103,7 +103,7 @@ public class TextDrawScaleTests
     public void ColorField_Centres_The_Line_Box_In_Its_Text_Strip()
     {
         (GraphTestRuntime runtime, MGDesktop desktop, MGWindow window) = CreateScene();
-        MGColorField field = new(window) { FieldHeight = 40 };
+        MGColorField field = new(window) { FieldHeight = 40, TextStripBackgroundColor = new Color(248, 248, 248) };
         window.SetContent(field);
 
         GraphNoOpDrawTransaction transaction = UpdateAndDraw(runtime, desktop);

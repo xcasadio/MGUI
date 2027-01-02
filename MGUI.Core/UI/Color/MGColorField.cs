@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using MonoGame.Extended;
+using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Shared.Input.Mouse;
 using MGUI.Shared.Text;
 using MGUI.Shared.Text.Engines;
@@ -175,14 +176,56 @@ public class MGColorField : MGElement
     public int Spacing { get; set; } = 4;
     public int CheckerboardCellSize { get; set; } = 4;
     public Color BorderColor { get; set; } = Color.Black;
-    public Color BackgroundColor { get; set; } = Color.White;
-    /// <summary>Background of the strip that shows the value as text.</summary>
-    public Color TextStripBackgroundColor { get; set; } = new(248, 248, 248);
-    /// <summary>Background of the text strip while the typed text is invalid.</summary>
-    public Color TextStripInvalidBackgroundColor { get; set; } = new(255, 225, 225);
-    /// <summary>Color of the value text. Not the theme text color: the strip is light whatever the theme, so a light theme text color
-    /// (dark themes) would be unreadable on it.</summary>
-    public Color TextStripForegroundColor { get; set; } = new(24, 24, 24);
+    private Color? _BackgroundColor;
+    /// <summary>Background of the field. Unless set, the background of the text inputs of the theme.</summary>
+    public Color BackgroundColor
+    {
+        get => _BackgroundColor ?? ThemeInputColor ?? Color.White;
+        set => _BackgroundColor = value;
+    }
+
+    private Color? _TextStripBackgroundColor;
+    /// <summary>Background of the strip that shows the value as text. Unless set, the background of the text inputs of the theme.</summary>
+    public Color TextStripBackgroundColor
+    {
+        get => _TextStripBackgroundColor ?? ThemeInputColor ?? new Color(248, 248, 248);
+        set => _TextStripBackgroundColor = value;
+    }
+
+    private Color? _TextStripInvalidBackgroundColor;
+    /// <summary>Background of the text strip while the typed text is invalid. Unless set, the background of the text inputs of the theme
+    /// tinted red.</summary>
+    public Color TextStripInvalidBackgroundColor
+    {
+        get => _TextStripInvalidBackgroundColor
+            ?? (ThemeInputColor is Color Input ? Color.Lerp(Input, Color.Red, 0.25f) : new Color(255, 225, 225));
+        set => _TextStripInvalidBackgroundColor = value;
+    }
+
+    private Color? _TextStripForegroundColor;
+    /// <summary>Color of the value text. Unless set, the text color a text block has here when the theme gives its text inputs a
+    /// background, and a dark color on the light fallback background.</summary>
+    public Color TextStripForegroundColor
+    {
+        get => _TextStripForegroundColor
+            ?? (ThemeInputColor.HasValue
+                ? DerivedDefaultTextForeground ?? GetTheme().TextBlockFallbackForeground.GetValue(false).GetValue(PrimaryVisualState.Normal)
+                : new Color(24, 24, 24));
+        set => _TextStripForegroundColor = value;
+    }
+
+    /// <summary>The plain colour behind the text inputs of the theme, or null when the theme gives them none.</summary>
+    private Color? ThemeInputColor
+        => GetTheme().PeekBackgroundBrush(MGElementType.TextBox)?.NormalValue is MGSolidFillBrush Solid ? Solid.Color : null;
+
+    private Color ButtonFillColor
+        => ThemeInputColor is Color Input ? Color.Lerp(Input, TextStripForegroundColor, 0.12f) : new Color(235, 235, 235);
+
+    private Color OutlineColor
+        => ThemeInputColor is Color Input ? Color.Lerp(Input, TextStripForegroundColor, 0.3f) : new Color(180, 180, 180);
+
+    private Color GlyphColor => ThemeInputColor.HasValue ? TextStripForegroundColor : BorderColor;
+
     public Color DisabledOverlayColor { get; set; } = new(160, 160, 160, 90);
     public Color NullFillColor { get; set; } = new(245, 245, 245);
     public Color MixedFillColor { get; set; } = new(150, 150, 150);
@@ -405,7 +448,7 @@ public class MGColorField : MGElement
         var fill = Popup.Picker.TextInput.HasValidationError ? TextStripInvalidBackgroundColor : TextStripBackgroundColor;
         DA.DT.FillRectangle(DA.Offset.ToVector2(), bounds, fill * DA.Opacity);
         DrawTextStripValue(DA, bounds);
-        DrawRectangleBorder(DA, bounds, Popup.Picker.TextInput.HasValidationError ? Color.Red : new Color(180, 180, 180));
+        DrawRectangleBorder(DA, bounds, Popup.Picker.TextInput.HasValidationError ? Color.Red : OutlineColor);
     }
 
     private void DrawTextStripValue(ElementDrawArgs DA, Rectangle bounds)
@@ -445,11 +488,11 @@ public class MGColorField : MGElement
 
     private void DrawResetButton(ElementDrawArgs DA, Rectangle bounds)
     {
-        DA.DT.FillRectangle(DA.Offset.ToVector2(), bounds, new Color(235, 235, 235) * DA.Opacity);
+        DA.DT.FillRectangle(DA.Offset.ToVector2(), bounds, ButtonFillColor * DA.Opacity);
         var thickness = 2;
         Rectangle horizontal = new(bounds.X + 4, bounds.Center.Y - thickness / 2, Math.Max(0, bounds.Width - 8), thickness);
-        DA.DT.FillRectangle(DA.Offset.ToVector2(), horizontal, BorderColor * DA.Opacity);
-        DrawRectangleBorder(DA, bounds, new Color(180, 180, 180));
+        DA.DT.FillRectangle(DA.Offset.ToVector2(), horizontal, GlyphColor * DA.Opacity);
+        DrawRectangleBorder(DA, bounds, OutlineColor);
     }
 
     public bool BeginEyeDropperPick()
@@ -472,13 +515,13 @@ public class MGColorField : MGElement
 
     private void DrawEyeDropperButton(ElementDrawArgs DA, Rectangle bounds)
     {
-        DA.DT.FillRectangle(DA.Offset.ToVector2(), bounds, new Color(235, 235, 235) * DA.Opacity);
-        var stroke = BorderColor * DA.Opacity;
+        DA.DT.FillRectangle(DA.Offset.ToVector2(), bounds, ButtonFillColor * DA.Opacity);
+        var stroke = GlyphColor * DA.Opacity;
         Rectangle stem = new(bounds.X + 4, bounds.Center.Y - 1, Math.Max(0, bounds.Width - 8), 2);
         Rectangle bulb = new(bounds.X + 3, bounds.Center.Y - 4, 5, 5);
         DA.DT.FillRectangle(DA.Offset.ToVector2(), stem, stroke);
         DA.DT.FillRectangle(DA.Offset.ToVector2(), bulb, stroke);
-        DrawRectangleBorder(DA, bounds, new Color(180, 180, 180));
+        DrawRectangleBorder(DA, bounds, OutlineColor);
     }
 
     private void DrawNullGlyph(ElementDrawArgs DA, Rectangle bounds)
