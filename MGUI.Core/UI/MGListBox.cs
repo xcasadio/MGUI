@@ -1048,7 +1048,8 @@ public class MGListBox<TItemType> : MGContentHost, INavigationTargetVisibilityHa
 
     private bool IsPressedItemInvalidationPending { get; set; }
 
-    /// <summary>The most recent <see cref="MGListBoxItem{TItemType}"/> that was clicked (set during a mouse left-button released event).<para/>
+    /// <summary>The most recent <see cref="MGListBoxItem{TItemType}"/> that was clicked (set during a mouse left-button released event,
+    /// null when the press did not start on an item).<para/>
     /// Warning - This value is not guaranteed to be in the <see cref="ItemsSource"/> if the source items have changed.<br/>
     /// The <see cref="ReleasedItem"/> could refer to an old item that has been removed from the source list.<para/>
     /// See also: <see cref="PressedItem"/></summary>
@@ -1835,7 +1836,8 @@ public class MGListBox<TItemType> : MGContentHost, INavigationTargetVisibilityHa
             MouseHandler.LMBReleasedInside += (sender, e) =>
             {
                 IsPressedItemInvalidationPending = true;
-                ReleasedItem = GetItemAtMousePosition(e.Position);
+                //  A press that did not start on an item (a drag from elsewhere, from the scroll bar) releases no item.
+                ReleasedItem = GetItemAtMousePosition(e.PressedArgs.Position) != null ? GetItemAtMousePosition(e.Position) : null;
 
                 if (ReleasedItem != null)
                 {

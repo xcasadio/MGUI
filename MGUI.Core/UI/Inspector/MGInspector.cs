@@ -578,18 +578,45 @@ public class MGInspector : MGSingleContentHost
         _VisibleRows.Clear();
     }
 
+    /// <summary>The column width between the two fractions of the inspector width; unchanged while the inspector has no width.</summary>
+    private int ClampLabelColumnWidth(int width)
+    {
+        var inspectorWidth = LayoutBounds.Width;
+        if (inspectorWidth <= 0)
+        {
+            return width;
+        }
+
+        var minimum = (int)(inspectorWidth * _MinimumLabelColumnFraction);
+        var maximum = Math.Max(minimum, (int)(inspectorWidth * _MaximumLabelColumnFraction));
+        return Math.Clamp(width, minimum, maximum);
+    }
+
+    /// <summary>Sets the column to the longest name of the rows that keep their name beside the value: every expanded and filtered
+    /// row, scrolled into view or not. Does nothing when no row has such a name (ADR-0075).</summary>
+    internal void FitLabelColumnToNames()
+    {
+        var longest = 0;
+        for (var index = 0; index < _VisibleRows.Count; index++)
+        {
+            var row = _VisibleRows[index];
+            //  A row that needs two levels even at the column of its own name shows that name above the value.
+            if (row.TryGetNameColumnWidth(out var width) && width > longest && !row.NeedsTwoLevels(ClampLabelColumnWidth(width)))
+            {
+                longest = width;
+            }
+        }
+
+        if (longest > 0)
+        {
+            LabelColumnWidth = longest;
+        }
+    }
+
     /// <summary>True when the width changed and the rows were applied.</summary>
     private bool UpdateEffectiveLabelColumnWidth()
     {
-        var width = LayoutBounds.Width;
-        var effective = _LabelColumnWidth;
-        if (width > 0)
-        {
-            var minimum = (int)(width * _MinimumLabelColumnFraction);
-            var maximum = Math.Max(minimum, (int)(width * _MaximumLabelColumnFraction));
-            effective = Math.Clamp(effective, minimum, maximum);
-        }
-
+        var effective = ClampLabelColumnWidth(_LabelColumnWidth);
         if (effective == _EffectiveLabelColumnWidth)
         {
             return false;

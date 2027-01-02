@@ -470,6 +470,11 @@ public class MGTheme
         }
     }
 
+    /// <summary>The background of <paramref name="Type"/> without the copy that <see cref="GetBackgroundBrush(MGElementType)"/> makes, for a
+    /// control that reads it while drawing. The caller must not change it.</summary>
+    internal VisualStateFillBrush PeekBackgroundBrush(MGElementType Type)
+        => _Backgrounds.TryGetValue(Type, out var Value) ? Value.GetValue(false) : null;
+
     public void SetBackgroundBrush(MGElementType Type, VisualStateFillBrush Value)
     {
         if (!_Backgrounds.TryGetValue(Type, out var ManagedValue))

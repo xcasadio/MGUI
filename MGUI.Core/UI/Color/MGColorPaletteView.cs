@@ -195,6 +195,11 @@ public class MGColorPaletteView : MGElement
 
     private void OnReleasedInside(object sender, BaseMouseReleasedEventArgs e)
     {
+        if (!WasPressedInside(e))
+        {
+            return;
+        }
+
         var layoutPoint = ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position);
         var bounds = ApplyAlignment(LayoutBounds, HorizontalAlignment, VerticalAlignment, GetDesiredSize());
         var index = GetSwatchIndexFromPoint(layoutPoint, bounds, Palette?.Swatches.Count ?? 0, Columns, SwatchSize, Spacing, BorderThickness);
